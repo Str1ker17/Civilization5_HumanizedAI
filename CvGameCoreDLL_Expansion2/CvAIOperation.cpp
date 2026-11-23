@@ -2535,7 +2535,7 @@ CvPlot* CvAIOperationDestroyBarbarianCamp::FindBestTarget()
 
 				if (pPlot->isRevealed(eTeam))
 				{
-					if (pPlot->getRevealedImprovementType(eTeam) == eBarbCamp)
+					if (pPlot->getRevealedImprovementType(eTeam) == eBarbCamp && pPlot->getImprovementType() == eBarbCamp)
 					{
 						// Make sure camp is in the same area as our start city
 						//if (pPlot->getArea() == pStartCity->getArea())
