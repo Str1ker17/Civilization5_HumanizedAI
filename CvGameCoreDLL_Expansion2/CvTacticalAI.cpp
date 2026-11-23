@@ -7690,21 +7690,20 @@ CvPlot* CvTacticalAI::GetSafeEscortedStep(UnitHandle pCivilian, UnitHandle pEsco
 	CvPlot* pBest = NULL;
 	int iBestDistance = MAX_INT;
 	int iBestDanger = MAX_INT;
-	int iRange = max(1, pCivilian->getMoves() / GC.getMOVE_DENOMINATOR());
-	for(int iDX = -iRange; iDX <= iRange; iDX++)
+	for(int iDX = -1; iDX <= 1; iDX++)
 	{
-		for(int iDY = -iRange; iDY <= iRange; iDY++)
+		for(int iDY = -1; iDY <= 1; iDY++)
 		{
-			CvPlot* pLoopPlot = plotXYWithRangeCheck(pCivilian->getX(), pCivilian->getY(), iDX, iDY, iRange);
+			CvPlot* pLoopPlot = plotXYWithRangeCheck(pCivilian->getX(), pCivilian->getY(), iDX, iDY, 1);
 			if(!pLoopPlot || !pLoopPlot->isValidDomainForLocation(*pCivilian))
 			{
 				continue;
 			}
-			if(pLoopPlot != pCivilian->plot() && (!pCivilian->canMoveInto(*pLoopPlot, CvUnit::MOVEFLAG_DESTINATION) || TurnsToReachTarget(pCivilian, pLoopPlot) > 1))
+			if(pLoopPlot != pCivilian->plot() && (pCivilian->getMoves() <= 0 || !pCivilian->canMoveInto(*pLoopPlot, CvUnit::MOVEFLAG_DESTINATION)))
 			{
 				continue;
 			}
-			if(pLoopPlot != pEscort->plot() && (!pEscort->canMoveInto(*pLoopPlot, CvUnit::MOVEFLAG_DESTINATION) || TurnsToReachTarget(pEscort, pLoopPlot) > 1))
+			if(pLoopPlot != pEscort->plot() && (pEscort->getMoves() <= 0 || plotDistance(pLoopPlot->getX(), pLoopPlot->getY(), pEscort->getX(), pEscort->getY()) > 1 || !pEscort->canMoveInto(*pLoopPlot, CvUnit::MOVEFLAG_DESTINATION)))
 			{
 				continue;
 			}
