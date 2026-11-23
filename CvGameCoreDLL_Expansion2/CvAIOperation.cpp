@@ -1827,7 +1827,7 @@ bool CvAIOperation::FindBestFitReserveUnit(OperationSlot thisOperationSlot, CvPl
 			}
 
 			// If not required, let our calling routine know that
-			if(!thisSlotEntry.m_requiredSlot)
+			if(!thisSlotEntry.m_requiredSlot || (GetOperationType() == AI_OPERATION_DESTROY_BARBARIAN_CAMP && !ownerPlayer.isHuman() && !ownerPlayer.isMinorCiv() && thisOperationSlot.m_iSlotID >= 3))
 			{
 				*bRequired = false;
 			}
