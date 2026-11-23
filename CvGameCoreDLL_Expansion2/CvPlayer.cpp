@@ -32366,7 +32366,21 @@ void CvPlayer::LogUnitStates(const char* szPhase)
 			}
 		}
 		int iRange = max(1, pUnit->maxMoves() / GC.getMOVE_DENOMINATOR());
+		int iHereDanger = GetPlotDanger(*pPlot);
+		bool bAnyDanger = iHereDanger > 0;
+		for(int iDX = -iRange; iDX <= iRange && !bAnyDanger; iDX++)
+		{
+			for(int iDY = -iRange; iDY <= iRange && !bAnyDanger; iDY++)
+			{
+				CvPlot* pLoopPlot = plotXYWithRangeCheck(pPlot->getX(), pPlot->getY(), iDX, iDY, iRange);
+				if(pLoopPlot && GetPlotDanger(*pLoopPlot) > 0)
+					bAnyDanger = true;
+			}
+		}
+		bool bPaths = bAnyDanger && strcmp(szPhase, "start") == 0 && pUnit->getMoves() > 0;
+		UnitHandle hUnit(pUnit);
 		int iSafe = 0;
+		int iBetter = 0;
 		int iMinDanger = MAX_INT;
 		for(int iDX = -iRange; iDX <= iRange; iDX++)
 		{
@@ -32375,18 +32389,22 @@ void CvPlayer::LogUnitStates(const char* szPhase)
 				CvPlot* pLoopPlot = plotXYWithRangeCheck(pPlot->getX(), pPlot->getY(), iDX, iDY, iRange);
 				if(!pLoopPlot || pLoopPlot == pPlot || !pLoopPlot->isValidDomainForLocation(*pUnit) || !pUnit->canMoveInto(*pLoopPlot, CvUnit::MOVEFLAG_DESTINATION))
 					continue;
+				if(bPaths && TurnsToReachTarget(hUnit, pLoopPlot) > 1)
+					continue;
 				int iLoopDanger = GetPlotDanger(*pLoopPlot);
 				if(iLoopDanger == 0)
 					iSafe++;
+				if(iLoopDanger < iHereDanger)
+					iBetter++;
 				iMinDanger = min(iMinDanger, iLoopDanger);
 			}
 		}
 		CvString strLog;
-		strLog.Format("%03d, %s, %d, %d, %s, %d, %d, %d, hp=%d/%d moves=%d/%d act=%d combat=%d danger=%d str100=%d city=%d own=%d attacked=%d enemy1=%d enemy2=%d nearestvis=%d friends1=%d civilians1=%d safe=%d mindanger=%d fort=%d",
+		strLog.Format("%03d, %s, %d, %d, %s, %d, %d, %d, hp=%d/%d moves=%d/%d act=%d combat=%d danger=%d str100=%d city=%d own=%d attacked=%d enemy1=%d enemy2=%d nearestvis=%d friends1=%d civilians1=%d safe=%d better=%d paths=%d mindanger=%d fort=%d",
 			iTurn, szPhase, (int)GetID(), pUnit->GetID(), pUnit->getUnitInfo().GetType(), (int)pUnit->AI_getUnitAIType(), pPlot->getX(), pPlot->getY(),
 			pUnit->GetCurrHitPoints(), pUnit->GetMaxHitPoints(), pUnit->getMoves(), pUnit->maxMoves(), (int)pUnit->GetActivityType(), pUnit->IsCombatUnit() ? 1 : 0,
 			GetPlotDanger(*pPlot), pUnit->IsCombatUnit() ? pUnit->GetBaseCombatStrengthConsideringDamage() * 100 : 0, pPlot->isCity() ? 1 : 0, pPlot->getOwner() == GetID() ? 1 : 0,
-			pUnit->isOutOfAttacks() ? 1 : 0, iEnemy1, iEnemy2, iNearestVisible, iFriends1, iCivilians1, iSafe, iMinDanger == MAX_INT ? -1 : iMinDanger, pUnit->getFortifyTurns());
+			pUnit->isOutOfAttacks() ? 1 : 0, iEnemy1, iEnemy2, iNearestVisible, iFriends1, iCivilians1, iSafe, iBetter, bPaths ? 1 : 0, iMinDanger == MAX_INT ? -1 : iMinDanger, pUnit->getFortifyTurns());
 		pLog->Msg(strLog);
 	}
 }
