@@ -2295,6 +2295,10 @@ void CvTacticalAI::PlotMovesToSafety(bool bCombatUnits)
 						{
 							bAddUnit = true;
 						}
+						else if(!m_pPlayer->isHuman() && !m_pPlayer->isMinorCiv() && !pPlot->isFriendlyCity(*pUnit, false) && iDangerLevel > pUnit->GetBaseCombatStrengthConsideringDamage() * 100)
+						{
+							bAddUnit = true;
+						}
 					}
 
 					// Also flee if danger is really high in current plot (but not if we're barbarian)
