@@ -2656,7 +2656,7 @@ void CvTacticalAI::PlotPlunderTradePlotMoves (DomainTypes eDomain)
 		if (pClosestPlot)
 		{
 			pUnit->PushMission(CvTypes::getMISSION_MOVE_TO(), pClosestPlot->getX(), pClosestPlot->getY());
-			pUnit->finishMoves();
+			pUnit->AIFinishMoves();
 			
 			// Delete this unit from those we have to move
 			UnitProcessed(m_CurrentMoveUnits[ui].GetID());
@@ -3869,8 +3869,8 @@ void CvTacticalAI::PlotSingleHexOperationMoves(CvAIEscortedOperation* pOperation
 
 			// Didn't find an alternative, must abort operation
 			pOperation->RetargetCivilian(pCivilian.pointer(), pThisArmy);
-			pCivilian->finishMoves();
-			pEscort->finishMoves();
+			pCivilian->AIFinishMoves();
+			pEscort->AIFinishMoves();
 			if(GC.getLogging() && GC.getAILogging())
 			{
 				CvString strTemp;
@@ -3908,12 +3908,12 @@ void CvTacticalAI::PlotSingleHexOperationMoves(CvAIEscortedOperation* pOperation
 				}
 				else
 				{
-					pCivilian->finishMoves();
+					pCivilian->AIFinishMoves();
 				}
 				pEscort = m_pPlayer->getUnit(pThisArmy->GetNextUnitID());
 				if(pEscort)
 				{
-					pEscort->finishMoves();
+					pEscort->AIFinishMoves();
 				}
 				if(GC.getLogging() && GC.getAILogging())
 				{
@@ -3974,8 +3974,8 @@ void CvTacticalAI::PlotSingleHexOperationMoves(CvAIEscortedOperation* pOperation
 							if(!pEscort->GeneratePath(pOperation->GetTargetPlot(), 0, false /*bReuse*/))
 							{
 								pOperation->RetargetCivilian(pCivilian.pointer(), pThisArmy);
-								pCivilian->finishMoves();
-								pEscort->finishMoves();
+								pCivilian->AIFinishMoves();
+								pEscort->AIFinishMoves();
 								if(GC.getLogging() && GC.getAILogging())
 								{
 									CvString strLogString;
@@ -4009,8 +4009,8 @@ void CvTacticalAI::PlotSingleHexOperationMoves(CvAIEscortedOperation* pOperation
 								{
 									// Didn't find an alternative, retarget operation
 									pOperation->RetargetCivilian(pCivilian.pointer(), pThisArmy);
-									pCivilian->finishMoves();
-									pEscort->finishMoves();
+									pCivilian->AIFinishMoves();
+									pEscort->AIFinishMoves();
 									if(GC.getLogging() && GC.getAILogging())
 									{
 										CvString strLogString;
@@ -4045,8 +4045,8 @@ void CvTacticalAI::PlotSingleHexOperationMoves(CvAIEscortedOperation* pOperation
 
 								// Didn't find an alternative, try retargeting operation
 								pOperation->RetargetCivilian(pCivilian.pointer(), pThisArmy);
-								pCivilian->finishMoves();
-								pEscort->finishMoves();
+								pCivilian->AIFinishMoves();
+								pEscort->AIFinishMoves();
 								if(GC.getLogging() && GC.getAILogging())
 								{
 									CvString strLogString;
@@ -4445,7 +4445,7 @@ void CvTacticalAI::PlotNavalEscortOperationMoves(CvAINavalEscortedOperation* pOp
 						UnitHandle pUnit = m_pPlayer->getUnit(pSlot->GetUnitID());
 						if(pUnit)
 						{
-							pUnit->finishMoves();
+							pUnit->AIFinishMoves();
 						}
 					}
 				}
@@ -4501,7 +4501,7 @@ void CvTacticalAI::PlotNavalEscortOperationMoves(CvAINavalEscortedOperation* pOp
 							UnitHandle pUnit = m_pPlayer->getUnit(pSlot->GetUnitID());
 							if(pUnit)
 							{
-								pUnit->finishMoves();
+								pUnit->AIFinishMoves();
 							}
 						}
 					}
@@ -4542,7 +4542,7 @@ void CvTacticalAI::PlotNavalEscortOperationMoves(CvAINavalEscortedOperation* pOp
 					UnitHandle pUnit = m_pPlayer->getUnit(pSlot->GetUnitID());
 					if (pUnit) 
 					{
-						pUnit->finishMoves();
+						pUnit->AIFinishMoves();
 					}
 				}
 			}
@@ -4602,7 +4602,7 @@ void CvTacticalAI::PlotNavalEscortOperationMoves(CvAINavalEscortedOperation* pOp
 						UnitHandle pUnit = m_pPlayer->getUnit(pSlot->GetUnitID());
 						if (pUnit) 
 						{
-							pUnit->finishMoves();
+							pUnit->AIFinishMoves();
 						}
 					}
 				}
@@ -4986,7 +4986,7 @@ void CvTacticalAI::ExecuteFormationMoves(CvArmyAI* pArmy, CvPlot *pClosestCurren
 					UnitHandle pInnerUnit = m_pPlayer->getUnit(m_CurrentMoveUnits[0].GetID());
 					bool bMoveWasSafe;
 					MoveToUsingSafeEmbark(pInnerUnit, pLoopPlot, bMoveWasSafe);
-					pInnerUnit->finishMoves();
+					pInnerUnit->AIFinishMoves();
 					if(GC.getLogging() && GC.getAILogging())
 					{
 						CvString strMsg;
@@ -5031,7 +5031,7 @@ void CvTacticalAI::ExecuteFormationMoves(CvArmyAI* pArmy, CvPlot *pClosestCurren
 						UnitHandle pInnerUnit = m_pPlayer->getUnit(m_CurrentMoveUnits[0].GetID());
 						bool bMoveWasSafe;
 						MoveToUsingSafeEmbark(pInnerUnit, pLoopPlot, bMoveWasSafe);
-						pInnerUnit->finishMoves();
+						pInnerUnit->AIFinishMoves();
 						if(GC.getLogging() && GC.getAILogging())
 						{
 							CvString strMsg;
@@ -5063,7 +5063,7 @@ void CvTacticalAI::ExecuteFormationMoves(CvArmyAI* pArmy, CvPlot *pClosestCurren
 					UnitHandle pInnerUnit = m_pPlayer->getUnit(m_CurrentMoveUnits[0].GetID());
 					bool bMoveWasSafe;
 					MoveToUsingSafeEmbark(pInnerUnit, pLoopPlot, bMoveWasSafe);
-					pInnerUnit->finishMoves();
+					pInnerUnit->AIFinishMoves();
 					if(GC.getLogging() && GC.getAILogging())
 					{
 						CvString strMsg;
@@ -5956,7 +5956,7 @@ void CvTacticalAI::ExecuteBarbarianCampMove(CvPlot* pTargetPlot)
 	if(pUnit)
 	{
 		pUnit->PushMission(CvTypes::getMISSION_MOVE_TO(), pTargetPlot->getX(), pTargetPlot->getY());
-		pUnit->finishMoves();
+		pUnit->AIFinishMoves();
 
 		// Delete this unit from those we have to move
 		UnitProcessed(m_CurrentMoveUnits[0].GetID());
@@ -5971,7 +5971,7 @@ void CvTacticalAI::ExecuteCivilianCapture(CvPlot* pTargetPlot)
 	if(pUnit)
 	{
 		pUnit->PushMission(CvTypes::getMISSION_MOVE_TO(), pTargetPlot->getX(), pTargetPlot->getY());
-		pUnit->finishMoves();
+		pUnit->AIFinishMoves();
 
 		// Delete this unit from those we have to move
 		UnitProcessed(m_CurrentMoveUnits[0].GetID());
@@ -5989,7 +5989,7 @@ void CvTacticalAI::ExecutePillage(CvPlot* pTargetPlot)
 	{
 		pUnit->PushMission(CvTypes::getMISSION_MOVE_TO(), pTargetPlot->getX(), pTargetPlot->getY());
 		pUnit->PushMission(CvTypes::getMISSION_PILLAGE());
-		pUnit->finishMoves();
+		pUnit->AIFinishMoves();
 
 		// Delete this unit from those we have to move
 		UnitProcessed(m_CurrentMoveUnits[0].GetID());
@@ -6005,7 +6005,7 @@ void CvTacticalAI::ExecutePlunderTradeUnit(CvPlot* pTargetPlot)
 	{
 		pUnit->PushMission(CvTypes::getMISSION_MOVE_TO(), pTargetPlot->getX(), pTargetPlot->getY());
 		pUnit->PushMission(CvTypes::getMISSION_PLUNDER_TRADE_ROUTE());
-		pUnit->finishMoves();
+		pUnit->AIFinishMoves();
 
 		// Delete this unit from those we have to move
 		UnitProcessed(m_CurrentMoveUnits[0].GetID());
@@ -6025,7 +6025,7 @@ void CvTacticalAI::ExecuteParadropPillage(CvPlot* pTargetPlot)
 		pUnit->PushMission(CvTypes::getMISSION_PARADROP(), pTargetPlot->getX(), pTargetPlot->getY());
 #endif
 		pUnit->PushMission(CvTypes::getMISSION_PILLAGE());
-		pUnit->finishMoves();
+		pUnit->AIFinishMoves();
 
 		// Delete this unit from those we have to move
 		UnitProcessed(m_CurrentMoveUnits[0].GetID());
@@ -6307,7 +6307,7 @@ void CvTacticalAI::ExecuteRepositionMoves()
 				{
 					if(MoveToEmptySpaceNearTarget(pUnit, pBestPlot, (pUnit->getDomainType()==DOMAIN_LAND)))
 					{
-						pUnit->finishMoves();
+						pUnit->AIFinishMoves();
 						UnitProcessed(m_CurrentMoveUnits[iI].GetID(), pUnit->IsCombatUnit());
 						if(GC.getLogging() && GC.getAILogging())
 						{
@@ -6375,7 +6375,7 @@ void CvTacticalAI::ExecuteMovesToSafestPlot()
 		{
 			if(m_pPlayer->GetHomelandAI()->MoveCivilianToSafety(pUnit.pointer(), false))
 			{
-				pUnit->finishMoves();
+				pUnit->AIFinishMoves();
 				UnitProcessed(pUnit->GetID(), false);
 			}
 		}
@@ -6583,7 +6583,7 @@ void CvTacticalAI::ExecuteMovesToSafestPlot()
 			{
 				// Move to the lowest danger value found
 				pUnit->PushMission(CvTypes::getMISSION_MOVE_TO(), pBestPlot->getX(), pBestPlot->getY(), MOVE_UNITS_IGNORE_DANGER);
-				pUnit->finishMoves();
+				pUnit->AIFinishMoves();
 				UnitProcessed(pUnit->GetID(), pUnit->IsCombatUnit());
 
 				if(GC.getLogging() && GC.getAILogging())
@@ -6664,7 +6664,7 @@ void CvTacticalAI::ExecuteBarbarianMoves(bool bAggressive)
 
 					if(pBestPlot && MoveToEmptySpaceNearTarget(pUnit, pBestPlot))
 					{
-						pUnit->finishMoves();
+						pUnit->AIFinishMoves();
 						UnitProcessed(m_CurrentMoveUnits[iI].GetID());
 						if(GC.getLogging() && GC.getAILogging())
 						{
@@ -6676,7 +6676,7 @@ void CvTacticalAI::ExecuteBarbarianMoves(bool bAggressive)
 					}
 					else
 					{
-						pUnit->finishMoves();
+						pUnit->AIFinishMoves();
 						UnitProcessed(m_CurrentMoveUnits[iI].GetID());
 						if(GC.getLogging() && GC.getAILogging())
 						{
@@ -6720,7 +6720,7 @@ void CvTacticalAI::ExecuteBarbarianMoves(bool bAggressive)
 					{
 						pUnit->SetTacticalAIPlot(pBestPlot);
 						pUnit->PushMission(CvTypes::getMISSION_MOVE_TO(), pBestPlot->getX(), pBestPlot->getY());
-						pUnit->finishMoves();
+						pUnit->AIFinishMoves();
 						UnitProcessed(m_CurrentMoveUnits[iI].GetID());
 
 						if(GC.getLogging() && GC.getAILogging())
@@ -6734,7 +6734,7 @@ void CvTacticalAI::ExecuteBarbarianMoves(bool bAggressive)
 					else
 					{
 						pUnit->SetTacticalAIPlot(NULL);
-						pUnit->finishMoves();
+						pUnit->AIFinishMoves();
 						UnitProcessed(m_CurrentMoveUnits[iI].GetID());
 
 						if(GC.getLogging() && GC.getAILogging())
@@ -6773,7 +6773,7 @@ void CvTacticalAI::ExecuteBarbarianCivilianEscortMove()
 				pCurrent = pCivilian->plot();
 				if(pCurrent == pTarget)
 				{
-					pCivilian->finishMoves();
+					pCivilian->AIFinishMoves();
 					UnitProcessed(pCivilian->GetID());
 				}
 				else
@@ -6802,10 +6802,10 @@ void CvTacticalAI::ExecuteBarbarianCivilianEscortMove()
 					// Handle case of no path found at all for civilian
 					if(!pCivilian->GeneratePath(pTarget, iFlags, false /*bReuse*/))
 					{
-						pCivilian->finishMoves();
+						pCivilian->AIFinishMoves();
 						if(pEscort)
 						{
-							pEscort->finishMoves();
+							pEscort->AIFinishMoves();
 						}
 						if(GC.getLogging() && GC.getAILogging())
 						{
@@ -6914,8 +6914,8 @@ void CvTacticalAI::ExecuteBarbarianCivilianEscortMove()
 								{
 									if(!pEscort->GeneratePath(pTarget, 0, false /*bReuse*/))
 									{
-										pCivilian->finishMoves();
-										pEscort->finishMoves();
+										pCivilian->AIFinishMoves();
+										pEscort->AIFinishMoves();
 										if(GC.getLogging() && GC.getAILogging())
 										{
 											CvString strLogString;
@@ -6946,8 +6946,8 @@ void CvTacticalAI::ExecuteBarbarianCivilianEscortMove()
 										}
 										else
 										{
-											pCivilian->finishMoves();
-											pEscort->finishMoves();
+											pCivilian->AIFinishMoves();
+											pEscort->AIFinishMoves();
 											if(GC.getLogging() && GC.getAILogging())
 											{
 												CvString strLogString;
@@ -6979,8 +6979,8 @@ void CvTacticalAI::ExecuteBarbarianCivilianEscortMove()
 									}
 									else
 									{
-										pCivilian->finishMoves();
-										pEscort->finishMoves();
+										pCivilian->AIFinishMoves();
+										pEscort->AIFinishMoves();
 										if(GC.getLogging() && GC.getAILogging())
 										{
 											CvString strLogString;
@@ -7026,7 +7026,7 @@ void CvTacticalAI::ExecuteMoveToPlot(UnitHandle pUnit, CvPlot* pTarget, bool bSa
 			pUnit->PushMission(CvTypes::getMISSION_SKIP());
 			if(!bSaveMoves)
 			{
-				pUnit->finishMoves();
+				pUnit->AIFinishMoves();
 			}
 		}
 	}
@@ -7036,7 +7036,7 @@ void CvTacticalAI::ExecuteMoveToPlot(UnitHandle pUnit, CvPlot* pTarget, bool bSa
 		pUnit->PushMission(CvTypes::getMISSION_MOVE_TO(), pTarget->getX(), pTarget->getY(), MOVE_UNITS_IGNORE_DANGER);
 		if(!bSaveMoves)
 		{
-			pUnit->finishMoves();
+			pUnit->AIFinishMoves();
 		}
 	}
 
@@ -7090,7 +7090,7 @@ void CvTacticalAI::ExecuteNavalBlockadeMove(CvPlot* pTarget)
 	if(pUnit)
 	{
 		pUnit->PushMission(CvTypes::getMISSION_MOVE_TO(), pTarget->getX(), pTarget->getY());
-		pUnit->finishMoves();
+		pUnit->AIFinishMoves();
 		UnitProcessed(m_CurrentMoveUnits[0].GetID());
 		pUnit->SetTacticalAIPlot(NULL);
 	}
@@ -7123,7 +7123,7 @@ void CvTacticalAI::ExecuteMoveToTarget(CvPlot* pTarget)
 		else if(pUnit && it->GetMovesToTarget() < MAX_INT)
 		{
 			pUnit->PushMission(CvTypes::getMISSION_MOVE_TO(), pTarget->getX(), pTarget->getY());
-			pUnit->finishMoves();
+			pUnit->AIFinishMoves();
 			UnitProcessed(it->GetID());
 			return;
 		}
@@ -7145,7 +7145,7 @@ void CvTacticalAI::ExecuteMoveToTarget(CvPlot* pTarget)
 		else if(pUnit && it->GetMovesToTarget() < MAX_INT)
 		{
 			pUnit->PushMission(CvTypes::getMISSION_MOVE_TO(), pTarget->getX(), pTarget->getY());
-			pUnit->finishMoves();
+			pUnit->AIFinishMoves();
 			UnitProcessed(it->GetID());
 			return;
 		}
@@ -7600,7 +7600,7 @@ bool CvTacticalAI::ExecuteOneProtectedBombard(CvTacticalTarget& kTarget)
 							LogTacticalMessage(strMsg, false);
 						}
 					}
-					pChosenUnit->finishMoves();
+					pChosenUnit->AIFinishMoves();
 					UnitProcessed(pChosenUnit->GetID());
 				}
 			}
@@ -8194,7 +8194,7 @@ void CvTacticalAI::ExecuteWithdrawMoves()
 			{
 				MoveToEmptySpaceNearTarget(pUnit, pNearestCity->plot(), (pUnit->getDomainType()==DOMAIN_LAND));
 
-				pUnit->finishMoves();
+				pUnit->AIFinishMoves();
 				UnitProcessed(m_CurrentMoveUnits[iI].GetID(), pUnit->IsCombatUnit());
 
 				if(GC.getLogging() && GC.getAILogging())
@@ -9923,7 +9923,7 @@ void CvTacticalAI::PerformChosenMoves(int iFallbackMoveRange)
 						LogTacticalMessage(strMsg);
 					}
 				}
-				pUnit->finishMoves();
+				pUnit->AIFinishMoves();
 			}
 			UnitProcessed(pUnit->GetID());
 		}

@@ -921,7 +921,7 @@ void CvHomelandAI::PlotFirstTurnSettlerMoves()
 		if(!bGoingToSettle && pUnit->isFound() && pUnit->getArmyID() == FFreeList::INVALID_INDEX)
 		{
 			pUnit->PushMission(CvTypes::getMISSION_SKIP());
-			pUnit->finishMoves();
+			pUnit->AIFinishMoves();
 		}
 	}
 
@@ -1227,7 +1227,7 @@ void CvHomelandAI::PlotWorkerCoverMoves()
 			continue;
 		}
 		pGuard->PushMission(CvTypes::getMISSION_MOVE_TO(), pEndPlot->getX(), pEndPlot->getY());
-		pGuard->finishMoves();
+		pGuard->AIFinishMoves();
 		UnitProcessed(pGuard->GetID());
 		if(GC.getLogging() && GC.getAILogging())
 		{
@@ -1367,7 +1367,7 @@ void CvHomelandAI::PlotWorkerSeaMoves()
 				}
 				else
 				{
-					pUnit->finishMoves();
+					pUnit->AIFinishMoves();
 				}
 
 				// Delete this unit from those we have to move
@@ -1637,7 +1637,7 @@ void CvHomelandAI::PlotUpgradeMoves()
 			{
 				if(MoveToEmptySpaceNearTarget(pUnit.pointer(), pUpgradeCity->plot()))
 				{
-					pUnit->finishMoves();
+					pUnit->AIFinishMoves();
 					UnitProcessed(pUnit->GetID());
 
 					if(GC.getLogging() && GC.getAILogging())
@@ -2177,7 +2177,7 @@ void CvHomelandAI::PlotAirliftMoves()
 					{
 						if (std::find(m_CurrentTurnUnits.begin(), m_CurrentTurnUnits.end(), pBestDefender->GetID()) != m_CurrentTurnUnits.end())
 						{
-							pBestDefender->finishMoves();
+							pBestDefender->AIFinishMoves();
 							UnitProcessed(pBestDefender->GetID());
 							if(GC.getLogging() && GC.getAILogging())
 							{
@@ -2376,7 +2376,7 @@ void CvHomelandAI::ExecuteExplorerMoves()
 						LogHomelandMessage(strLogString);
 					}
 					pUnit->PushMission(CvTypes::getMISSION_MOVE_TO(), pkStepPlot->getX(), pkStepPlot->getY(), MOVE_TERRITORY_NO_ENEMY | MOVE_MAXIMIZE_EXPLORE | MOVE_UNITS_IGNORE_DANGER, false, false, MISSIONAI_EXPLORE, pkStepPlot);
-					pUnit->finishMoves();
+					pUnit->AIFinishMoves();
 					UnitProcessed(pUnit->GetID());
 				}
 				else
@@ -2804,7 +2804,7 @@ void CvHomelandAI::ExecuteWorkerMoves()
 						pLog->Msg(strLog);
 					}
 
-					pUnit->finishMoves();
+					pUnit->AIFinishMoves();
 					UnitProcessed(pUnit->GetID());
 					continue;
 				}
@@ -2850,14 +2850,14 @@ void CvHomelandAI::ExecuteWorkerMoves()
 				pUnit->PushMission(CvTypes::getMISSION_SKIP());
 				if (!m_pPlayer->isHuman())
 				{
-					pUnit->finishMoves();
+					pUnit->AIFinishMoves();
 				}
 				UnitProcessed(pUnit->GetID());
 				continue;
 			}
 
 			pUnit->PushMission(CvTypes::getMISSION_SKIP());
-			pUnit->finishMoves();
+			pUnit->AIFinishMoves();
 			UnitProcessed(pUnit->GetID());
 		}
 	}
@@ -2882,7 +2882,7 @@ bool CvHomelandAI::ExecuteWorkerSeaMoves(CvHomelandTarget target, CvPlot* pTarge
 			}
 			else
 			{
-				pUnit->finishMoves();
+				pUnit->AIFinishMoves();
 			}
 
 			// Delete this unit from those we have to move
@@ -3072,7 +3072,7 @@ void CvHomelandAI::ExecuteMovesToSafestPlot()
 		{
 			if(MoveCivilianToSafety(pUnit.pointer(), false))
 			{
-				pUnit->finishMoves();
+				pUnit->AIFinishMoves();
 				UnitProcessed(pUnit->GetID());
 			}
 		}
@@ -3197,7 +3197,7 @@ void CvHomelandAI::ExecuteMovesToSafestPlot()
 			{
 				// Move to the lowest danger value found
 				pUnit->PushMission(CvTypes::getMISSION_MOVE_TO(), pBestPlot->getX(), pBestPlot->getY(), MOVE_UNITS_IGNORE_DANGER);
-				pUnit->finishMoves();
+				pUnit->AIFinishMoves();
 				UnitProcessed(pUnit->GetID());
 
 				if(GC.getLogging() && GC.getAILogging())
@@ -3224,7 +3224,7 @@ void CvHomelandAI::ExecutePatrolMoves()
 		if(pUnit && pTarget)
 		{
 			pUnit->PushMission(CvTypes::getMISSION_MOVE_TO(), pTarget->getX(), pTarget->getY());
-			pUnit->finishMoves();
+			pUnit->AIFinishMoves();
 			UnitProcessed(pUnit->GetID());
 		}
 	}
@@ -3262,7 +3262,7 @@ void CvHomelandAI::ExecuteMoveToTarget(CvPlot* pTarget)
 		{
 			// Best units have already had a full path check to the target, so just add the move
 			pBestUnit->PushMission(CvTypes::getMISSION_MOVE_TO(), pTarget->getX(), pTarget->getY());
-			pBestUnit->finishMoves();
+			pBestUnit->AIFinishMoves();
 			UnitProcessed(pBestUnit->GetID());
 			return;
 		}
@@ -3294,7 +3294,7 @@ void CvHomelandAI::ExecuteMoveToTarget(CvPlot* pTarget)
 			else if(it->GetMovesToTarget() < GC.getAI_HOMELAND_ESTIMATE_TURNS_DISTANCE() || TurnsToReachTarget(pUnit, pTarget) != MAX_INT)
 			{
 				pUnit->PushMission(CvTypes::getMISSION_MOVE_TO(), pTarget->getX(), pTarget->getY());
-				pUnit->finishMoves();
+				pUnit->AIFinishMoves();
 				UnitProcessed(it->GetID());
 				return;
 			}
@@ -3318,7 +3318,7 @@ void CvHomelandAI::ExecuteMoveToTarget(CvPlot* pTarget)
 			else if(it->GetMovesToTarget() < GC.getAI_HOMELAND_ESTIMATE_TURNS_DISTANCE() || TurnsToReachTarget(pUnit, pTarget) != MAX_INT)
 			{
 				pUnit->PushMission(CvTypes::getMISSION_MOVE_TO(), pTarget->getX(), pTarget->getY());
-				pUnit->finishMoves();
+				pUnit->AIFinishMoves();
 				UnitProcessed(it->GetID());
 				return;
 			}
@@ -3426,7 +3426,7 @@ void CvHomelandAI::ExecuteWriterMoves()
 							else
 							{
 								pUnit->PushMission(CvTypes::getMISSION_MOVE_TO(), pBestTarget->getX(), pBestTarget->getY());
-								pUnit->finishMoves();
+								pUnit->AIFinishMoves();
 								UnitProcessed(it->GetID());
 								if(GC.getLogging() && GC.getAILogging())
 								{
@@ -3557,7 +3557,7 @@ void CvHomelandAI::ExecuteArtistMoves()
 							else
 							{
 								pUnit->PushMission(CvTypes::getMISSION_MOVE_TO(), pBestTarget->getX(), pBestTarget->getY());
-								pUnit->finishMoves();
+								pUnit->AIFinishMoves();
 								UnitProcessed(it->GetID());
 								if(GC.getLogging() && GC.getAILogging())
 								{
@@ -3687,7 +3687,7 @@ void CvHomelandAI::ExecuteMusicianMoves()
 							else
 							{
 								pUnit->PushMission(CvTypes::getMISSION_MOVE_TO(), pBestTarget->getX(), pBestTarget->getY());
-								pUnit->finishMoves();
+								pUnit->AIFinishMoves();
 								UnitProcessed(it->GetID());
 								if(GC.getLogging() && GC.getAILogging())
 								{
@@ -4025,7 +4025,7 @@ void CvHomelandAI::ExecuteProphetMoves()
 				if(pBestCityPlot)
 				{
 					pUnit->PushMission(CvTypes::getMISSION_MOVE_TO(), pBestCityPlot->getX(), pBestCityPlot->getY());
-					pUnit->finishMoves();
+					pUnit->AIFinishMoves();
 					UnitProcessed(pUnit->GetID());
 
 					if(GC.getLogging() && GC.getAILogging())
@@ -4037,7 +4037,7 @@ void CvHomelandAI::ExecuteProphetMoves()
 				}
 				else
 				{
-					pUnit->finishMoves();
+					pUnit->AIFinishMoves();
 					UnitProcessed(pUnit->GetID());
 
 					if(GC.getLogging() && GC.getAILogging())
@@ -4198,7 +4198,7 @@ void CvHomelandAI::ExecuteGeneralMoves()
 				else
 				{
 					pUnit->PushMission(CvTypes::getMISSION_MOVE_TO(), pTargetPlot->getX(), pTargetPlot->getY());
-					pUnit->finishMoves();
+					pUnit->AIFinishMoves();
 					UnitProcessed(pUnit->GetID());
 
 					if(GC.getLogging() && GC.getAILogging())
@@ -4225,7 +4225,7 @@ void CvHomelandAI::ExecuteGeneralMoves()
 		CvPlot* pUnitPlot =  pUnit->plot();
 		if(pUnitPlot->isFriendlyCity(*pUnit, false) && (!bHaveApolloInCapital || !pUnitPlot->getPlotCity()->isCapital()) && (!bKeepHolyCityClear || pUnitPlot != pHolyCityPlot))
 		{
-			pUnit->finishMoves();
+			pUnit->AIFinishMoves();
 			UnitProcessed(pUnit->GetID());
 			if(GC.getLogging() && GC.getAILogging())
 			{
@@ -4285,7 +4285,7 @@ void CvHomelandAI::ExecuteGeneralMoves()
 			if(pBestCityPlot)
 			{
 				pUnit->PushMission(CvTypes::getMISSION_MOVE_TO(), pBestCityPlot->getX(), pBestCityPlot->getY());
-				pUnit->finishMoves();
+				pUnit->AIFinishMoves();
 				UnitProcessed(pUnit->GetID());
 
 				if(GC.getLogging() && GC.getAILogging())
@@ -4437,7 +4437,7 @@ void CvHomelandAI::ExecuteAdmiralMoves()
 			// Am I already in chosen city?
 			if (pUnit->plot() == pChosenCity->plot())
 			{
-				pUnit->finishMoves();
+				pUnit->AIFinishMoves();
 				UnitProcessed(pUnit->GetID());
 
 				if(GC.getLogging() && GC.getAILogging())
@@ -4452,7 +4452,7 @@ void CvHomelandAI::ExecuteAdmiralMoves()
 			else if (!bNotAtFriendlyCity)
 			{
 				pUnit->PushMission(CvTypes::getMISSION_CHANGE_ADMIRAL_PORT(), pChosenCity->getX(), pChosenCity->getY());
-				pUnit->finishMoves();
+				pUnit->AIFinishMoves();
 				UnitProcessed(pUnit->GetID());
 
 				if(GC.getLogging() && GC.getAILogging())
@@ -4467,7 +4467,7 @@ void CvHomelandAI::ExecuteAdmiralMoves()
 			else
 			{
 				pUnit->PushMission(CvTypes::getMISSION_MOVE_TO(), pChosenCity->getX(), pChosenCity->getY());
-				pUnit->finishMoves();
+				pUnit->AIFinishMoves();
 				UnitProcessed(pUnit->GetID());
 
 				if(GC.getLogging() && GC.getAILogging())
@@ -4480,7 +4480,7 @@ void CvHomelandAI::ExecuteAdmiralMoves()
 		}
 		else
 		{
-			pUnit->finishMoves();
+			pUnit->AIFinishMoves();
 			UnitProcessed(pUnit->GetID());
 
 			if(GC.getLogging() && GC.getAILogging())
@@ -4650,7 +4650,7 @@ void CvHomelandAI::ExecuteSSPartMoves()
 			if(pUnit->plot() != pCapitalCity->plot())
 			{
 				pUnit->PushMission(CvTypes::getMISSION_MOVE_TO(), pCapitalCity->getX(), pCapitalCity->getY());
-				pUnit->finishMoves();
+				pUnit->AIFinishMoves();
 				UnitProcessed(pUnit->GetID());
 
 				if(GC.getLogging() && GC.getAILogging())
@@ -4711,7 +4711,7 @@ void CvHomelandAI::ExecuteSSPartAdds()
 			{
 				pUnit->PushMission(CvTypes::getMISSION_MOVE_TO(), pCapitalCity->getX(), pCapitalCity->getY());
 				pUnit->PushMission(CvTypes::getMISSION_SPACESHIP());
-				pUnit->finishMoves();
+				pUnit->AIFinishMoves();
 				UnitProcessed(pUnit->GetID());
 
 				if(GC.getLogging() && GC.getAILogging())
@@ -4754,7 +4754,7 @@ void CvHomelandAI::ExecuteTreasureMoves()
 			}
 
 			pUnit->PushMission(CvTypes::getMISSION_MOVE_TO(), pCapitalCity->getX(), pCapitalCity->getY());
-			pUnit->finishMoves();
+			pUnit->AIFinishMoves();
 			UnitProcessed(pUnit->GetID());
 
 			if(GC.getLogging() && GC.getAILogging())
@@ -4855,7 +4855,7 @@ void CvHomelandAI::ExecuteAircraftMoves()
 		if(pBestPlot && pBestPlot != pUnitPlot)
 		{
 			pUnit->PushMission(CvTypes::getMISSION_REBASE(), pBestPlot->getX(), pBestPlot->getY());
-			pUnit->finishMoves();
+			pUnit->AIFinishMoves();
 			UnitProcessed(pUnit->GetID());
 
 			if(GC.getLogging() && GC.getAILogging())
@@ -4881,7 +4881,7 @@ void CvHomelandAI::ExecuteAircraftMoves()
 		}
 		else
 		{
-			pUnit->finishMoves();
+			pUnit->AIFinishMoves();
 			UnitProcessed(pUnit->GetID());
 
 			if(GC.getLogging() && GC.getAILogging())
@@ -5118,7 +5118,7 @@ void CvHomelandAI::ExecuteTradeUnitMoves()
 		else
 		{
 			pUnit->PushMission(CvTypes::getMISSION_SKIP());
-			pUnit->finishMoves();			
+			pUnit->AIFinishMoves();			
 			if(GC.getLogging() && GC.getAILogging())
 			{
 				CvString strLogString;
@@ -5167,7 +5167,7 @@ void CvHomelandAI::ExecuteArchaeologistMoves()
 				}
 				else
 				{
-					pUnit->finishMoves();
+					pUnit->AIFinishMoves();
 				}
 			}
 			// Delete this unit from those we have to move
@@ -5887,7 +5887,7 @@ bool CvHomelandAI::ExecuteWorkerMove(CvUnit* pUnit)
 			{
 				MoveCivilianToSafety(pUnit, false);
 			}
-			pUnit->finishMoves();
+			pUnit->AIFinishMoves();
 			UnitProcessed(pUnit->GetID());
 			if(GC.getLogging() && GC.getAILogging())
 			{
@@ -6024,7 +6024,7 @@ bool CvHomelandAI::ExecuteWorkerMove(CvUnit* pUnit)
 				CvAssertMsg(!pUnit->ReadyToMove(), "Worker did not do their mission this turn. Could cause game to hang.");
 				if(pUnit->ReadyToMove())
 				{
-					pUnit->finishMoves();
+					pUnit->AIFinishMoves();
 				}
 				UnitProcessed(pUnit->GetID());
 			}
@@ -6046,7 +6046,7 @@ bool CvHomelandAI::ExecuteWorkerMove(CvUnit* pUnit)
 						MoveCivilianToSafety(pUnit, false);
 					}
 				}
-				pUnit->finishMoves();
+				pUnit->AIFinishMoves();
 				UnitProcessed(pUnit->GetID());
 			}
 
@@ -6191,7 +6191,7 @@ bool CvHomelandAI::ExecuteSpecialExploreMove(CvUnit* pUnit, CvPlot* pTargetPlot)
 				LogHomelandMessage(strLogString);
 			}
 			pUnit->PushMission(CvTypes::getMISSION_MOVE_TO(), pPlot->getX(), pPlot->getY(), MOVE_TERRITORY_NO_ENEMY | MOVE_MAXIMIZE_EXPLORE | MOVE_UNITS_IGNORE_DANGER, false, false, MISSIONAI_EXPLORE, pPlot);
-			pUnit->finishMoves();
+			pUnit->AIFinishMoves();
 			UnitProcessed(pUnit->GetID());
 
 			return true;

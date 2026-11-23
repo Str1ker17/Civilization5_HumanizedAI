@@ -3186,12 +3186,12 @@ bool CvAIOperationFoundCity::ArmyInPosition(CvArmyAI* pArmy)
 					LogOperationSpecialMessage(strMsg);
 				}
 				RetargetCivilian(pSettler, pArmy);
-				pSettler->finishMoves();
+				pSettler->AIFinishMoves();
 				iUnitID = pArmy->GetNextUnitID();
 				if(iUnitID != -1)
 				{
 					pEscort = GET_PLAYER(m_eOwner).getUnit(iUnitID);
-					pEscort->finishMoves();
+					pEscort->AIFinishMoves();
 				}
 			}
 			// If the settler made it, we don't care about the entire army
@@ -3226,12 +3226,12 @@ bool CvAIOperationFoundCity::ArmyInPosition(CvArmyAI* pArmy)
 					LogOperationSpecialMessage(strMsg);
 				}
 				RetargetCivilian(pSettler, pArmy);
-				pSettler->finishMoves();
+				pSettler->AIFinishMoves();
 				iUnitID = pArmy->GetNextUnitID();
 				if(iUnitID != -1)
 				{
 					pEscort = GET_PLAYER(m_eOwner).getUnit(iUnitID);
-					pEscort->finishMoves();
+					pEscort->AIFinishMoves();
 				}
 			}
 		}
@@ -3561,12 +3561,12 @@ bool CvAIOperationMerchantDelegation::ArmyInPosition(CvArmyAI* pArmy)
 						LogOperationSpecialMessage(strMsg);
 					}
 					RetargetCivilian(pMerchant, pArmy);
-					pMerchant->finishMoves();
+					pMerchant->AIFinishMoves();
 					iUnitID = pArmy->GetNextUnitID();
 					if(iUnitID != -1)
 					{
 						pEscort = GET_PLAYER(m_eOwner).getUnit(iUnitID);
-						pEscort->finishMoves();
+						pEscort->AIFinishMoves();
 					}
 				}
 			}
@@ -3713,12 +3713,12 @@ bool CvAIOperationConcertTour::ArmyInPosition(CvArmyAI* pArmy)
 						LogOperationSpecialMessage(strMsg);
 					}
 					RetargetCivilian(pMusician, pArmy);
-					pMusician->finishMoves();
+					pMusician->AIFinishMoves();
 					iUnitID = pArmy->GetNextUnitID();
 					if(iUnitID != -1)
 					{
 						pEscort = GET_PLAYER(m_eOwner).getUnit(iUnitID);
-						pEscort->finishMoves();
+						pEscort->AIFinishMoves();
 					}
 				}
 			}
@@ -5230,12 +5230,12 @@ bool CvAINavalEscortedOperation::ArmyInPosition(CvArmyAI* pArmy)
 					LogOperationSpecialMessage(strMsg);
 				}
 				RetargetCivilian(pSettler, pArmy);
-				pSettler->finishMoves();
+				pSettler->AIFinishMoves();
 				iUnitID = pArmy->GetNextUnitID();
 				if(iUnitID != -1)
 				{
 					pEscort = GET_PLAYER(m_eOwner).getUnit(iUnitID);
-					pEscort->finishMoves();
+					pEscort->AIFinishMoves();
 				}
 			}
 			// If the settler made it, we don't care about the entire army
@@ -5260,12 +5260,12 @@ bool CvAINavalEscortedOperation::ArmyInPosition(CvArmyAI* pArmy)
 					LogOperationSpecialMessage(strMsg);
 				}
 				RetargetCivilian(pSettler, pArmy);
-				pSettler->finishMoves();
+				pSettler->AIFinishMoves();
 				iUnitID = pArmy->GetNextUnitID();
 				if(iUnitID != -1)
 				{
 					pEscort = GET_PLAYER(m_eOwner).getUnit(iUnitID);
-					pEscort->finishMoves();
+					pEscort->AIFinishMoves();
 				}
 			}
 		}
