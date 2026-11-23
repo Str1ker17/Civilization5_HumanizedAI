@@ -245,7 +245,7 @@ void CvPlayerAI::AI_unitUpdate()
 			if(kPlayer.isAlive() && !kPlayer.isHuman())
 			{
 				kPlayer.LogCivilianExposure();
-				kPlayer.LogUnitStates("end");
+				kPlayer.LogUnitStates("barb");
 			}
 		}
 	}
