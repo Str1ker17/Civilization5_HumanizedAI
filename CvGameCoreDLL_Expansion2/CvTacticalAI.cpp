@@ -3929,6 +3929,7 @@ void CvTacticalAI::PlotSingleHexOperationMoves(CvAIEscortedOperation* pOperation
 				if(pThisArmy->GetNumSlotsFilled() > 1)
 				{
 					UnitHandle pStepEscort = m_pPlayer->getUnit(pThisArmy->GetNextUnitID());
+					pThisArmy->GetFirstUnitID();
 					if(pStepEscort)
 					{
 						pCivilianMove = GetSafeEscortedStep(pCivilian, pStepEscort, pCivilianMove, pOperation->GetTargetPlot());
