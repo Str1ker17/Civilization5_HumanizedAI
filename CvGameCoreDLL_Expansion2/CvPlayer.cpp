@@ -32131,10 +32131,6 @@ bool CvPlayer::IsWorkerEndPlotHazard(CvPlot& kPlot) const
 	{
 		return true;
 	}
-	if(IsEnemyNear(kPlot, 2))
-	{
-		return true;
-	}
 	if(IsEnemyNear(kPlot, 4))
 	{
 		int iCityDistance = MAX_INT;
