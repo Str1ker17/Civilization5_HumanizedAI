@@ -3926,6 +3926,14 @@ void CvTacticalAI::PlotSingleHexOperationMoves(CvAIEscortedOperation* pOperation
 			else
 			{
 				pCivilianMove = pCivilian->GetPathEndTurnPlot();
+				if(pThisArmy->GetNumSlotsFilled() > 1)
+				{
+					UnitHandle pStepEscort = m_pPlayer->getUnit(pThisArmy->GetNextUnitID());
+					if(pStepEscort)
+					{
+						pCivilianMove = GetSafeEscortedStep(pCivilian, pStepEscort, pCivilianMove, pOperation->GetTargetPlot());
+					}
+				}
 				bSaveMoves = (pCivilianMove == pOperation->GetTargetPlot());
 				if(pThisArmy->GetNumSlotsFilled() == 1)
 				{
@@ -7661,6 +7669,72 @@ bool CvTacticalAI::ExecuteOneProtectedBombard(CvTacticalTarget& kTarget)
 	}
 
 	return false;
+}
+
+CvPlot* CvTacticalAI::GetSafeEscortedStep(UnitHandle pCivilian, UnitHandle pEscort, CvPlot* pStep, CvPlot* pTarget)
+{
+	if(!pCivilian || !pEscort || !pStep || !pTarget || m_pPlayer->isHuman() || m_pPlayer->isMinorCiv() || m_pPlayer->isBarbarian())
+	{
+		return pStep;
+	}
+	if(pStep->isCity() && pStep->getOwner() == m_pPlayer->GetID())
+	{
+		return pStep;
+	}
+	int iStrength = pEscort->GetBaseCombatStrengthConsideringDamage() * 100;
+	int iStepDanger = m_pPlayer->GetPlotDanger(*pStep);
+	if(iStepDanger <= iStrength)
+	{
+		return pStep;
+	}
+	CvPlot* pBest = NULL;
+	int iBestDistance = MAX_INT;
+	int iBestDanger = MAX_INT;
+	int iRange = max(1, pCivilian->getMoves() / GC.getMOVE_DENOMINATOR());
+	for(int iDX = -iRange; iDX <= iRange; iDX++)
+	{
+		for(int iDY = -iRange; iDY <= iRange; iDY++)
+		{
+			CvPlot* pLoopPlot = plotXYWithRangeCheck(pCivilian->getX(), pCivilian->getY(), iDX, iDY, iRange);
+			if(!pLoopPlot || !pLoopPlot->isValidDomainForLocation(*pCivilian))
+			{
+				continue;
+			}
+			if(pLoopPlot != pCivilian->plot() && (!pCivilian->canMoveInto(*pLoopPlot, CvUnit::MOVEFLAG_DESTINATION) || TurnsToReachTarget(pCivilian, pLoopPlot) > 1))
+			{
+				continue;
+			}
+			if(pLoopPlot != pEscort->plot() && (!pEscort->canMoveInto(*pLoopPlot, CvUnit::MOVEFLAG_DESTINATION) || TurnsToReachTarget(pEscort, pLoopPlot) > 1))
+			{
+				continue;
+			}
+			int iDanger = m_pPlayer->GetPlotDanger(*pLoopPlot);
+			bool bOwnCity = pLoopPlot->isCity() && pLoopPlot->getOwner() == m_pPlayer->GetID();
+			if(!bOwnCity && (iDanger > iStrength || iDanger >= iStepDanger))
+			{
+				continue;
+			}
+			int iDistance = plotDistance(pLoopPlot->getX(), pLoopPlot->getY(), pTarget->getX(), pTarget->getY());
+			if(iDistance < iBestDistance || (iDistance == iBestDistance && iDanger < iBestDanger))
+			{
+				pBest = pLoopPlot;
+				iBestDistance = iDistance;
+				iBestDanger = iDanger;
+			}
+		}
+	}
+	if(!pBest && m_pPlayer->GetPlotDanger(*pCivilian->plot()) < iStepDanger)
+	{
+		pBest = pCivilian->plot();
+	}
+	if(pBest && GC.getLogging() && GC.getAILogging())
+	{
+		CvString strLogString;
+		strLogString.Format("Escorted civilian step X: %d, Y: %d danger %d > escort strength %d, instead X: %d, Y: %d danger %d", pStep->getX(), pStep->getY(), iStepDanger, iStrength,
+			pBest->getX(), pBest->getY(), m_pPlayer->GetPlotDanger(*pBest));
+		LogTacticalMessage(strLogString);
+	}
+	return pBest ? pBest : pStep;
 }
 
 bool CvTacticalAI::IsFlankPlotTooDangerous(CvUnit* pUnit, CvPlot* pPlot)
