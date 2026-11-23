@@ -312,6 +312,8 @@ private:
 	bool ExecuteCultureBlast(CvUnit* pUnit);
 	bool ExecuteGoldenAgeMove(CvUnit* pUnit);
 	bool IsValidExplorerEndTurnPlot(const CvUnit* pUnit, CvPlot* pPlot) const;
+	CvPlot* GetSafeMoveDestination(CvUnit* pUnit, CvPlot* pTarget);
+	void MoveCombatUnitSafely(CvUnit* pUnit, CvPlot* pTarget);
 	bool GetClosestUnitByTurnsToTarget(MoveUnitsArray &kMoveUnits, CvPlot* pTarget, int iMaxTurns, CvUnit** ppClosestUnit, int* piClosestTurns);
 	void ClearCurrentMoveUnits();
 	void ClearCurrentMoveHighPriorityUnits();

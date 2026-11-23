@@ -3223,7 +3223,7 @@ void CvHomelandAI::ExecutePatrolMoves()
 		CvPlot* pTarget = it->GetTarget();
 		if(pUnit && pTarget)
 		{
-			pUnit->PushMission(CvTypes::getMISSION_MOVE_TO(), pTarget->getX(), pTarget->getY());
+			MoveCombatUnitSafely(pUnit.pointer(), pTarget);
 			pUnit->AIFinishMoves();
 			UnitProcessed(pUnit->GetID());
 		}
@@ -3261,7 +3261,7 @@ void CvHomelandAI::ExecuteMoveToTarget(CvPlot* pTarget)
 		else
 		{
 			// Best units have already had a full path check to the target, so just add the move
-			pBestUnit->PushMission(CvTypes::getMISSION_MOVE_TO(), pTarget->getX(), pTarget->getY());
+			MoveCombatUnitSafely(pBestUnit, pTarget);
 			pBestUnit->AIFinishMoves();
 			UnitProcessed(pBestUnit->GetID());
 			return;
@@ -3293,7 +3293,7 @@ void CvHomelandAI::ExecuteMoveToTarget(CvPlot* pTarget)
 
 			else if(it->GetMovesToTarget() < GC.getAI_HOMELAND_ESTIMATE_TURNS_DISTANCE() || TurnsToReachTarget(pUnit, pTarget) != MAX_INT)
 			{
-				pUnit->PushMission(CvTypes::getMISSION_MOVE_TO(), pTarget->getX(), pTarget->getY());
+				MoveCombatUnitSafely(pUnit.pointer(), pTarget);
 				pUnit->AIFinishMoves();
 				UnitProcessed(it->GetID());
 				return;
@@ -3317,7 +3317,7 @@ void CvHomelandAI::ExecuteMoveToTarget(CvPlot* pTarget)
 
 			else if(it->GetMovesToTarget() < GC.getAI_HOMELAND_ESTIMATE_TURNS_DISTANCE() || TurnsToReachTarget(pUnit, pTarget) != MAX_INT)
 			{
-				pUnit->PushMission(CvTypes::getMISSION_MOVE_TO(), pTarget->getX(), pTarget->getY());
+				MoveCombatUnitSafely(pUnit.pointer(), pTarget);
 				pUnit->AIFinishMoves();
 				UnitProcessed(it->GetID());
 				return;
@@ -6156,6 +6156,10 @@ bool CvHomelandAI::IsValidExplorerEndTurnPlot(const CvUnit* pUnit, CvPlot* pPlot
 
 	if(eDomain == DOMAIN_LAND && !m_pPlayer->isHuman() && !m_pPlayer->isMinorCiv() && !m_pPlayer->isBarbarian())
 	{
+		if(pUnit->IsCombatUnit() && !(pPlot->isCity() && pPlot->getOwner() == m_pPlayer->GetID()) && m_pPlayer->GetPlotDanger(*pPlot) > pUnit->GetBaseCombatStrengthConsideringDamage() * 100)
+		{
+			return false;
+		}
 		bool bEmptyCamp = pPlot->HasBarbarianCamp() && !pPlot->isVisibleEnemyDefender(pUnit);
 		if(!bEmptyCamp && m_pPlayer->IsNearBarbarianCamp(*pPlot, 1))
 		{
@@ -6173,6 +6177,79 @@ bool CvHomelandAI::IsValidExplorerEndTurnPlot(const CvUnit* pUnit, CvPlot* pPlot
 
 	return true;
 }
+CvPlot* CvHomelandAI::GetSafeMoveDestination(CvUnit* pUnit, CvPlot* pTarget)
+{
+	if(!pUnit || !pTarget || m_pPlayer->isHuman() || m_pPlayer->isMinorCiv() || m_pPlayer->isBarbarian() || !pUnit->IsCombatUnit() || pUnit->getDomainType() != DOMAIN_LAND)
+	{
+		return pTarget;
+	}
+	if(!pUnit->GeneratePath(pTarget, 0, false))
+	{
+		return pTarget;
+	}
+	CvPlot* pEnd = pUnit->GetPathEndTurnPlot();
+	if(!pEnd)
+	{
+		return pTarget;
+	}
+	int iStrength = pUnit->GetBaseCombatStrengthConsideringDamage() * 100;
+	int iEndDanger = m_pPlayer->GetPlotDanger(*pEnd);
+	if(iEndDanger <= iStrength || (pEnd->isCity() && pEnd->getOwner() == m_pPlayer->GetID()))
+	{
+		return pTarget;
+	}
+	UnitHandle hUnit(pUnit);
+	CvPlot* pBest = NULL;
+	int iBestDistance = MAX_INT;
+	int iBestDanger = MAX_INT;
+	int iRange = max(1, pUnit->getMoves() / GC.getMOVE_DENOMINATOR());
+	for(int iDX = -iRange; iDX <= iRange; iDX++)
+	{
+		for(int iDY = -iRange; iDY <= iRange; iDY++)
+		{
+			CvPlot* pLoopPlot = plotXYWithRangeCheck(pUnit->getX(), pUnit->getY(), iDX, iDY, iRange);
+			if(!pLoopPlot || !pLoopPlot->isValidDomainForLocation(*pUnit))
+			{
+				continue;
+			}
+			if(pLoopPlot != pUnit->plot() && (!pUnit->canMoveInto(*pLoopPlot, CvUnit::MOVEFLAG_DESTINATION) || TurnsToReachTarget(hUnit, pLoopPlot) > 1))
+			{
+				continue;
+			}
+			int iDanger = m_pPlayer->GetPlotDanger(*pLoopPlot);
+			bool bOwnCity = pLoopPlot->isCity() && pLoopPlot->getOwner() == m_pPlayer->GetID();
+			if(!bOwnCity && (iDanger > iStrength || iDanger >= iEndDanger))
+			{
+				continue;
+			}
+			int iDistance = plotDistance(pLoopPlot->getX(), pLoopPlot->getY(), pTarget->getX(), pTarget->getY());
+			if(iDistance < iBestDistance || (iDistance == iBestDistance && iDanger < iBestDanger))
+			{
+				pBest = pLoopPlot;
+				iBestDistance = iDistance;
+				iBestDanger = iDanger;
+			}
+		}
+	}
+	if(pBest && GC.getLogging() && GC.getAILogging())
+	{
+		CvString strLogString;
+		strLogString.Format("Safe end plot for %s, target X: %d, Y: %d, end X: %d, Y: %d danger %d > strength %d, instead X: %d, Y: %d danger %d", pUnit->getName().GetCString(),
+			pTarget->getX(), pTarget->getY(), pEnd->getX(), pEnd->getY(), iEndDanger, iStrength, pBest->getX(), pBest->getY(), iBestDanger);
+		LogHomelandMessage(strLogString);
+	}
+	return pBest ? pBest : pTarget;
+}
+
+void CvHomelandAI::MoveCombatUnitSafely(CvUnit* pUnit, CvPlot* pTarget)
+{
+	CvPlot* pDestination = GetSafeMoveDestination(pUnit, pTarget);
+	if(pDestination != pUnit->plot())
+	{
+		pUnit->PushMission(CvTypes::getMISSION_MOVE_TO(), pDestination->getX(), pDestination->getY());
+	}
+}
+
 
 /// Move an exploring unit to a designated target (special function exposed to Lua)
 bool CvHomelandAI::ExecuteSpecialExploreMove(CvUnit* pUnit, CvPlot* pTargetPlot)
