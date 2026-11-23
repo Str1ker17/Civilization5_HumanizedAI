@@ -1827,7 +1827,7 @@ bool CvAIOperation::FindBestFitReserveUnit(OperationSlot thisOperationSlot, CvPl
 			}
 
 			// If not required, let our calling routine know that
-			if(!thisSlotEntry.m_requiredSlot || (GetOperationType() == AI_OPERATION_DESTROY_BARBARIAN_CAMP && !ownerPlayer.isHuman() && !ownerPlayer.isMinorCiv() && thisOperationSlot.m_iSlotID >= 3))
+			if(!thisSlotEntry.m_requiredSlot)
 			{
 				*bRequired = false;
 			}
@@ -2425,7 +2425,7 @@ bool CvAIOperationDestroyBarbarianCamp::ShouldAbort()
 	if(!rtnValue)
 	{
 		// See if our target camp is still there
-		if (!m_bCivilianRescue && GetTargetPlot()->getImprovementType() != GC.getBARBARIAN_CAMP_IMPROVEMENT())
+		if (!m_bCivilianRescue && GetTargetPlot()->getRevealedImprovementType(GET_PLAYER(m_eOwner).getTeam()) != GC.getBARBARIAN_CAMP_IMPROVEMENT())
 		{
 			// Success!  The camp is gone
 			if(GC.getLogging() && GC.getAILogging())
@@ -2535,7 +2535,7 @@ CvPlot* CvAIOperationDestroyBarbarianCamp::FindBestTarget()
 
 				if (pPlot->isRevealed(eTeam))
 				{
-					if (pPlot->getRevealedImprovementType(eTeam) == eBarbCamp && pPlot->getImprovementType() == eBarbCamp)
+					if (pPlot->getRevealedImprovementType(eTeam) == eBarbCamp)
 					{
 						// Make sure camp is in the same area as our start city
 						//if (pPlot->getArea() == pStartCity->getArea())
