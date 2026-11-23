@@ -1838,6 +1838,7 @@ public:
 	bool IsSafeCivilianEndPlot(CvPlot& kPlot) const;
 	void AddCivilianLoss(const CvPlot& kPlot, UnitTypes eUnit, PlayerTypes eCaptor);
 	void LogCivilianExposure();
+	void LogUnitStates(const char* szPhase);
 	bool IsNearRecentCivilianLoss(const CvPlot& kPlot, int iRange) const;
 	void SetMistakeHandicap(HandicapTypes eHandicap);
 	int GetMistakePercent() const;

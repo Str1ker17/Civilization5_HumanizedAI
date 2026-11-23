@@ -245,6 +245,7 @@ void CvPlayerAI::AI_unitUpdate()
 			if(kPlayer.isAlive() && !kPlayer.isHuman())
 			{
 				kPlayer.LogCivilianExposure();
+				kPlayer.LogUnitStates("end");
 			}
 		}
 	}
@@ -267,6 +268,12 @@ void CvPlayerAI::AI_unitUpdate()
 	}
 	else
 	{
+		static int s_aiLastUnitStateTurn[MAX_PLAYERS] = {0};
+		if(GC.getLogging() && GC.getAILogging() && !isMinorCiv() && !isBarbarian() && s_aiLastUnitStateTurn[GetID()] != GC.getGame().getGameTurn() + 1)
+		{
+			s_aiLastUnitStateTurn[GetID()] = GC.getGame().getGameTurn() + 1;
+			LogUnitStates("start");
+		}
 		// Update tactical AI
 		GetTacticalAI()->CommandeerUnits();
 
