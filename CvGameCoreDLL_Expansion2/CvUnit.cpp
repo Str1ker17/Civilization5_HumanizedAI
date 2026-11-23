@@ -17341,7 +17341,7 @@ void CvUnit::finishMoves()
 void CvUnit::AIFinishMoves()
 {
 	VALIDATE_OBJECT
-	if(!isHuman() && !isBarbarian() && getMoves() >= maxMoves() && !isOutOfAttacks() && GetLengthMissionQueue() == 0 && !IsBusy())
+	if(IsCombatUnit() && !isHuman() && !isBarbarian() && getMoves() >= maxMoves() && !isOutOfAttacks() && GetLengthMissionQueue() == 0 && !IsBusy())
 	{
 		if(GetActivityType() == ACTIVITY_AWAKE)
 		{
