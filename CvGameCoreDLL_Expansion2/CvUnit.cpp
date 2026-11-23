@@ -17347,7 +17347,6 @@ void CvUnit::AIFinishMoves()
 		{
 			SetActivityType(ACTIVITY_HOLD);
 		}
-		SetTurnProcessed(true);
 		return;
 	}
 	finishMoves();
