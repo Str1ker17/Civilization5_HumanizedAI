@@ -1815,14 +1815,49 @@ void CvEconomicAI::DoBuildingPurchases()
 		return;
 	}
 
+	for(int iI = 0; iI < (int)m_RequestedSavings.size(); iI++)
+	{
+		if(m_RequestedSavings[iI].m_eType != PURCHASE_TYPE_MINOR_CIV_GIFT && m_RequestedSavings[iI].m_eType != PURCHASE_TYPE_BUILDING && m_RequestedSavings[iI].m_eType != PURCHASE_TYPE_UNIT)
+		{
+			iReserve += m_RequestedSavings[iI].m_iAmount;
+		}
+	}
+	if(iGold <= iReserve)
+	{
+		return;
+	}
+
 	CvCity* pBestCity = NULL;
 	BuildingTypes eBestBuilding = NO_BUILDING;
+	UnitTypes eBestUnit = NO_UNIT;
 	int iBestCost = 0;
 	int iBestScore = 0;
 	int iBestTurns = 0;
 	int iLoop = 0;
+	int iWorkers = m_pPlayer->GetNumUnitsWithUnitAI(UNITAI_WORKER, true, false);
 	for(CvCity* pLoopCity = m_pPlayer->firstCity(&iLoop); pLoopCity != NULL; pLoopCity = m_pPlayer->nextCity(&iLoop))
 	{
+		UnitTypes eUnit = pLoopCity->getProductionUnit();
+		CvUnitEntry* pkUnitInfo = (eUnit != NO_UNIT) ? GC.getUnitInfo(eUnit) : NULL;
+		if(pkUnitInfo && pkUnitInfo->GetDefaultUnitAIType() == UNITAI_WORKER && iWorkers <= m_pPlayer->getNumCities())
+		{
+			int iTurnsLeft = pLoopCity->getProductionTurnsLeft();
+			if(iTurnsLeft >= 2 && pLoopCity->IsCanPurchase(true, true, eUnit, NO_BUILDING, NO_PROJECT, YIELD_GOLD))
+			{
+				int iCost = pLoopCity->GetPurchaseCost(eUnit);
+				int iScore = (iCost > 0) ? iTurnsLeft * 3000 / iCost : 0;
+				if(iCost > 0 && iGold - iCost >= iReserve && iScore > iBestScore)
+				{
+					iBestScore = iScore;
+					pBestCity = pLoopCity;
+					eBestUnit = eUnit;
+					eBestBuilding = NO_BUILDING;
+					iBestCost = iCost;
+					iBestTurns = iTurnsLeft;
+				}
+			}
+			continue;
+		}
 		BuildingTypes eBuilding = pLoopCity->getProductionBuilding();
 		CvBuildingEntry* pkBuildingInfo = (eBuilding != NO_BUILDING) ? GC.getBuildingInfo(eBuilding) : NULL;
 		if(pkBuildingInfo == NULL)
@@ -1850,12 +1885,13 @@ void CvEconomicAI::DoBuildingPurchases()
 			iBestScore = iScore;
 			pBestCity = pLoopCity;
 			eBestBuilding = eBuilding;
+			eBestUnit = NO_UNIT;
 			iBestCost = iCost;
 			iBestTurns = iTurnsLeft;
 		}
 	}
 
-	if(pBestCity == NULL || !CanWithdrawMoneyForPurchase(PURCHASE_TYPE_BUILDING, iBestCost, -1))
+	if(pBestCity == NULL)
 	{
 		return;
 	}
@@ -1867,11 +1903,11 @@ void CvEconomicAI::DoBuildingPurchases()
 		{
 			CvString strLog;
 			strLog.Format("%03d, %s, purchase, %s, %s, cost=%d, turns=%d, gold=%d, rate=%d, reserve=%d", GC.getGame().getElapsedGameTurns(), m_pPlayer->getCivilizationShortDescription(),
-				pBestCity->getName().GetCString(), GC.getBuildingInfo(eBestBuilding)->GetType(), iBestCost, iBestTurns, iGold, iRate, iReserve);
+				pBestCity->getName().GetCString(), (eBestUnit != NO_UNIT) ? GC.getUnitInfo(eBestUnit)->GetType() : GC.getBuildingInfo(eBestBuilding)->GetType(), iBestCost, iBestTurns, iGold, iRate, iReserve);
 			pLog->Msg(strLog);
 		}
 	}
-	pBestCity->Purchase(NO_UNIT, eBestBuilding, NO_PROJECT, YIELD_GOLD);
+	pBestCity->Purchase(eBestUnit, eBestBuilding, NO_PROJECT, YIELD_GOLD);
 }
 
 /// Spend money buying plots
