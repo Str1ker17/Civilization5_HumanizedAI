@@ -6174,6 +6174,12 @@ CvHandicapInfo& CvGame::getHandicapInfo() const
 #pragma warning ( pop )
 }
 
+//	--------------------------------------------------------------------------------
+int CvGame::GetAIBehaviorHandicapID() const
+{
+	return GC.getInfoTypeForString("HANDICAP_PRINCE");
+}
+
 bool CvGame::HumanizedAnyLivingHuman() const
 {
 	for(int iI = 0; iI < MAX_MAJOR_CIVS; iI++)
