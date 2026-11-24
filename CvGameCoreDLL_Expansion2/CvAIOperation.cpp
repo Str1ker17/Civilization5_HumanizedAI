@@ -2981,6 +2981,45 @@ CvAIOperationFoundCity::~CvAIOperationFoundCity()
 }
 
 
+static bool HumanizedSettleThreat(PlayerTypes eOwner, CvPlot* pTarget, CvPlot* pFrom)
+{
+	const int iRange = 5;
+	TeamTypes eTeam = GET_PLAYER(eOwner).getTeam();
+	CvPlot* apCenters[2] = {pTarget, pFrom};
+	for(int iC = 0; iC < 2; iC++)
+	{
+		CvPlot* pCenter = apCenters[iC];
+		if(pCenter == NULL)
+		{
+			continue;
+		}
+		if(GET_PLAYER(eOwner).GetPlotDanger(*pCenter) > 0)
+		{
+			return true;
+		}
+		for(int iDX = -iRange; iDX <= iRange; iDX++)
+		{
+			for(int iDY = -iRange; iDY <= iRange; iDY++)
+			{
+				CvPlot* pLoop = plotXYWithRangeCheck(pCenter->getX(), pCenter->getY(), iDX, iDY, iRange);
+				if(pLoop == NULL)
+				{
+					continue;
+				}
+				if(pLoop->getRevealedImprovementType(eTeam) == GC.getBARBARIAN_CAMP_IMPROVEMENT())
+				{
+					return true;
+				}
+				if(pLoop->isVisible(eTeam) && pLoop->isVisibleEnemyUnit(eOwner))
+				{
+					return true;
+				}
+			}
+		}
+	}
+	return false;
+}
+
 void CvAIOperationFoundCity::Init(int iID, PlayerTypes eOwner, PlayerTypes /*eEnemy*/, int iDefaultArea, CvCity* /*pTarget*/, CvCity* /*pMuster*/)
 {
 	m_iTargetArea = iDefaultArea;
@@ -3043,7 +3082,7 @@ void CvAIOperationFoundCity::Init(int iID, PlayerTypes eOwner, PlayerTypes /*eEn
 				{
 					// There was no escort immediately available.  Let's look for a "safe" city site instead
 					pNewTarget = FindBestTarget(pOurCivilian, true);
-					if(pNewTarget != NULL && pNewTarget != pTargetSite && !GET_PLAYER(m_eOwner).isHuman() && pNewTarget->getFoundValue(m_eOwner) * 10 < pTargetSite->getFoundValue(m_eOwner) * 8)
+					if(pNewTarget != NULL && pNewTarget != pTargetSite && !GET_PLAYER(m_eOwner).isHuman() && pNewTarget->getFoundValue(m_eOwner) * 10 < pTargetSite->getFoundValue(m_eOwner) * 8 && HumanizedSettleThreat(m_eOwner, pTargetSite, pOurCivilian->plot()))
 					{
 						if(GC.getLogging() && GC.getAILogging())
 						{
