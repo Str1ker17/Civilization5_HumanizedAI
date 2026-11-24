@@ -1821,6 +1821,7 @@ public:
 
 	bool IsSafeSettlePlot(CvPlot& kPlot) const;
 	bool IsNearBarbarianCamp(const CvPlot& kPlot, int iRange) const;
+	bool IsManyBarbariansNear(const CvPlot& kFrom, const CvPlot& kTo) const;
 	void UpdateEnemySightings();
 	void RecallExplorersForDefense();
 	bool IsHomeBarbarianThreatHigh() const;

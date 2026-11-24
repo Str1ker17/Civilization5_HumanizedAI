@@ -843,6 +843,7 @@ private:
 
 	// Operational AI support functions
 	void PlotSingleHexOperationMoves(CvAIEscortedOperation* pOperation);
+	void MoveSecondEscort(CvAIEscortedOperation* pOperation);
 	void PlotEnemyTerritoryOperationMoves(CvAIEnemyTerritoryOperation* pOperation);
 	void PlotNavalEscortOperationMoves(CvAINavalEscortedOperation* pOperation);
 	void PlotFreeformNavalOperationMoves(CvAINavalOperation* pOperation);

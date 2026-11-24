@@ -32413,6 +32413,30 @@ void CvPlayer::LogUnitStates(const char* szPhase)
 	}
 }
 //	--------------------------------------------------------------------------------
+bool CvPlayer::IsManyBarbariansNear(const CvPlot& kFrom, const CvPlot& kTo) const
+{
+	if(IsNearBarbarianCamp(kTo, 4))
+	{
+		return true;
+	}
+	int iCount = 0;
+	int iLoop;
+	CvPlayer& kBarbarians = GET_PLAYER(BARBARIAN_PLAYER);
+	for(CvUnit* pUnit = kBarbarians.firstUnit(&iLoop); pUnit != NULL; pUnit = kBarbarians.nextUnit(&iLoop))
+	{
+		CvPlot* pPlot = pUnit->plot();
+		if(!pPlot || !pUnit->IsCombatUnit() || pUnit->getDomainType() != DOMAIN_LAND || !pPlot->isVisible(getTeam()))
+		{
+			continue;
+		}
+		if(plotDistance(pPlot->getX(), pPlot->getY(), kFrom.getX(), kFrom.getY()) <= 6 || plotDistance(pPlot->getX(), pPlot->getY(), kTo.getX(), kTo.getY()) <= 6)
+		{
+			iCount++;
+		}
+	}
+	return iCount >= 2;
+}
+//	--------------------------------------------------------------------------------
 bool CvPlayer::IsNearRecentCivilianLoss(const CvPlot& kPlot, int iRange) const
 {
 	const int iMemoryTurns = 30;

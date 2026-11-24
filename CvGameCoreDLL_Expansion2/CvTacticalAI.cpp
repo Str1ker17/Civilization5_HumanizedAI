@@ -2483,6 +2483,7 @@ void CvTacticalAI::PlotOperationalArmyMoves()
 			{
 			case AI_OPERATION_MOVETYPE_SINGLE_HEX:
 				PlotSingleHexOperationMoves((CvAIEscortedOperation*)nextOp);
+				MoveSecondEscort((CvAIEscortedOperation*)nextOp);
 				break;
 
 			case AI_OPERATION_MOVETYPE_ENEMY_TERRITORY:
@@ -3786,6 +3787,34 @@ void CvTacticalAI::PlotSingleHexOperationMoves(CvAIEscortedOperation* pOperation
 	if(!pCivilian)
 	{
 		return;
+	}
+	CvPlot* pFoundPlot = pOperation->GetTargetPlot();
+	if(!m_pPlayer->isHuman() && !m_pPlayer->isMinorCiv() && pOperation->GetOperationType() == AI_OPERATION_FOUND_CITY && pFoundPlot && pCivilian->plot() != pFoundPlot &&
+		pCivilian->canFound(pFoundPlot) && TurnsToReachTarget(pCivilian, pFoundPlot) == 0)
+	{
+		ExecuteMoveToPlot(pCivilian, pFoundPlot, true);
+		if(pCivilian->plot() == pFoundPlot && pCivilian->canMove() && pCivilian->canFound(pFoundPlot))
+		{
+			if(GC.getLogging() && GC.getAILogging())
+			{
+				CvString strLogString;
+				strLogString.Format("Settler reached its site this turn, founding at X: %d, Y: %d", pFoundPlot->getX(), pFoundPlot->getY());
+				LogTacticalMessage(strLogString);
+			}
+			for(int iEscortID = pThisArmy->GetNextUnitID(); iEscortID != -1; iEscortID = pThisArmy->GetNextUnitID())
+			{
+				UnitHandle pHeldEscort = m_pPlayer->getUnit(iEscortID);
+				if(pHeldEscort && !pHeldEscort->TurnProcessed())
+				{
+					pHeldEscort->AIFinishMoves();
+					UnitProcessed(pHeldEscort->GetID());
+				}
+			}
+			pCivilian->PushMission(CvTypes::getMISSION_FOUND());
+			pOperation->SetToAbort(AI_ABORT_SUCCESS);
+			return;
+		}
+		pThisArmy->GetFirstUnitID();
 	}
 
 	// ESCORT AND CIVILIAN MEETING UP
@@ -7661,6 +7690,96 @@ bool CvTacticalAI::ExecuteOneProtectedBombard(CvTacticalTarget& kTarget)
 	}
 
 	return false;
+}
+
+void CvTacticalAI::MoveSecondEscort(CvAIEscortedOperation* pOperation)
+{
+	if(!pOperation || m_pPlayer->isHuman() || m_pPlayer->isMinorCiv() || m_pPlayer->isBarbarian() || pOperation->GetFirstArmyID() == -1)
+	{
+		return;
+	}
+	CvArmyAI* pArmy = m_pPlayer->getArmyAI(pOperation->GetFirstArmyID());
+	if(!pArmy || pArmy->GetNumSlotsFilled() < 3)
+	{
+		return;
+	}
+	UnitHandle pCivilian = m_pPlayer->getUnit(pArmy->GetFirstUnitID());
+	pArmy->GetNextUnitID();
+	int iSecondID = pArmy->GetNextUnitID();
+	pArmy->GetFirstUnitID();
+	UnitHandle pSecond = (iSecondID != -1) ? m_pPlayer->getUnit(iSecondID) : UnitHandle();
+	if(!pCivilian || !pSecond || pCivilian->IsCombatUnit() || pSecond->TurnProcessed() || !pSecond->canMove())
+	{
+		return;
+	}
+	CvPlot* pCivilianPlot = pCivilian->plot();
+	std::vector<CvPlot*> aEnemyPlots;
+	for(int iPlayerLoop = 0; iPlayerLoop < MAX_PLAYERS; iPlayerLoop++)
+	{
+		CvPlayer& kOther = GET_PLAYER((PlayerTypes)iPlayerLoop);
+		if(iPlayerLoop == m_pPlayer->GetID() || !kOther.isAlive() || !GET_TEAM(m_pPlayer->getTeam()).isAtWar(kOther.getTeam()))
+		{
+			continue;
+		}
+		int iLoop;
+		for(CvUnit* pEnemy = kOther.firstUnit(&iLoop); pEnemy != NULL; pEnemy = kOther.nextUnit(&iLoop))
+		{
+			CvPlot* pEnemyPlot = pEnemy->plot();
+			if(pEnemyPlot && pEnemy->IsCombatUnit() && pEnemy->getDomainType() == DOMAIN_LAND && pEnemyPlot->isVisible(m_pPlayer->getTeam()) &&
+				plotDistance(pEnemyPlot->getX(), pEnemyPlot->getY(), pCivilianPlot->getX(), pCivilianPlot->getY()) <= 6)
+			{
+				aEnemyPlots.push_back(pEnemyPlot);
+			}
+		}
+	}
+	CvPlot* pBest = NULL;
+	int iBestCivilian = MAX_INT;
+	int iBestEnemy = MAX_INT;
+	int iBestDanger = MAX_INT;
+	int iRange = max(1, pSecond->getMoves() / GC.getMOVE_DENOMINATOR());
+	for(int iDX = -iRange; iDX <= iRange; iDX++)
+	{
+		for(int iDY = -iRange; iDY <= iRange; iDY++)
+		{
+			CvPlot* pLoopPlot = plotXYWithRangeCheck(pSecond->getX(), pSecond->getY(), iDX, iDY, iRange);
+			if(!pLoopPlot || !pLoopPlot->isValidDomainForLocation(*pSecond))
+			{
+				continue;
+			}
+			if(pLoopPlot != pSecond->plot())
+			{
+				if(pLoopPlot->getNumDefenders(m_pPlayer->GetID()) > 0 || !pSecond->canMoveInto(*pLoopPlot, CvUnit::MOVEFLAG_DESTINATION) || TurnsToReachTarget(pSecond, pLoopPlot) > 1)
+				{
+					continue;
+				}
+			}
+			int iCivilian = plotDistance(pLoopPlot->getX(), pLoopPlot->getY(), pCivilianPlot->getX(), pCivilianPlot->getY());
+			iCivilian = (iCivilian <= 1) ? 0 : iCivilian;
+			int iEnemy = MAX_INT;
+			for(unsigned int i = 0; i < aEnemyPlots.size(); i++)
+			{
+				iEnemy = min(iEnemy, plotDistance(pLoopPlot->getX(), pLoopPlot->getY(), aEnemyPlots[i]->getX(), aEnemyPlots[i]->getY()));
+			}
+			int iDanger = m_pPlayer->GetPlotDanger(*pLoopPlot);
+			if(iCivilian < iBestCivilian || (iCivilian == iBestCivilian && (iEnemy < iBestEnemy || (iEnemy == iBestEnemy && iDanger < iBestDanger))))
+			{
+				pBest = pLoopPlot;
+				iBestCivilian = iCivilian;
+				iBestEnemy = iEnemy;
+				iBestDanger = iDanger;
+			}
+		}
+	}
+	if(pBest)
+	{
+		ExecuteMoveToPlot(pSecond, pBest);
+		if(GC.getLogging() && GC.getAILogging())
+		{
+			CvString strLogString;
+			strLogString.Format("Second escort %s to X: %d, Y: %d next to civilian at X: %d, Y: %d", pSecond->getName().GetCString(), pBest->getX(), pBest->getY(), pCivilianPlot->getX(), pCivilianPlot->getY());
+			LogTacticalMessage(strLogString);
+		}
+	}
 }
 
 bool CvTacticalAI::IsFlankPlotTooDangerous(CvUnit* pUnit, CvPlot* pPlot)

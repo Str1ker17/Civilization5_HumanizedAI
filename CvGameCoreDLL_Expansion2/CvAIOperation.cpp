@@ -3004,6 +3004,8 @@ void CvAIOperationFoundCity::Init(int iID, PlayerTypes eOwner, PlayerTypes /*eEn
 		if(pTargetSite != NULL)
 		{
 			SetTargetPlot(pTargetSite);
+			MultiunitFormationTypes eTwoEscorts = (MultiunitFormationTypes)GC.getInfoTypeForString("MUFORMATION_SETTLER_ESCORT_2");
+			bool bTwoEscorts = eTwoEscorts != NO_MUFORMATION && !GET_PLAYER(m_eOwner).isHuman() && !GET_PLAYER(m_eOwner).isMinorCiv() && GET_PLAYER(m_eOwner).IsManyBarbariansNear(*pOurCivilian->plot(), *pTargetSite);
 
 			// create the armies that are needed and set the state to ARMYAISTATE_WAITING_FOR_UNITS_TO_REINFORCE
 			CvArmyAI* pArmyAI = GET_PLAYER(m_eOwner).addArmyAI();
@@ -3012,7 +3014,7 @@ void CvAIOperationFoundCity::Init(int iID, PlayerTypes eOwner, PlayerTypes /*eEn
 				m_viArmyIDs.push_back(pArmyAI->GetID());
 				pArmyAI->Init(pArmyAI->GetID(),m_eOwner,m_iID);
 				pArmyAI->SetArmyAIState(ARMYAISTATE_WAITING_FOR_UNITS_TO_REINFORCE);
-				pArmyAI->SetFormationIndex(GetFormation());
+				pArmyAI->SetFormationIndex(bTwoEscorts ? eTwoEscorts : GetFormation());
 
 				// Figure out the initial rally point - for this operation it is wherever our civilian is standing
 				pArmyAI->SetGoalPlot(pTargetSite);
@@ -3031,13 +3033,28 @@ void CvAIOperationFoundCity::Init(int iID, PlayerTypes eOwner, PlayerTypes /*eEn
 				thisOperationSlot.m_iArmyID = pArmyAI->GetID();
 				thisOperationSlot.m_iSlotID = 1;
 				m_viListOfUnitsWeStillNeedToBuild.push_back(thisOperationSlot);
+				if(bTwoEscorts)
+				{
+					thisOperationSlot.m_iSlotID = 2;
+					m_viListOfUnitsWeStillNeedToBuild.push_back(thisOperationSlot);
+				}
 
 				// try to get the escort from existing units that are waiting around
 				GrabUnitsFromTheReserves(pMusterPt, pTargetSite);
-				if(pArmyAI->GetNumSlotsFilled() > 1)
+				if(pArmyAI->GetNumSlotsFilled() > (bTwoEscorts ? 2 : 1))
 				{
 					pArmyAI->SetArmyAIState(ARMYAISTATE_WAITING_FOR_UNITS_TO_CATCH_UP);
 					m_eCurrentState = AI_OPERATION_STATE_GATHERING_FORCES;
+				}
+				else if(bTwoEscorts && pArmyAI->GetNumSlotsFilled() == 2)
+				{
+					m_viListOfUnitsWeStillNeedToBuild.clear();
+					OperationSlot kSecondEscort;
+					kSecondEscort.m_iOperationID = m_iID;
+					kSecondEscort.m_iArmyID = pArmyAI->GetID();
+					kSecondEscort.m_iSlotID = 2;
+					m_viListOfUnitsWeStillNeedToBuild.push_back(kSecondEscort);
+					m_eCurrentState = AI_OPERATION_STATE_RECRUITING_UNITS;
 				}
 				else
 				{
@@ -3064,6 +3081,11 @@ void CvAIOperationFoundCity::Init(int iID, PlayerTypes eOwner, PlayerTypes /*eEn
 						thisOperationSlot2.m_iArmyID = pArmyAI->GetID();
 						thisOperationSlot2.m_iSlotID = 1;
 						m_viListOfUnitsWeStillNeedToBuild.push_back(thisOperationSlot2);
+						if(bTwoEscorts)
+						{
+							thisOperationSlot2.m_iSlotID = 2;
+							m_viListOfUnitsWeStillNeedToBuild.push_back(thisOperationSlot2);
+						}
 						m_eCurrentState = AI_OPERATION_STATE_RECRUITING_UNITS;
 					}
 

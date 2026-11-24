@@ -156,4 +156,32 @@
 			<Set Value="1"/>
 		</Update>
 	</Defines>
+	<MultiUnitFormations>
+		<Row>
+			<Type>MUFORMATION_SETTLER_ESCORT_2</Type>
+			<Description>MUFORMATION_SETTLER_ESCORT_2</Description>
+			<Name>Settler Double Escort</Name>
+		</Row>
+	</MultiUnitFormations>
+	<MultiUnitFormation_SlotEntries>
+		<Row>
+			<MultiUnitFormationType>MUFORMATION_SETTLER_ESCORT_2</MultiUnitFormationType>
+			<PrimaryUnitType>UNITAI_SETTLE</PrimaryUnitType>
+			<SecondaryUnitType>UNITAI_SETTLE</SecondaryUnitType>
+			<MultiUnitPositionType>MUPOSITION_CIVILIAN_SUPPORT</MultiUnitPositionType>
+			<RequiredSlot>true</RequiredSlot>
+		</Row>
+		<Row>
+			<MultiUnitFormationType>MUFORMATION_SETTLER_ESCORT_2</MultiUnitFormationType>
+			<PrimaryUnitType>UNITAI_DEFENSE</PrimaryUnitType>
+			<SecondaryUnitType>UNITAI_COUNTER</SecondaryUnitType>
+			<MultiUnitPositionType>MUPOSITION_FRONT_LINE</MultiUnitPositionType>
+		</Row>
+		<Row>
+			<MultiUnitFormationType>MUFORMATION_SETTLER_ESCORT_2</MultiUnitFormationType>
+			<PrimaryUnitType>UNITAI_DEFENSE</PrimaryUnitType>
+			<SecondaryUnitType>UNITAI_COUNTER</SecondaryUnitType>
+			<MultiUnitPositionType>MUPOSITION_FRONT_LINE</MultiUnitPositionType>
+		</Row>
+	</MultiUnitFormation_SlotEntries>
 </GameData>
