@@ -891,7 +891,6 @@ private:
 	bool ExecuteOneProtectedBombard(CvTacticalTarget& kTarget);
 	bool ExecuteFlankAttack(CvTacticalTarget& kTarget);
 	bool IsFlankPlotTooDangerous(CvUnit* pUnit, CvPlot* pPlot);
-	CvPlot* GetSafeEscortedStep(UnitHandle pCivilian, UnitHandle pEscort, CvPlot* pStep, CvPlot* pTarget);
 	void ExecuteCloseOnTarget(CvTacticalTarget& kTarget, CvTacticalDominanceZone* pZone);
 	void ExecuteHedgehogDefense(CvTacticalTarget& kTarget, CvTacticalDominanceZone* pZone);
 	void ExecutePriorityAttacksOnUnitTarget(CvTacticalTarget& kTarget);
