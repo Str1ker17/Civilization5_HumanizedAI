@@ -292,6 +292,10 @@ void CvBuilderTaskingAI::ConnectCitiesToCapital(CvCity* pPlayerCapital, CvCity* 
 	if(!bMajorMinorConnection)
 	{
 		iGoldForRoute = m_pPlayer->GetTreasury()->GetCityConnectionRouteGoldTimes100(pTargetCity) / 100;
+		if(!m_pPlayer->isHuman() && !m_pPlayer->isMinorCiv())
+		{
+			iGoldForRoute += (4 * GC.getTRADE_ROUTE_CITY_POP_GOLD_MULTIPLIER()) / 100;
+		}
 	}
 
 	CvRouteInfo* pRouteInfo = GC.getRouteInfo(eRoute);
@@ -2250,6 +2254,11 @@ int CvBuilderTaskingAI::ScorePlot()
 	if (pCity->isCapital()) // this is our capital and needs emphasis
 	{
 		iScore *= 8;
+	}
+
+	if(!m_pPlayer->isHuman() && m_pTargetPlot->isBeingWorked())
+	{
+		iScore *= 3;
 	}
 	else if (pCity->IsOriginalCapital()) // this was a particularly good city and needs a little emphasis
 	{
