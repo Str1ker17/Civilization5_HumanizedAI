@@ -2220,7 +2220,7 @@ int CvBuilderTaskingAI::ScorePlot()
 	int iScore = 0;
 	bool bAnyNegativeMultiplier = false;
 	YieldTypes eFocusYield = pCityStrategy->GetFocusYield();
-	if(eFocusYield != YIELD_FOOD && !m_pPlayer->isHuman() && !m_pPlayer->isMinorCiv() && !m_pPlayer->isBarbarian() && pCity->foodDifference() < max(4, pCity->getPopulation() / 2))
+	if(eFocusYield != YIELD_FOOD && !m_pPlayer->isHuman() && !m_pPlayer->isMinorCiv() && !m_pPlayer->isBarbarian() && pCity->isCapital() && pCity->foodDifference() < 4)
 	{
 		eFocusYield = YIELD_FOOD;
 	}
