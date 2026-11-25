@@ -2895,7 +2895,7 @@ void CvMilitaryAI::UpdateOperations()
 	//
 	// If running the eradicate barbarian strategy, the threat is low (no higher than 1 major threat), we're not at war, /*and we have enough units*/, then launch a new operation.
 	// Which one is based on whether or not we saw any barbarian camps
-	if(IsUsingStrategy(eStrategyBarbs) && !IsUsingStrategy(eStrategyFightAWar) && !IsUsingStrategy(eBuildCriticalDefenses) && !m_pPlayer->haveAIOperationOfType(AI_OPERATION_DESTROY_BARBARIAN_CAMP)
+	if((IsUsingStrategy(eStrategyBarbs) || (!m_pPlayer->isHuman() && GC.getGame().HumanizedHasQuest(m_pPlayer->GetID(), MINOR_CIV_QUEST_KILL_CAMP))) && !IsUsingStrategy(eStrategyFightAWar) && !IsUsingStrategy(eBuildCriticalDefenses) && !m_pPlayer->haveAIOperationOfType(AI_OPERATION_DESTROY_BARBARIAN_CAMP)
 	        && bWillingToAcceptRisk)
 	{
 		// We should have AI build for this

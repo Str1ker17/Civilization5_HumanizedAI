@@ -6206,6 +6206,19 @@ bool CvGame::HumanizedHasQuest(PlayerTypes eMajor, int iQuest) const
 	return false;
 }
 
+bool CvGame::HumanizedIsQuestCamp(PlayerTypes eMajor, int iX, int iY) const
+{
+	for(int iI = MAX_MAJOR_CIVS; iI < MAX_CIV_PLAYERS; iI++)
+	{
+		CvPlayer& kMinor = GET_PLAYER((PlayerTypes)iI);
+		if(kMinor.isAlive() && kMinor.isMinorCiv() && kMinor.GetMinorCivAI()->IsActiveQuestForPlayer(eMajor, MINOR_CIV_QUEST_KILL_CAMP) && kMinor.GetMinorCivAI()->GetQuestData1(eMajor, MINOR_CIV_QUEST_KILL_CAMP) == iX && kMinor.GetMinorCivAI()->GetQuestData2(eMajor, MINOR_CIV_QUEST_KILL_CAMP) == iY)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
 bool CvGame::HumanizedAnyLivingHuman() const
 {
 	for(int iI = 0; iI < MAX_MAJOR_CIVS; iI++)

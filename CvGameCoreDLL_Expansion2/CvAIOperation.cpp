@@ -2541,6 +2541,10 @@ CvPlot* CvAIOperationDestroyBarbarianCamp::FindBestTarget()
 						//if (pPlot->getArea() == pStartCity->getArea())
 						{
 							iCurPlotDistance = GC.getStepFinder().GetStepDistanceBetweenPoints(m_eOwner, m_eEnemy, pPlot, pStartCity->plot());
+							if(!GET_PLAYER(m_eOwner).isHuman() && GC.getGame().HumanizedIsQuestCamp(m_eOwner, pPlot->getX(), pPlot->getY()))
+							{
+								iCurPlotDistance /= 3;
+							}
 
 							if (iCurPlotDistance < iBestPlotDistance)
 							{
