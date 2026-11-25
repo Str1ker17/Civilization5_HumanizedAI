@@ -733,6 +733,99 @@ static bool HumanizedBuyPlot(CvPlayer* pPlayer, bool bLuxury)
 	return true;
 }
 
+static int HumanizedBareWorkedTiles(CvCity* pCity)
+{
+	int iBare = 0;
+	for(int iI = 0; iI < NUM_CITY_PLOTS; iI++)
+	{
+		CvPlot* pPlot = pCity->GetCityCitizens()->GetCityPlotFromIndex(iI);
+		if(pPlot != NULL && pPlot != pCity->plot() && !pPlot->isWater() && pPlot->getWorkingCity() == pCity && pPlot->isBeingWorked() && pPlot->getImprovementType() == NO_IMPROVEMENT)
+		{
+			iBare++;
+		}
+	}
+	return iBare;
+}
+
+static bool HumanizedBuyCivilian(CvPlayer* pPlayer)
+{
+	if(pPlayer->isHuman() || pPlayer->isMinorCiv() || pPlayer->isBarbarian() || pPlayer->getNumCities() == 0)
+	{
+		return false;
+	}
+	int iGold = pPlayer->GetTreasury()->GetGold();
+	int iReserve = 50 + 25 * (int)pPlayer->GetCurrentEra();
+	int iRate = pPlayer->calculateGoldRate();
+	if(iRate < 0)
+	{
+		iReserve -= 10 * iRate;
+	}
+	if(iGold <= iReserve)
+	{
+		return false;
+	}
+	UnitTypes eWorker = (UnitTypes)pPlayer->getCivilizationInfo().getCivilizationUnits(GC.getInfoTypeForString("UNITCLASS_WORKER"));
+	UnitTypes eSettler = (UnitTypes)pPlayer->getCivilizationInfo().getCivilizationUnits(GC.getInfoTypeForString("UNITCLASS_SETTLER"));
+	bool bWantWorker = eWorker != NO_UNIT && pPlayer->GetNumUnitsWithUnitAI(UNITAI_WORKER, true, false) < pPlayer->getNumCities();
+	bool bWantSettler = false;
+	if(eSettler != NO_UNIT && pPlayer->GetNumUnitsWithUnitAI(UNITAI_SETTLE, true) == 0 && pPlayer->GetExcessHappiness() >= GC.getUNHAPPINESS_PER_CITY())
+	{
+		EconomicAIStrategyTypes eEnough = (EconomicAIStrategyTypes)GC.getInfoTypeForString("ECONOMICAISTRATEGY_ENOUGH_EXPANSION");
+		int iBestArea = -1;
+		int iSecondBestArea = -1;
+		bWantSettler = (eEnough == NO_ECONOMICAISTRATEGY || !pPlayer->GetEconomicAI()->IsUsingStrategy(eEnough)) && pPlayer->GetBestSettleAreas(pPlayer->GetEconomicAI()->GetMinimumSettleFertility(), iBestArea, iSecondBestArea) > 0;
+	}
+	if(!bWantWorker && !bWantSettler)
+	{
+		return false;
+	}
+	UnitTypes eBuy = bWantWorker ? eWorker : eSettler;
+	CvCity* pBestCity = NULL;
+	int iBestScore = -1;
+	int iBestCost = 0;
+	int iLoop = 0;
+	for(CvCity* pLoopCity = pPlayer->firstCity(&iLoop); pLoopCity != NULL; pLoopCity = pPlayer->nextCity(&iLoop))
+	{
+		if(pLoopCity->IsPuppet() || !pLoopCity->IsCanPurchase(true, true, eBuy, NO_BUILDING, NO_PROJECT, YIELD_GOLD))
+		{
+			continue;
+		}
+		int iCost = pLoopCity->GetPurchaseCost(eBuy);
+		if(iCost <= 0 || iGold - iCost < iReserve)
+		{
+			continue;
+		}
+		int iScore = bWantWorker ? HumanizedBareWorkedTiles(pLoopCity) : pLoopCity->getPopulation();
+		if(!bWantWorker && iScore < 3)
+		{
+			continue;
+		}
+		if(iScore > iBestScore)
+		{
+			iBestScore = iScore;
+			iBestCost = iCost;
+			pBestCity = pLoopCity;
+		}
+	}
+	if(pBestCity == NULL)
+	{
+		return false;
+	}
+	if(GC.getLogging() && GC.getAILogging())
+	{
+		FILogFile* pLog = LOGFILEMGR.GetLog("HumanizedEconomyLog.csv", FILogFile::kDontTimeStamp);
+		if(pLog)
+		{
+			CvString strLog;
+			strLog.Format("%03d, %s, buy civilian, %s, %s, cost=%d, gold=%d, reserve=%d, score=%d", GC.getGame().getElapsedGameTurns(), pPlayer->getCivilizationShortDescription(),
+				pBestCity->getName().GetCString(), GC.getUnitInfo(eBuy)->GetType(), iBestCost, iGold, iReserve, iBestScore);
+			pLog->Msg(strLog);
+		}
+	}
+	pBestCity->Purchase(eBuy, NO_BUILDING, NO_PROJECT, YIELD_GOLD);
+	return true;
+}
+
 /// Called every turn to see what Strategies this player should using (or not)
 void CvEconomicAI::DoTurn()
 {
@@ -1017,7 +1110,7 @@ void CvEconomicAI::DoTurn()
 	if(!m_pPlayer->isHuman())
 	{
 		DoHurry();
-		if(!HumanizedBuyPlot(m_pPlayer, true) && !HumanizedBuyPlot(m_pPlayer, false))
+		if(!HumanizedBuyPlot(m_pPlayer, true) && !HumanizedBuyCivilian(m_pPlayer) && !HumanizedBuyPlot(m_pPlayer, false))
 		{
 			DoBuildingPurchases();
 		}
