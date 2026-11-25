@@ -1210,7 +1210,7 @@ void CvCityStrategyAI::ChooseProduction(bool bUseAsyncRandom, BuildingTypes eIgn
 
 	ReweightByCost();
 
-	if(!kPlayer.isHuman() && !kPlayer.isMinorCiv() && !kPlayer.isBarbarian() && kPlayer.GetNumUnitsWithUnitAI(UNITAI_WORKER, true) < kPlayer.getNumCities())
+	if(!kPlayer.isHuman() && !kPlayer.isMinorCiv() && !kPlayer.isBarbarian() && kPlayer.GetNumUnitsWithUnitAI(UNITAI_WORKER, true) < kPlayer.getNumCities() + (GC.getGame().getElapsedGameTurns() < 100 ? 1 : 0))
 	{
 		int iBestOther = 0;
 		int iWorker = -1;
