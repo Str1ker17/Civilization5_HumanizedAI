@@ -15917,6 +15917,16 @@ void CvCity::Purchase(UnitTypes eUnitType, BuildingTypes eBuildingType, ProjectT
 
 // Protected Functions...
 
+static bool HumanizedHoldGrowth(const CvCity* pCity)
+{
+	CvPlayer& kOwner = GET_PLAYER(pCity->getOwner());
+	if(kOwner.isHuman() || kOwner.isMinorCiv() || kOwner.isBarbarian() || GC.getGame().isOption(GAMEOPTION_NO_HAPPINESS))
+	{
+		return false;
+	}
+	return kOwner.GetExcessHappiness() <= 0;
+}
+
 //	--------------------------------------------------------------------------------
 void CvCity::doGrowth()
 {
@@ -15953,7 +15963,7 @@ void CvCity::doGrowth()
 
 	if(getFood() >= growthThreshold())
 	{
-		if(GetCityCitizens()->IsForcedAvoidGrowth())  // don't grow a city if we are at avoid growth
+		if(GetCityCitizens()->IsForcedAvoidGrowth() || HumanizedHoldGrowth(this))  // don't grow a city if we are at avoid growth
 		{
 			setFood(growthThreshold());
 		}
