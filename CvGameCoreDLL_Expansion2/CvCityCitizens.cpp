@@ -534,7 +534,8 @@ bool CvCityCitizens::IsAvoidGrowth()
 		return false;
 	}
 
-	if(GetPlayer()->GetExcessHappiness() < 0)
+	int iExcessHappiness = GetPlayer()->GetExcessHappiness();
+	if(iExcessHappiness < 0 && (GetPlayer()->isHuman() || GetPlayer()->isMinorCiv() || iExcessHappiness <= -5 || m_pCity->getPopulation() >= 8))
 	{
 		return true;
 	}
