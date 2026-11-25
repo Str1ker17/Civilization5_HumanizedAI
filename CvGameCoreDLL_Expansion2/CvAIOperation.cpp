@@ -3082,12 +3082,12 @@ void CvAIOperationFoundCity::Init(int iID, PlayerTypes eOwner, PlayerTypes /*eEn
 				{
 					// There was no escort immediately available.  Let's look for a "safe" city site instead
 					pNewTarget = FindBestTarget(pOurCivilian, true);
-					if(pNewTarget != NULL && pNewTarget != pTargetSite && !GET_PLAYER(m_eOwner).isHuman() && pNewTarget->getFoundValue(m_eOwner) * 10 < pTargetSite->getFoundValue(m_eOwner) * 8 && HumanizedSettleThreat(m_eOwner, pTargetSite, pOurCivilian->plot()))
+					if(pNewTarget != NULL && pNewTarget != pTargetSite && !GET_PLAYER(m_eOwner).isHuman() && pNewTarget->getFoundValue(m_eOwner) * 10 < pTargetSite->getFoundValue(m_eOwner) * 5 && HumanizedSettleThreat(m_eOwner, pTargetSite, pOurCivilian->plot()))
 					{
 						if(GC.getLogging() && GC.getAILogging())
 						{
 							CvString strMsg;
-							strMsg.Format("Lone site X: %d, Y: %d value %d is below 80 percent of escorted site X: %d, Y: %d value %d, waiting for an escort", pNewTarget->getX(), pNewTarget->getY(), pNewTarget->getFoundValue(m_eOwner), pTargetSite->getX(), pTargetSite->getY(), pTargetSite->getFoundValue(m_eOwner));
+							strMsg.Format("Lone site X: %d, Y: %d value %d is below 50 percent of escorted site X: %d, Y: %d value %d, waiting for an escort", pNewTarget->getX(), pNewTarget->getY(), pNewTarget->getFoundValue(m_eOwner), pTargetSite->getX(), pTargetSite->getY(), pTargetSite->getFoundValue(m_eOwner));
 							LogOperationSpecialMessage(strMsg);
 						}
 						pNewTarget = NULL;
@@ -3312,7 +3312,7 @@ bool CvAIOperationFoundCity::ShouldAbort()
 			CvArmyAI* pThisArmy = GET_PLAYER(m_eOwner).getArmyAI(m_viArmyIDs[0]);
 			CvArmyFormationSlot* pSlot = pThisArmy->GetFormationSlot(0);
 
-			if (GetMusterPlot()->getOwner() != m_eOwner || GC.getGame().getGameTurn() - pSlot->GetTurnAtCheckpoint() > 15) // fifteen turns and still no escort even being built?
+			if (GetMusterPlot()->getOwner() != m_eOwner || GC.getGame().getGameTurn() - pSlot->GetTurnAtCheckpoint() > (GET_PLAYER(m_eOwner).isHuman() ? 15 : 5)) // fifteen turns (five for the AI) and still no escort even being built?
 			{
 				if (m_viListOfUnitsCitiesHaveCommittedToBuild.size() == 0)
 				{
