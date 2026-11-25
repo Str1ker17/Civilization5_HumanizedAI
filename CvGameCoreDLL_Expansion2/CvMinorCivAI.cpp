@@ -3246,6 +3246,31 @@ void CvMinorCivAI::DoTurnQuests()
 	// ********************
 	int iFirstTurnForPersonalQuests = GetFirstPossibleTurnForPersonalQuests();
 
+	if(GC.getGame().getElapsedGameTurns() % 10 == 0 && GC.getLogging() && GC.getAILogging())
+	{
+		FILogFile* pLog = LOGFILEMGR.GetLog("HumanizedQuestLog.csv", FILogFile::kDontTimeStamp);
+		for(int iDiag = 0; pLog && iDiag < MAX_MAJOR_CIVS; iDiag++)
+		{
+			PlayerTypes eDiag = (PlayerTypes)iDiag;
+			if(!GET_PLAYER(eDiag).isAlive())
+			{
+				continue;
+			}
+			int iValid = 0;
+			for(int iQ = 0; iQ < NUM_MINOR_CIV_QUEST_TYPES; iQ++)
+			{
+				if(IsValidQuestForPlayer(eDiag, (MinorCivQuestTypes)iQ))
+				{
+					iValid++;
+				}
+			}
+			CvString strLog;
+			strLog.Format("%03d, %s, %d, met=%d, war=%d, countdown=%d, active=%d, valid=%d, globalcountdown=%d, globalactive=%d, first=%d, friendship=%d", GC.getGame().getElapsedGameTurns(), GetPlayer()->getCivilizationShortDescription(), iDiag,
+				IsHasMetPlayer(eDiag) ? 1 : 0, IsAtWarWithPlayersTeam(eDiag) ? 1 : 0, GetQuestCountdownForPlayer(eDiag), GetNumActiveQuestsForPlayer(eDiag), iValid, GetGlobalQuestCountdown(), GetNumActiveGlobalQuests(), iFirstTurnForPersonalQuests, GetEffectiveFriendshipWithMajor(eDiag));
+			pLog->Msg(strLog);
+		}
+	}
+
 	PlayerTypes ePlayer;
 	for(int iPlayerLoop = 0; iPlayerLoop < MAX_MAJOR_CIVS; iPlayerLoop++)
 	{
