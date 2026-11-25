@@ -271,6 +271,22 @@ int GetPlotYield(CvPlot* pPlot, YieldTypes eYield)
 	return pPlot->calculateNatureYield(eYield, NO_TEAM);;
 }
 
+static void HumanizedLogRoute(CvPlayer* pPlayer, CvCity* pTargetCity, RouteTypes eRoute, const char* szWhat, int iGold, int iLength, int iNeeded)
+{
+	if(pPlayer->isHuman() || pPlayer->isMinorCiv() || pTargetCity->getOwner() != pPlayer->GetID() || GC.getGame().getElapsedGameTurns() % 10 != 0 || !GC.getLogging() || !GC.getAILogging())
+	{
+		return;
+	}
+	FILogFile* pLog = LOGFILEMGR.GetLog("HumanizedRouteLog.csv", FILogFile::kDontTimeStamp);
+	if(pLog)
+	{
+		CvString strLog;
+		strLog.Format("%03d, %d, %s, %d, %s, pop=%d, gold=%d, length=%d, needed=%d, workers=%d, cities=%d", GC.getGame().getElapsedGameTurns(), pPlayer->GetID(), pTargetCity->getName().GetCString(), (int)eRoute, szWhat,
+			pTargetCity->getPopulation(), iGold, iLength, iNeeded, pPlayer->GetNumUnitsWithUnitAI(UNITAI_WORKER, false, false), pPlayer->getNumCities());
+		pLog->Msg(strLog);
+	}
+}
+
 void CvBuilderTaskingAI::ConnectCitiesToCapital(CvCity* pPlayerCapital, CvCity* pTargetCity, RouteTypes eRoute)
 {
 	bool bMajorMinorConnection = false;
@@ -292,6 +308,7 @@ void CvBuilderTaskingAI::ConnectCitiesToCapital(CvCity* pPlayerCapital, CvCity* 
 	}
 	else if(m_pPlayer->IsCapitalConnectedToCity(pTargetCity, eRoute))
 	{
+		HumanizedLogRoute(m_pPlayer, pTargetCity, eRoute, "connected", 0, 0, 0);
 		return;
 	}
 
@@ -326,6 +343,7 @@ void CvBuilderTaskingAI::ConnectCitiesToCapital(CvCity* pPlayerCapital, CvCity* 
 	//  if no path, then bail!
 	if(!bFoundPath)
 	{
+		HumanizedLogRoute(m_pPlayer, pTargetCity, eRoute, "nopath", iGoldForRoute, 0, 0);
 		return;
 	}
 
@@ -400,8 +418,10 @@ void CvBuilderTaskingAI::ConnectCitiesToCapital(CvCity* pPlayerCapital, CvCity* 
 		// is this route worth building?
 		if(iProfit < 0)
 		{
+			HumanizedLogRoute(m_pPlayer, pTargetCity, eRoute, "unprofitable", iGoldForRoute, iRoadLength, iPlotsNeeded);
 			return;
 		}
+		HumanizedLogRoute(m_pPlayer, pTargetCity, eRoute, "flagged", iGoldForRoute, iRoadLength, iPlotsNeeded);
 
 		int iValue = (iGoldForRoute * 100) / (iRoadLength * (iMaintenancePerTile + 1));
 		iValue = (iValue * iRoadLength) / iPlotsNeeded;
