@@ -3312,7 +3312,7 @@ bool CvAIOperationFoundCity::ShouldAbort()
 			CvArmyAI* pThisArmy = GET_PLAYER(m_eOwner).getArmyAI(m_viArmyIDs[0]);
 			CvArmyFormationSlot* pSlot = pThisArmy->GetFormationSlot(0);
 
-			if (GetMusterPlot()->getOwner() != m_eOwner || GC.getGame().getGameTurn() - pSlot->GetTurnAtCheckpoint() > 15) // fifteen turns and still no escort even being built?
+			if (GetMusterPlot()->getOwner() != m_eOwner || GC.getGame().getGameTurn() - pSlot->GetTurnAtCheckpoint() > (GET_PLAYER(m_eOwner).isHuman() ? 15 : 5)) // fifteen turns (five for the AI) and still no escort even being built?
 			{
 				if (m_viListOfUnitsCitiesHaveCommittedToBuild.size() == 0)
 				{
