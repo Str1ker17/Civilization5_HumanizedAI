@@ -1388,6 +1388,10 @@ void CvBuilderTaskingAI::AddRouteDirectives(CvUnit* pUnit, CvPlot* pPlot, int iM
 	iWeight = GetBuildCostWeight(iWeight, pPlot, eRouteBuild);
 	iWeight += GetBuildTimeWeight(pUnit, pPlot, eRouteBuild, false, iMoveTurnsAway);
 	iWeight *= pPlot->GetBuilderAIScratchPadValue();
+	if(!m_pPlayer->isHuman() && !m_pPlayer->isMinorCiv() && !m_pPlayer->isBarbarian() && pPlot->GetBuilderAIScratchPadRoute() != GC.getGame().GetIndustrialRoute())
+	{
+		iWeight *= 12;
+	}
 	iWeight = CorrectWeight(iWeight);
 
 	BuilderDirective directive;
