@@ -539,6 +539,11 @@ bool CvCityCitizens::IsAvoidGrowth()
 		return true;
 	}
 
+	if(!GetPlayer()->isHuman() && !GetPlayer()->isMinorCiv() && !GetPlayer()->isBarbarian() && GetPlayer()->GetExcessHappiness() <= 0 && m_pCity->getFood() >= m_pCity->growthThreshold())
+	{
+		return true;
+	}
+
 	return IsForcedAvoidGrowth();
 }
 
