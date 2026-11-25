@@ -1205,6 +1205,43 @@ void CvCityStrategyAI::ChooseProduction(bool bUseAsyncRandom, BuildingTypes eIgn
 
 	ReweightByCost();
 
+	if(!kPlayer.isHuman() && !kPlayer.isMinorCiv() && !kPlayer.isBarbarian() && GetCity()->getPopulation() >= 3 && kPlayer.GetExcessHappiness() >= GC.getUNHAPPINESS_PER_CITY())
+	{
+		bool bWorkersShort = kPlayer.GetNumUnitsWithUnitAI(UNITAI_WORKER, true) < kPlayer.getNumCities();
+		int iBestOther = 0;
+		int iSettler = -1;
+		for(int iI = 0; iI < m_Buildables.size(); iI++)
+		{
+			const CvCityBuildable& kBuildable = m_Buildables.GetElement(iI);
+			if(kBuildable.m_eBuildableType == CITY_BUILDABLE_UNIT)
+			{
+				CvUnitEntry* pkUnitEntry = GC.getUnitInfo((UnitTypes)kBuildable.m_iIndex);
+				UnitAITypes eUnitAI = pkUnitEntry ? (UnitAITypes)pkUnitEntry->GetDefaultUnitAIType() : NO_UNITAI;
+				if(eUnitAI == UNITAI_SETTLE)
+				{
+					iSettler = iI;
+					continue;
+				}
+				if(eUnitAI == UNITAI_WORKER && bWorkersShort)
+				{
+					continue;
+				}
+			}
+			else if(kBuildable.m_eBuildableType != CITY_BUILDABLE_BUILDING && kBuildable.m_eBuildableType != CITY_BUILDABLE_PROCESS && kBuildable.m_eBuildableType != CITY_BUILDABLE_PROJECT)
+			{
+				continue;
+			}
+			if(m_Buildables.GetWeight(iI) < 100000)
+			{
+				iBestOther = std::max(iBestOther, m_Buildables.GetWeight(iI));
+			}
+		}
+		if(iSettler >= 0 && m_Buildables.GetWeight(iSettler) <= iBestOther)
+		{
+			m_Buildables.SetWeight(iSettler, iBestOther + 1);
+		}
+	}
+
 	m_Buildables.SortItems();
 
 	LogPossibleBuilds();
