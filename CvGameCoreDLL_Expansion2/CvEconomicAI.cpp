@@ -733,6 +733,69 @@ static bool HumanizedBuyPlot(CvPlayer* pPlayer, bool bLuxury)
 	return true;
 }
 
+static bool HumanizedBuyHappiness(CvPlayer* pPlayer)
+{
+	if(pPlayer->isHuman() || pPlayer->isMinorCiv() || pPlayer->isBarbarian() || GC.getGame().isOption(GAMEOPTION_NO_HAPPINESS) || pPlayer->GetExcessHappiness() >= 0)
+	{
+		return false;
+	}
+	int iGold = pPlayer->GetTreasury()->GetGold();
+	int iRate = pPlayer->calculateGoldRate();
+	int iReserve = (iRate < 0) ? -10 * iRate : 0;
+	int iBestScore = 0;
+	int iBestCost = 0;
+	CvCity* pBestCity = NULL;
+	BuildingTypes eBestBuilding = NO_BUILDING;
+	int iLoop = 0;
+	for(CvCity* pLoopCity = pPlayer->firstCity(&iLoop); pLoopCity != NULL; pLoopCity = pPlayer->nextCity(&iLoop))
+	{
+		for(int iI = 0; iI < GC.getNumBuildingInfos(); iI++)
+		{
+			BuildingTypes eBuilding = (BuildingTypes)iI;
+			CvBuildingEntry* pkBuildingInfo = GC.getBuildingInfo(eBuilding);
+			if(pkBuildingInfo == NULL || isWorldWonderClass(pkBuildingInfo->GetBuildingClassInfo()))
+			{
+				continue;
+			}
+			int iHappy = std::max(pkBuildingInfo->GetHappiness(), pkBuildingInfo->GetUnmoddedHappiness());
+			if(iHappy <= 0 || !pLoopCity->IsCanPurchase(true, true, NO_UNIT, eBuilding, NO_PROJECT, YIELD_GOLD))
+			{
+				continue;
+			}
+			int iCost = pLoopCity->GetPurchaseCost(eBuilding);
+			if(iCost <= 0 || iGold - iCost < iReserve)
+			{
+				continue;
+			}
+			int iScore = iHappy * 100000 / iCost;
+			if(iScore > iBestScore)
+			{
+				iBestScore = iScore;
+				iBestCost = iCost;
+				pBestCity = pLoopCity;
+				eBestBuilding = eBuilding;
+			}
+		}
+	}
+	if(pBestCity == NULL)
+	{
+		return false;
+	}
+	if(GC.getLogging() && GC.getAILogging())
+	{
+		FILogFile* pLog = LOGFILEMGR.GetLog("HumanizedEconomyLog.csv", FILogFile::kDontTimeStamp);
+		if(pLog)
+		{
+			CvString strLog;
+			strLog.Format("%03d, %s, buy happiness, %s, %s, cost=%d, gold=%d, rate=%d, happy=%d", GC.getGame().getElapsedGameTurns(), pPlayer->getCivilizationShortDescription(),
+				pBestCity->getName().GetCString(), GC.getBuildingInfo(eBestBuilding)->GetType(), iBestCost, iGold, iRate, pPlayer->GetExcessHappiness());
+			pLog->Msg(strLog);
+		}
+	}
+	pBestCity->Purchase(NO_UNIT, eBestBuilding, NO_PROJECT, YIELD_GOLD);
+	return true;
+}
+
 /// Called every turn to see what Strategies this player should using (or not)
 void CvEconomicAI::DoTurn()
 {
@@ -1017,7 +1080,7 @@ void CvEconomicAI::DoTurn()
 	if(!m_pPlayer->isHuman())
 	{
 		DoHurry();
-		if(!HumanizedBuyPlot(m_pPlayer, true) && !HumanizedBuyPlot(m_pPlayer, false))
+		if(!HumanizedBuyPlot(m_pPlayer, true) && !HumanizedBuyHappiness(m_pPlayer) && !HumanizedBuyPlot(m_pPlayer, false))
 		{
 			DoBuildingPurchases();
 		}
