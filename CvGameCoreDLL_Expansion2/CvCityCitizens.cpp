@@ -409,6 +409,7 @@ int CvCityCitizens::GetPlotValue(CvPlot* pPlot, bool bUseAllowGrowthFlag)
 	int iExcessFoodTimes100 = m_pCity->getYieldRateTimes100(YIELD_FOOD, false) - (m_pCity->foodConsumption() * 100);
 
 	bool bAvoidGrowth = IsAvoidGrowth();
+	bool bRoomToGrow = !GetPlayer()->isHuman() && !GetPlayer()->isMinorCiv() && !GetPlayer()->isBarbarian() && GetPlayer()->GetExcessHappiness() >= 3;
 
 	// City Focus
 	CityAIFocusTypes eFocus = GetFocusType();
@@ -455,7 +456,7 @@ int CvCityCitizens::GetPlotValue(CvPlot* pPlot, bool bUseAllowGrowthFlag)
 			{
 				iFoodYieldValue *= 8;
 			}
-			else
+			else if(!bRoomToGrow)
 			{
 				iFoodYieldValue /= 2;
 			}
@@ -469,7 +470,7 @@ int CvCityCitizens::GetPlotValue(CvPlot* pPlot, bool bUseAllowGrowthFlag)
 			{
 				iFoodYieldValue *= 8;
 			}
-			else if (eFocus != CITY_AI_FOCUS_TYPE_FOOD)
+			else if (eFocus != CITY_AI_FOCUS_TYPE_FOOD && !bRoomToGrow)
 			{
 				iFoodYieldValue /= 2;
 			}
