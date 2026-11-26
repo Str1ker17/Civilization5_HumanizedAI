@@ -800,6 +800,83 @@ static bool HumanizedBuyQuestPlot(CvPlayer* pPlayer)
 }
 
 /// Called every turn to see what Strategies this player should using (or not)
+static bool HumanizedIsGrowthBuild(CvCity* pCity)
+{
+	UnitTypes eUnit = pCity->getProductionUnit();
+	if(eUnit != NO_UNIT)
+	{
+		CvUnitEntry* pkUnitInfo = GC.getUnitInfo(eUnit);
+		return pkUnitInfo && (pkUnitInfo->GetDefaultUnitAIType() == UNITAI_WORKER || pkUnitInfo->GetDefaultUnitAIType() == UNITAI_WORKER_SEA);
+	}
+	BuildingTypes eBuilding = pCity->getProductionBuilding();
+	CvBuildingEntry* pkBuildingInfo = (eBuilding != NO_BUILDING) ? GC.getBuildingInfo(eBuilding) : NULL;
+	return pkBuildingInfo && !isWorldWonderClass(pkBuildingInfo->GetBuildingClassInfo()) && (pkBuildingInfo->GetYieldChange(YIELD_FOOD) > 0 || pkBuildingInfo->GetSeaPlotYieldChange(YIELD_FOOD) > 0 || pkBuildingInfo->AllowsFoodTradeRoutes());
+}
+
+static int HumanizedBuyGrowthItem(CvPlayer* pPlayer)
+{
+	if(pPlayer->isHuman() || pPlayer->isMinorCiv() || pPlayer->isBarbarian())
+	{
+		return 0;
+	}
+	int iGold = pPlayer->GetTreasury()->GetGold();
+	int iRate = pPlayer->calculateGoldRate();
+	if(iRate < 0)
+	{
+		return 0;
+	}
+	int iReserve = 50 + 25 * (int)pPlayer->GetCurrentEra();
+	CvCity* pBestCity = NULL;
+	int iBestCost = 0;
+	int iBestPop = INT_MAX;
+	int iLoop = 0;
+	for(CvCity* pLoopCity = pPlayer->firstCity(&iLoop); pLoopCity != NULL; pLoopCity = pPlayer->nextCity(&iLoop))
+	{
+		if(pLoopCity->getPopulation() > 6 || pLoopCity->getProductionTurnsLeft() < 3 || !HumanizedIsGrowthBuild(pLoopCity) || pPlayer->GetPlotDanger(*pLoopCity->plot()) > 0)
+		{
+			continue;
+		}
+		UnitTypes eUnit = pLoopCity->getProductionUnit();
+		BuildingTypes eBuilding = pLoopCity->getProductionBuilding();
+		if(!pLoopCity->IsCanPurchase(false, true, eUnit, eBuilding, NO_PROJECT, YIELD_GOLD))
+		{
+			continue;
+		}
+		int iCost = (eUnit != NO_UNIT) ? pLoopCity->GetPurchaseCost(eUnit) : pLoopCity->GetPurchaseCost(eBuilding);
+		if(iCost <= 0 || iCost + iReserve - iGold > 10 * iRate)
+		{
+			continue;
+		}
+		if(pLoopCity->getPopulation() < iBestPop || (pLoopCity->getPopulation() == iBestPop && iCost < iBestCost))
+		{
+			pBestCity = pLoopCity;
+			iBestCost = iCost;
+			iBestPop = pLoopCity->getPopulation();
+		}
+	}
+	if(pBestCity == NULL)
+	{
+		return 0;
+	}
+	if(iGold - iBestCost < iReserve || !pBestCity->IsCanPurchase(true, true, pBestCity->getProductionUnit(), pBestCity->getProductionBuilding(), NO_PROJECT, YIELD_GOLD))
+	{
+		return -1;
+	}
+	if(GC.getLogging() && GC.getAILogging())
+	{
+		FILogFile* pLog = LOGFILEMGR.GetLog("HumanizedEconomyLog.csv", FILogFile::kDontTimeStamp);
+		if(pLog)
+		{
+			CvString strLog;
+			strLog.Format("%03d, %s, buy growth item, %s, %s, cost=%d, gold=%d, rate=%d, reserve=%d", GC.getGame().getElapsedGameTurns(), pPlayer->getCivilizationShortDescription(),
+				pBestCity->getName().GetCString(), (pBestCity->getProductionUnit() != NO_UNIT) ? GC.getUnitInfo(pBestCity->getProductionUnit())->GetType() : GC.getBuildingInfo(pBestCity->getProductionBuilding())->GetType(), iBestCost, iGold, iRate, iReserve);
+			pLog->Msg(strLog);
+		}
+	}
+	pBestCity->Purchase(pBestCity->getProductionUnit(), pBestCity->getProductionBuilding(), NO_PROJECT, YIELD_GOLD);
+	return 1;
+}
+
 void CvEconomicAI::DoTurn()
 {
 	AI_PERF_FORMAT("AI-perf.csv", ("CvEconomicAI::DoTurn, Turn %03d, %s", GC.getGame().getElapsedGameTurns(), GetPlayer()->getCivilizationShortDescription()) );
@@ -1083,11 +1160,16 @@ void CvEconomicAI::DoTurn()
 	if(!m_pPlayer->isHuman())
 	{
 		DoHurry();
-		if(!HumanizedBuyPlot(m_pPlayer, true) && !HumanizedBuyQuestPlot(m_pPlayer) && !HumanizedBuyPlot(m_pPlayer, false))
+		bool bLuxuryBought = HumanizedBuyPlot(m_pPlayer, true);
+		int iGrowthBuy = bLuxuryBought ? 0 : HumanizedBuyGrowthItem(m_pPlayer);
+		if(!bLuxuryBought && iGrowthBuy == 0 && !HumanizedBuyQuestPlot(m_pPlayer) && !HumanizedBuyPlot(m_pPlayer, false))
 		{
 			DoBuildingPurchases();
 		}
-		DoPlotPurchases();
+		if(iGrowthBuy >= 0)
+		{
+			DoPlotPurchases();
+		}
 		DisbandExtraWorkers();
 		DisbandExtraArchaeologists();
 		m_pPlayer->GetCulture()->DoSwapGreatWorks();
