@@ -299,7 +299,7 @@ void CvCityCitizens::DoTurn()
 				SetForcedAvoidGrowth(false);
 			}
 		}
-		else if(m_pCity->getPopulation() < 5)  // we want a balanced growth
+		else if(m_pCity->getPopulation() < 10)  // we want a balanced growth
 		{
 			SetFocusType(NO_CITY_AI_FOCUS_TYPE);
 			//SetNoAutoAssignSpecialists(true);
