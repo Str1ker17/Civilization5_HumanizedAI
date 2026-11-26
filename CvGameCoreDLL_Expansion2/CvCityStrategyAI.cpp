@@ -988,6 +988,11 @@ void CvCityStrategyAI::ChooseProduction(bool bUseAsyncRandom, BuildingTypes eIgn
 				iTempWeight = 0;
 			}
 
+			if(iTempWeight > 0 && isWorldWonderClass(pkBuildingInfo->GetBuildingClassInfo()) && !kPlayer.isHuman() && !kPlayer.isMinorCiv() && !kPlayer.isBarbarian() && (pkBuildingInfo->GetYieldChange(YIELD_FOOD) > 0 || pkBuildingInfo->GetYieldModifier(YIELD_FOOD) > 0 || pkBuildingInfo->GetGlobalYieldModifier(YIELD_FOOD) > 0))
+			{
+				iTempWeight *= 3;
+			}
+
 			if(iTempWeight > 0 && pkBuildingInfo->AllowsFoodTradeRoutes() && !kPlayer.isHuman() && !kPlayer.isMinorCiv() && !kPlayer.isBarbarian())
 			{
 				int iFoodValue = HumanizedFoodRouteBuildingValue(GetCity(), pkBuildingInfo);
