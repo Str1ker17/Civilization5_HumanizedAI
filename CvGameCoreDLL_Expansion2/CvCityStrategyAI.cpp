@@ -1008,7 +1008,24 @@ void CvCityStrategyAI::ChooseProduction(bool bUseAsyncRandom, BuildingTypes eIgn
 				{
 					iTempWeight = 0;
 				}
-				else if(kPlayer.GetExcessHappiness() >= GC.getUNHAPPINESS_PER_CITY() + 1)
+				else if(pkBuildingInfo->GetYieldForEachBuildingInEmpire(YIELD_FOOD) > 0 || kPlayer.GetExcessHappiness() >= GC.getUNHAPPINESS_PER_CITY() + 1)
+				{
+					iTempWeight *= 3;
+				}
+			}
+
+			if(iTempWeight > 0 && pkBuildingInfo->GetSeaPlotYieldChange(YIELD_FOOD) > 0 && !isWorldWonderClass(pkBuildingInfo->GetBuildingClassInfo()) && !kPlayer.isHuman() && !kPlayer.isMinorCiv() && !kPlayer.isBarbarian())
+			{
+				int iSeaPlots = 0;
+				for(int iI = 0; iI < NUM_CITY_PLOTS; iI++)
+				{
+					CvPlot* pPlot = GetCity()->GetCityCitizens()->GetCityPlotFromIndex(iI);
+					if(pPlot && pPlot->getOwner() == kPlayer.GetID() && pPlot->isWater() && !pPlot->isLake() && !pPlot->isImpassable())
+					{
+						iSeaPlots++;
+					}
+				}
+				if(iSeaPlots >= 3)
 				{
 					iTempWeight *= 3;
 				}
