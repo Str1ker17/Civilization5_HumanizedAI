@@ -1014,7 +1014,7 @@ void CvCityStrategyAI::ChooseProduction(bool bUseAsyncRandom, BuildingTypes eIgn
 				}
 			}
 
-			if(iTempWeight > 0 && !kPlayer.isHuman() && !kPlayer.isMinorCiv() && !kPlayer.isBarbarian() && !isWorldWonderClass(pkBuildingInfo->GetBuildingClassInfo()) && (pkBuildingInfo->GetHappiness() > 0 || pkBuildingInfo->GetUnmoddedHappiness() > 0))
+			if(iTempWeight > 0 && !kPlayer.isHuman() && !kPlayer.isMinorCiv() && !kPlayer.isBarbarian() && !isWorldWonderClass(pkBuildingInfo->GetBuildingClassInfo()) && (pkBuildingInfo->GetHappiness() > 0 || pkBuildingInfo->GetUnmoddedHappiness() > 0) && buildable.m_iTurnsToConstruct <= 20)
 			{
 				if(kPlayer.GetExcessHappiness() < 0)
 				{
@@ -1024,6 +1024,11 @@ void CvCityStrategyAI::ChooseProduction(bool bUseAsyncRandom, BuildingTypes eIgn
 				{
 					iTempWeight *= 4;
 				}
+			}
+
+			if(iTempWeight > 0 && !kPlayer.isHuman() && !kPlayer.isMinorCiv() && !kPlayer.isBarbarian() && !isWorldWonderClass(pkBuildingInfo->GetBuildingClassInfo()) && GetCity()->getPopulation() <= 6 && (pkBuildingInfo->GetYieldChange(YIELD_FOOD) > 0 || pkBuildingInfo->GetSeaPlotYieldChange(YIELD_FOOD) > 0 || pkBuildingInfo->AllowsFoodTradeRoutes()))
+			{
+				iTempWeight *= 3;
 			}
 
 			if(iTempWeight > 0 && !kPlayer.isHuman() && !kPlayer.isMinorCiv() && !kPlayer.isBarbarian() && !isWorldWonderClass(pkBuildingInfo->GetBuildingClassInfo()) && buildable.m_iTurnsToConstruct > 20)
