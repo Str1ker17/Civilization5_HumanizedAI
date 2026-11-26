@@ -1039,7 +1039,7 @@ void CvCityStrategyAI::ChooseProduction(bool bUseAsyncRandom, BuildingTypes eIgn
 				}
 				else if(kPlayer.GetExcessHappiness() < 3)
 				{
-					iTempWeight *= 4;
+					iTempWeight *= 2;
 				}
 			}
 
