@@ -1210,6 +1210,30 @@ void CvCityStrategyAI::ChooseProduction(bool bUseAsyncRandom, BuildingTypes eIgn
 
 	ReweightByCost();
 
+	if(!kPlayer.isHuman() && !kPlayer.isMinorCiv() && !kPlayer.isBarbarian())
+	{
+		int iBestShortBuilding = 0;
+		for(int iI = 0; iI < m_Buildables.size(); iI++)
+		{
+			const CvCityBuildable& kShort = m_Buildables.GetElement(iI);
+			if(kShort.m_eBuildableType == CITY_BUILDABLE_BUILDING && kShort.m_iTurnsToConstruct <= 10)
+			{
+				CvBuildingEntry* pkShortInfo = GC.getBuildingInfo((BuildingTypes)kShort.m_iIndex);
+				if(pkShortInfo && !isWorldWonderClass(pkShortInfo->GetBuildingClassInfo()))
+				{
+					iBestShortBuilding = std::max(iBestShortBuilding, m_Buildables.GetWeight(iI));
+				}
+			}
+		}
+		for(int iI = 0; iI < m_Buildables.size() && iBestShortBuilding > 1; iI++)
+		{
+			if(m_Buildables.GetElement(iI).m_eBuildableType == CITY_BUILDABLE_PROCESS && m_Buildables.GetWeight(iI) >= iBestShortBuilding)
+			{
+				m_Buildables.SetWeight(iI, iBestShortBuilding - 1);
+			}
+		}
+	}
+
 	m_Buildables.SortItems();
 
 	LogPossibleBuilds();
