@@ -390,6 +390,93 @@ void CvCityCitizens::DoTurn()
 	DoSpecialists();
 
 	CvAssertMsg((GetNumCitizensWorkingPlots() + GetTotalSpecialistCount() + GetNumUnassignedCitizens()) <= GetCity()->getPopulation(), "Gameplay: More workers than population in the city.");
+
+	if(GC.getLogging() && GC.getAILogging() && !thisPlayer.isMinorCiv() && !thisPlayer.isBarbarian())
+	{
+		int iWorkedFood = 0;
+		int iWorkedImproved = 0;
+		int iBestFreeFood = 0;
+		int iFreeFood3 = 0;
+		int iWorkedFarm = 0;
+		int iWorkedProdImp = 0;
+		int iWorkedOtherImp = 0;
+		int iWorkedBare = 0;
+		int iWorkedSea = 0;
+		int iFarmable = 0;
+		int iWorkedFarmable = 0;
+		ImprovementTypes eFarm = (ImprovementTypes)GC.getInfoTypeForString("IMPROVEMENT_FARM", true);
+		ImprovementTypes eMine = (ImprovementTypes)GC.getInfoTypeForString("IMPROVEMENT_MINE", true);
+		ImprovementTypes eQuarry = (ImprovementTypes)GC.getInfoTypeForString("IMPROVEMENT_QUARRY", true);
+		ImprovementTypes eLumber = (ImprovementTypes)GC.getInfoTypeForString("IMPROVEMENT_LUMBERMILL", true);
+		for(int iI = 0; iI < NUM_CITY_PLOTS; iI++)
+		{
+			CvPlot* pLoopPlot = GetCityPlotFromIndex(iI);
+			if(pLoopPlot == NULL || pLoopPlot == m_pCity->plot())
+			{
+				continue;
+			}
+			ImprovementTypes eImp = pLoopPlot->getImprovementType();
+			bool bFarmable = eFarm != NO_IMPROVEMENT && pLoopPlot->getOwner() == GetOwner() && !pLoopPlot->isWater() && !pLoopPlot->isHills() && eImp == NO_IMPROVEMENT && pLoopPlot->getResourceType(m_pCity->getTeam()) == NO_RESOURCE && (pLoopPlot->getFeatureType() == NO_FEATURE || pLoopPlot->getFeatureType() == FEATURE_FLOOD_PLAINS) && pLoopPlot->canHaveImprovement(eFarm, m_pCity->getTeam());
+			if(bFarmable)
+			{
+				iFarmable++;
+			}
+			if(IsWorkingPlot(pLoopPlot))
+			{
+				iWorkedFood += pLoopPlot->getYield(YIELD_FOOD);
+				if(eImp != NO_IMPROVEMENT)
+				{
+					iWorkedImproved++;
+				}
+				if(pLoopPlot->isWater())
+				{
+					iWorkedSea++;
+				}
+				else if(eImp == NO_IMPROVEMENT)
+				{
+					iWorkedBare++;
+				}
+				else if(eImp == eFarm)
+				{
+					iWorkedFarm++;
+				}
+				else if(eImp == eMine || eImp == eQuarry || eImp == eLumber)
+				{
+					iWorkedProdImp++;
+				}
+				else
+				{
+					iWorkedOtherImp++;
+				}
+				if(bFarmable)
+				{
+					iWorkedFarmable++;
+				}
+			}
+			else if(IsCanWork(pLoopPlot))
+			{
+				iBestFreeFood = std::max(iBestFreeFood, pLoopPlot->getYield(YIELD_FOOD));
+				if(pLoopPlot->getYield(YIELD_FOOD) >= 3)
+				{
+					iFreeFood3++;
+				}
+			}
+		}
+		CitySpecializationTypes eSpec = m_pCity->GetCityStrategyAI()->GetSpecialization();
+		FILogFile* pLog = LOGFILEMGR.GetLog("HumanizedGrowthLog.csv", FILogFile::kDontTimeStamp);
+		if(pLog)
+		{
+			CvString strLog;
+			strLog.Format("%03d, %s, %s, pop=%d, cap=%d, spec=%s, focus=%d, avoid=%d, forced=%d, happy=%d, foodT100=%d, eatT100=%d, diffT100=%d, stored=%d, need=%d, worked=%d, workedfood=%d, workedimp=%d, spec_n=%d, freefood=%d, free3=%d, wfarm=%d, wprod=%d, wother=%d, wbare=%d, wsea=%d, farmable=%d, wfarmable=%d, trfood=%d, build=%s",
+				GC.getGame().getElapsedGameTurns(), thisPlayer.getCivilizationShortDescription(), m_pCity->getName().GetCString(), m_pCity->getPopulation(), m_pCity->isCapital() ? 1 : 0,
+				(eSpec != NO_CITY_SPECIALIZATION && GC.getCitySpecializationInfo(eSpec)) ? GC.getCitySpecializationInfo(eSpec)->GetType() : "none", (int)GetFocusType(), IsAvoidGrowth() ? 1 : 0, IsForcedAvoidGrowth() ? 1 : 0,
+				thisPlayer.GetExcessHappiness(), m_pCity->getYieldRateTimes100(YIELD_FOOD, false), m_pCity->foodConsumption() * 100, m_pCity->foodDifferenceTimes100(), m_pCity->getFood(), m_pCity->growthThreshold(),
+				GetNumCitizensWorkingPlots(), iWorkedFood, iWorkedImproved, GetTotalSpecialistCount(), iBestFreeFood, iFreeFood3,
+				iWorkedFarm, iWorkedProdImp, iWorkedOtherImp, iWorkedBare, iWorkedSea, iFarmable, iWorkedFarmable, thisPlayer.GetTrade()->GetTradeValuesAtCityTimes100(m_pCity, YIELD_FOOD),
+				m_pCity->getProductionName() ? m_pCity->getProductionName() : "none");
+			pLog->Msg(strLog);
+		}
+	}
 }
 
 /// What is the overall value of the current Plot?
