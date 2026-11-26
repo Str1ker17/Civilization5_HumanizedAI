@@ -335,6 +335,7 @@ public:
 	int GetAIBehaviorHandicapID() const;
 	bool HumanizedAnyLivingHuman() const;
 	bool HumanizedArmyTooCostly(PlayerTypes ePlayer) const;
+	bool HumanizedCapitalAhead(PlayerTypes ePlayer) const;
 	bool HumanizedIsQuestResource(PlayerTypes eMajor, ResourceTypes eResource) const;
 	bool HumanizedHasQuest(PlayerTypes eMajor, int iQuest) const;
 	HandicapTypes getHandicapType() const;

@@ -268,7 +268,7 @@ void CvCityCitizens::DoTurn()
 			SetNoAutoAssignSpecialists(false);
 			SetForcedAvoidGrowth(false);
 			int iExcessFoodTimes100 = m_pCity->getYieldRateTimes100(YIELD_FOOD, false) - (m_pCity->foodConsumption() * 100);
-			if(iExcessFoodTimes100 < 400)
+			if(iExcessFoodTimes100 < 400 && !GC.getGame().HumanizedCapitalAhead(m_pCity->getOwner()))
 			{
 				SetFocusType(CITY_AI_FOCUS_TYPE_FOOD);
 				//SetNoAutoAssignSpecialists(true);

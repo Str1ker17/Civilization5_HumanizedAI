@@ -6230,6 +6230,32 @@ bool CvGame::HumanizedArmyTooCostly(PlayerTypes ePlayer) const
 	return true;
 }
 
+bool CvGame::HumanizedCapitalAhead(PlayerTypes ePlayer) const
+{
+	CvPlayer& kPlayer = GET_PLAYER(ePlayer);
+	if(kPlayer.isHuman() || kPlayer.isMinorCiv() || kPlayer.isBarbarian())
+	{
+		return false;
+	}
+	CvCity* pCapital = kPlayer.getCapitalCity();
+	if(pCapital == NULL)
+	{
+		return false;
+	}
+	int iOthers = 0;
+	int iPop = 0;
+	int iLoop = 0;
+	for(CvCity* pLoopCity = kPlayer.firstCity(&iLoop); pLoopCity != NULL; pLoopCity = kPlayer.nextCity(&iLoop))
+	{
+		if(pLoopCity != pCapital)
+		{
+			iOthers++;
+			iPop += pLoopCity->getPopulation();
+		}
+	}
+	return iOthers > 0 && pCapital->getPopulation() * iOthers >= iPop + 3 * iOthers;
+}
+
 bool CvGame::HumanizedAnyLivingHuman() const
 {
 	for(int iI = 0; iI < MAX_MAJOR_CIVS; iI++)

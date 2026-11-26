@@ -2225,7 +2225,7 @@ int CvBuilderTaskingAI::ScorePlot()
 	int iScore = 0;
 	bool bAnyNegativeMultiplier = false;
 	YieldTypes eFocusYield = pCityStrategy->GetFocusYield();
-	if(eFocusYield != YIELD_FOOD && !m_pPlayer->isHuman() && !m_pPlayer->isMinorCiv() && !m_pPlayer->isBarbarian() && pCity->isCapital() && pCity->foodDifference() < 4)
+	if(eFocusYield != YIELD_FOOD && !m_pPlayer->isHuman() && !m_pPlayer->isMinorCiv() && !m_pPlayer->isBarbarian() && pCity->isCapital() && pCity->foodDifference() < 4 && !GC.getGame().HumanizedCapitalAhead(m_pPlayer->GetID()))
 	{
 		eFocusYield = YIELD_FOOD;
 	}
@@ -2270,7 +2270,7 @@ int CvBuilderTaskingAI::ScorePlot()
 		}
 	}
 
-	if (pCity->isCapital()) // this is our capital and needs emphasis
+	if (pCity->isCapital() && !GC.getGame().HumanizedCapitalAhead(m_pPlayer->GetID())) // this is our capital and needs emphasis
 	{
 		iScore *= (m_pPlayer->isHuman() || m_pPlayer->isMinorCiv()) ? 8 : 2;
 	}
