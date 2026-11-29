@@ -2300,7 +2300,7 @@ void CvHomelandAI::ExecuteExplorerMoves()
 			args->Push(pUnit->getOwner());
 			args->Push(pUnit->GetID());
 
-			bool bResult;
+			bool bResult = false;
 			LuaSupport::CallHook(pkScriptSystem, "UnitGetSpecialExploreTarget", args.get(), bResult);
 
 			if(bResult)
