@@ -7355,7 +7355,7 @@ void CvCity::processBuilding(BuildingTypes eBuilding, int iChange, bool bFirst, 
 		changeSciencePerXPop(pBuildingInfo->GetSciencePerXPop() * iChange);
 #endif
 #ifdef BUILDING_CULTURE_PER_X_ANCIENCT_BUILDING
-		CvTechEntry* pTechInfo = GC.getTechInfo((TechTypes)pBuildingInfo->GetPrereqAndTech());
+		CvTechEntry* pTechInfo = (pBuildingInfo->GetPrereqAndTech() != NO_TECH) ? GC.getTechInfo((TechTypes)pBuildingInfo->GetPrereqAndTech()) : NULL;
 		if (pTechInfo && (pTechInfo->GetEra() < GC.getInfoTypeForString("ERA_RENAISSANCE", true /*bHideAssert*/)) || !pTechInfo)
 		{
 			changeCulturePerXAncientBuildings(iChange);
