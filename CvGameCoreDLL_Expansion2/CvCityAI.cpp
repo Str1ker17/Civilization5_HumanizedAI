@@ -18,6 +18,7 @@
 #include "CvImprovementClasses.h"
 #include "CvAStar.h"
 #include "CvEnumSerialization.h"
+#include "HumanizedEconomy.h"
 #include "CvCitySpecializationAI.h"
 #include "CvWonderProductionAI.h"
 #include "CvGrandStrategyAI.h"
@@ -84,6 +85,12 @@ void CvCityAI::AI_chooseProduction(bool bInterruptWonders)
 {
 	VALIDATE_OBJECT
 	CvPlayerAI& kOwner = GET_PLAYER(getOwner());
+	if(HumanizedEconomy::IsActive(kOwner))
+	{
+		HumanizedEconomy::ChooseProduction(this);
+		AI_setChooseProductionDirty(false);
+		return;
+	}
 	CvCitySpecializationAI* pSpecializationAI = kOwner.GetCitySpecializationAI();
 	bool bBuildWonder = false;
 

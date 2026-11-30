@@ -21,6 +21,7 @@
 #include "cvStopWatch.h"
 
 // must be included after all other headers
+#include "HumanizedEconomy.h"
 #include "LintFree.h"
 
 
@@ -815,7 +816,13 @@ void CvEconomicAI::DoTurn()
 		}
 	}
 
-	if(!m_pPlayer->isHuman())
+	if(HumanizedEconomy::IsActive(*m_pPlayer))
+	{
+		HumanizedEconomy::DoPurchases(*m_pPlayer);
+		DisbandExtraArchaeologists();
+		m_pPlayer->GetCulture()->DoSwapGreatWorks();
+	}
+	else if(!m_pPlayer->isHuman())
 	{
 		DoHurry();
 		DoPlotPurchases();
@@ -3341,6 +3348,10 @@ bool EconomicAIHelpers::IsTestStrategy_FoundCity(EconomicAIStrategyTypes /*eStra
 	int iNumAreas;
 	int iArea = -1;
 
+	if(HumanizedEconomy::IsActive(*pPlayer))
+	{
+		return false;
+	}
 #ifdef NQM_AI_GIMP_NO_BUILDING_SETTLERS
 	if ((pPlayer->isHuman() && GC.getGame().isOption(GAMEOPTION_ONE_CITY_CHALLENGE)) || (!pPlayer->isHuman() && GC.getGame().isOption("GAMEOPTION_AI_TWEAKS")))
 #else

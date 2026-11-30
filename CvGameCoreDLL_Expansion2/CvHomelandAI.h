@@ -230,6 +230,7 @@ private:
 	void PlotExplorerMoves();
 	void PlotExplorerSeaMoves();
 	void PlotFirstTurnSettlerMoves();
+	void PlotHumanizedEconomyMoves(UnitAITypes eUnitAI);
 	void PlotGarrisonMoves(bool bCityStateOnly = false);
 	void PlotHealMoves();
 	void PlotMovesToSafety();

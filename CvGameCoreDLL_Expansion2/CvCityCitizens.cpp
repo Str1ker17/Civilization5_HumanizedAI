@@ -16,6 +16,7 @@
 #include "cvStopWatch.h"
 
 // must be included after all other headers
+#include "HumanizedEconomy.h"
 #include "LintFree.h"
 
 
@@ -246,7 +247,7 @@ void CvCityCitizens::DoTurn()
 			SetForcedAvoidGrowth(false);
 		}
 	}
-	else if(!thisPlayer.isHuman())
+	else if(!thisPlayer.isHuman() && !HumanizedEconomy::IsActive(thisPlayer))
 	{
 		CitySpecializationTypes eWonderSpecializationType = thisPlayer.GetCitySpecializationAI()->GetWonderSpecialization();
 
@@ -1147,6 +1148,11 @@ void CvCityCitizens::ChangeNumCitizensWorkingPlots(int iChange)
 /// Pick the best Plot to work from one of our unassigned pool
 bool CvCityCitizens::DoAddBestCitizenFromUnassigned()
 {
+	if(HumanizedEconomy::IsActive(GET_PLAYER(GetOwner())))
+	{
+		return HumanizedEconomy::AddCitizen(m_pCity);
+	}
+
 	// We only assign the unassigned here, folks
 	if (GetNumUnassignedCitizens() == 0)
 	{
@@ -1233,6 +1239,11 @@ bool CvCityCitizens::DoAddBestCitizenFromUnassigned()
 /// Pick the worst Plot to stop working
 bool CvCityCitizens::DoRemoveWorstCitizen(bool bRemoveForcedStatus, SpecialistTypes eDontChangeSpecialist, int iCurrentCityPopulation)
 {
+	if(HumanizedEconomy::IsActive(GET_PLAYER(GetOwner())))
+	{
+		return HumanizedEconomy::RemoveCitizen(m_pCity, bRemoveForcedStatus, eDontChangeSpecialist, iCurrentCityPopulation);
+	}
+
 	if (iCurrentCityPopulation == -1)
 	{
 		iCurrentCityPopulation = GetCity()->getPopulation();

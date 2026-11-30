@@ -18,6 +18,7 @@
 #include "CvTypes.h"
 
 // must be included after all other headers
+#include "HumanizedEconomy.h"
 #include "LintFree.h"
 
 CvHomelandUnit::CvHomelandUnit() :
@@ -859,10 +860,44 @@ void CvHomelandAI::PlotExplorerSeaMoves()
 	}
 }
 
+/// Civilian moves of the humanized economy
+void CvHomelandAI::PlotHumanizedEconomyMoves(UnitAITypes eUnitAI)
+{
+	std::vector<int> aiUnits;
+	for(list<int>::iterator it = m_CurrentTurnUnits.begin(); it != m_CurrentTurnUnits.end(); ++it)
+	{
+		UnitHandle pUnit = m_pPlayer->getUnit(*it);
+		if(pUnit && pUnit->AI_getUnitAIType() == eUnitAI && pUnit->getArmyID() == FFreeList::INVALID_INDEX)
+		{
+			aiUnits.push_back(*it);
+		}
+	}
+
+	for(size_t i = 0; i < aiUnits.size(); i++)
+	{
+		CvUnit* pUnit = m_pPlayer->getUnit(aiUnits[i]);
+		if(pUnit == NULL)
+		{
+			continue;
+		}
+		bool bMoved = eUnitAI == UNITAI_SETTLE ? HumanizedEconomy::MoveSettler(pUnit) : HumanizedEconomy::MoveWorker(pUnit);
+		if(bMoved)
+		{
+			UnitProcessed(aiUnits[i]);
+		}
+	}
+}
+
 /// Get our first city built
 void CvHomelandAI::PlotFirstTurnSettlerMoves()
 {
 	ClearCurrentMoveUnits();
+
+	if(HumanizedEconomy::IsActive(*m_pPlayer))
+	{
+		PlotHumanizedEconomyMoves(UNITAI_SETTLE);
+		return;
+	}
 
 	// Loop through all recruited units
 	for(list<int>::iterator it = m_CurrentTurnUnits.begin(); it != m_CurrentTurnUnits.end(); ++it)
@@ -1137,6 +1172,12 @@ void CvHomelandAI::PlotWorkerMoves()
 {
 	ClearCurrentMoveUnits();
 
+	if(HumanizedEconomy::IsActive(*m_pPlayer))
+	{
+		PlotHumanizedEconomyMoves(UNITAI_WORKER);
+		return;
+	}
+
 	// Loop through all recruited units
 	for(list<int>::iterator it = m_CurrentTurnUnits.begin(); it != m_CurrentTurnUnits.end(); ++it)
 	{
@@ -1163,6 +1204,12 @@ void CvHomelandAI::PlotWorkerMoves()
 void CvHomelandAI::PlotWorkerSeaMoves()
 {
 	ClearCurrentMoveUnits();
+
+	if(HumanizedEconomy::IsActive(*m_pPlayer))
+	{
+		PlotHumanizedEconomyMoves(UNITAI_WORKER_SEA);
+		return;
+	}
 	// Loop through all recruited units
 	for(list<int>::iterator it = m_CurrentTurnUnits.begin(); it != m_CurrentTurnUnits.end(); ++it)
 	{

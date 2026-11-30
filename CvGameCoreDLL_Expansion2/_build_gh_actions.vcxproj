@@ -168,6 +168,7 @@
     <ClCompile Include="CvTacticalAnalysisMap.cpp" />
     <ClCompile Include="CvTeam.cpp" />
     <ClCompile Include="CvTechAI.cpp" />
+    <ClCompile Include="HumanizedEconomy.cpp" />
     <ClCompile Include="CvTechClasses.cpp" />
     <ClCompile Include="CvTradeClasses.cpp" />
     <ClCompile Include="CvTraitClasses.cpp" />
@@ -338,6 +339,7 @@
     <ClInclude Include="CvTargeting.h" />
     <ClInclude Include="CvTeam.h" />
     <ClInclude Include="CvTechAI.h" />
+    <ClInclude Include="HumanizedEconomy.h" />
     <ClInclude Include="CvTechClasses.h" />
     <ClInclude Include="CvTradeClasses.h" />
     <ClInclude Include="CvTraitClasses.h" />

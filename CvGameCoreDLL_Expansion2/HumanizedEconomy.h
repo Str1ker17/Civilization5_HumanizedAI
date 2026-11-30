@@ -1,0 +1,24 @@
+#pragma once
+
+#ifndef HUMANIZED_ECONOMY_H
+#define HUMANIZED_ECONOMY_H
+
+class CvCity;
+class CvPlayer;
+class CvUnit;
+
+namespace HumanizedEconomy
+{
+bool IsActive(const CvPlayer& kPlayer);
+void ChooseProduction(CvCity* pCity);
+TechTypes ChooseResearch(CvPlayer& kPlayer, bool bFreeTech);
+int ChoosePolicy(CvPlayer& kPlayer);
+void ChooseIdeology(CvPlayer& kPlayer);
+bool AddCitizen(CvCity* pCity);
+bool RemoveCitizen(CvCity* pCity, bool bRemoveForcedStatus, SpecialistTypes eDontChangeSpecialist, int iCurrentCityPopulation);
+bool MoveWorker(CvUnit* pUnit);
+bool MoveSettler(CvUnit* pUnit);
+void DoPurchases(CvPlayer& kPlayer);
+}
+
+#endif

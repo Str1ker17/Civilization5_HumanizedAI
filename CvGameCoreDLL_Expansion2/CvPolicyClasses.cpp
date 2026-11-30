@@ -16,6 +16,7 @@
 #include "CvInfosSerializationHelper.h"
 
 // Include this after all other headers.
+#include "HumanizedEconomy.h"
 #include "LintFree.h"
 
 /// Constructor
@@ -4822,7 +4823,11 @@ void CvPlayerPolicies::DoPolicyAI()
 {
 	CvString strBuffer;
 
-	m_pPolicyAI->DoConsiderIdeologySwitch(m_pPlayer);
+	bool bHumanizedEconomy = HumanizedEconomy::IsActive(*m_pPlayer);
+	if(!bHumanizedEconomy)
+	{
+		m_pPolicyAI->DoConsiderIdeologySwitch(m_pPlayer);
+	}
 
 	// Do we have enough points to buy a new policy?
 	if(m_pPlayer->getNextPolicyCost() > 0)
@@ -4831,7 +4836,7 @@ void CvPlayerPolicies::DoPolicyAI()
 		while(m_pPlayer->getJONSCulture() >= m_pPlayer->getNextPolicyCost() || m_pPlayer->GetNumFreePolicies() > 0 || m_pPlayer->GetNumFreeTenets() > 0)
 		{
 			// Choose the policy we want next (or a branch)
-			int iNextPolicy = m_pPolicyAI->ChooseNextPolicy(m_pPlayer);
+			int iNextPolicy = bHumanizedEconomy ? HumanizedEconomy::ChoosePolicy(*m_pPlayer) : m_pPolicyAI->ChooseNextPolicy(m_pPlayer);
 			if (iNextPolicy == NO_POLICY)
 				break;
 
@@ -4851,6 +4856,11 @@ void CvPlayerPolicies::DoPolicyAI()
 /// Get the policy AI to pick an ideology
 void CvPlayerPolicies::DoChooseIdeology()
 {
+	if(HumanizedEconomy::IsActive(*m_pPlayer))
+	{
+		HumanizedEconomy::ChooseIdeology(*m_pPlayer);
+		return;
+	}
 	m_pPolicyAI->DoChooseIdeology(m_pPlayer);
 }
 
