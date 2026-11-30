@@ -343,6 +343,10 @@ void CvMilitaryAI::Reset()
 	{
 		m_pabUsingStrategy[iI] = false;
 		m_paiTurnStrategyAdopted[iI] = -1;
+	}
+
+	for(iI = 0; iI < MAX_CIV_PLAYERS; iI++)
+	{
 		m_paeLastTurnWarState[iI] = NO_WAR_STATE_TYPE;
 		m_paeLastTurnMilitaryThreat[iI] = NO_THREAT_VALUE;
 		m_paeLastTurnMilitaryStrength[iI] = NO_STRENGTH_VALUE;
