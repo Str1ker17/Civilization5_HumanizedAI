@@ -19,7 +19,7 @@ local m_bIsEndGame = (ContextPtr:GetID() == "EndGameDemographics");
 ----------------------------------------------------------------
 ----------------------------------------------------------------
 function BuildTables()
-    for i = 0, GameDefines.MAX_MAJOR_CIVS do
+    for i = 0, GameDefines.MAX_MAJOR_CIVS - 1 do
         m_PopulationTable[ i ] = 0;
         m_FoodTable[ i ] = 0;
         m_ProductionTable[ i ] = 0;
@@ -46,7 +46,7 @@ end
 function GetBest( table, iPlayer )
     local highest = nil;
     local highestID = iPlayer;
-    for i = 0, GameDefines.MAX_MAJOR_CIVS do
+    for i = 0, GameDefines.MAX_MAJOR_CIVS - 1 do
 		local pPlayer = Players[i];
         -- exclude AI from Demographics
         if((pPlayer:IsAlive() and not Game.IsNetworkMultiPlayer() or pPlayer:IsHuman()) and not pPlayer:IsMinorCiv()) then
@@ -67,7 +67,7 @@ function GetAverage( table, iPlayer )
     local accum = 0;
     local count = 0;
     
-    for i = 0, GameDefines.MAX_MAJOR_CIVS do
+    for i = 0, GameDefines.MAX_MAJOR_CIVS - 1 do
        	local pPlayer = Players[i];
         -- exclude AI from Demographics
         if((pPlayer:IsAlive() and not Game.IsNetworkMultiPlayer() or pPlayer:IsHuman()) and not pPlayer:IsMinorCiv()) then
@@ -85,7 +85,7 @@ end
 function GetWorst( table, iPlayer )
     local lowest = nil;
     local lowestID = iPlayer;
-    for i = 0, GameDefines.MAX_MAJOR_CIVS do
+    for i = 0, GameDefines.MAX_MAJOR_CIVS - 1 do
         local pPlayer = Players[i];
         -- exclude AI from Demographics
 		if((pPlayer:IsAlive() and not Game.IsNetworkMultiPlayer() or pPlayer:IsHuman()) and not pPlayer:IsMinorCiv()) then
@@ -106,7 +106,7 @@ function GetRank( table, iPlayer )
     local playerVal = table[iPlayer];
     local rank = 1;
     
-    for i = 0, GameDefines.MAX_MAJOR_CIVS do
+    for i = 0, GameDefines.MAX_MAJOR_CIVS - 1 do
         local pPlayer = Players[i];
         -- exclude AI from Demographics
 		if((pPlayer:IsAlive() and not Game.IsNetworkMultiPlayer() or pPlayer:IsHuman()) and not pPlayer:IsMinorCiv()) then
