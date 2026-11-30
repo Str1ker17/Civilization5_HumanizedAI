@@ -174,6 +174,9 @@ idle_game() {
 save_logs() {
 	mkdir -p "$1"
 	find "$LOGS" -type f -newer "$marker" -exec cp -p {} "$1/" \;
+	if [ -n "$SLOT" ]; then
+		find "${PFX%/pfx}" -maxdepth 1 -name steam-8930.log -newer "$marker" -exec cp -p {} "$1/" \;
+	fi
 }
 
 if [ "$(game_windows)" -ne 0 ] || { [ -z "$SLOT" ] && [ "$(game_windows "$DISPLAY")" -ne 0 ]; }; then
@@ -279,14 +282,15 @@ fi
 launch() {
 	prepare
 	if [ -n "$SLOT" ]; then
-		set -- "${PFX%/pfx}" "$XVFB_DISPLAY"
+		set -- "${PFX%/pfx}" "$XVFB_DISPLAY" PROTON_LOG=1 "PROTON_LOG_DIR=${PFX%/pfx}" WINEDEBUG=fixme-all
 		if [ -n "$GAMEDIR" ]; then
 			set -- "$@" "CIV5_GAME=$GAMEDIR"
 		fi
 		for kv in $XVFB_ENV; do
 			set -- "$@" "$kv"
 		done
-		setsid snap run --shell steam -c "exec \"\$HOME/civ5-direct-launch.sh\" \"\$@\"" sh "$@" > /dev/null 2>&1 < /dev/null &
+		echo "launch $(date '+%F %T')" >> "$OUT/game.out"
+		setsid snap run --shell steam -c "\"\$HOME/civ5-direct-launch.sh\" \"\$@\"; echo \"game exit \$?\"" sh "$@" >> "$OUT/game.out" 2>&1 < /dev/null &
 		game_pid=$!
 		idle_game
 	else

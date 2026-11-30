@@ -4788,7 +4788,11 @@ void CvHomelandAI::ExecuteTradeUnitMoves()
 		int iDestPlotIndex = MAX_INT;
 		TradeConnectionType eTradeConnectionType = NUM_TRADE_CONNECTION_TYPES;
 		bool bDisband = false;
-		bool bSuccess = m_pPlayer->GetTradeAI()->ChooseTradeUnitTargetPlot(pUnit, iOriginPlotIndex, iDestPlotIndex, eTradeConnectionType, bDisband, aTradeConnections);
+		bool bSuccess = HumanizedEconomy::IsActive(*m_pPlayer) && HumanizedEconomy::ChooseTradeRoute(pUnit, iOriginPlotIndex, iDestPlotIndex, eTradeConnectionType);
+		if(!bSuccess)
+		{
+			bSuccess = m_pPlayer->GetTradeAI()->ChooseTradeUnitTargetPlot(pUnit, iOriginPlotIndex, iDestPlotIndex, eTradeConnectionType, bDisband, aTradeConnections);
+		}
 		if (bSuccess)
 		{
 			if (bDisband)

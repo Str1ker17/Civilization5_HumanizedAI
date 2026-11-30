@@ -247,7 +247,11 @@ void CvCityCitizens::DoTurn()
 			SetForcedAvoidGrowth(false);
 		}
 	}
-	else if(!thisPlayer.isHuman() && !HumanizedEconomy::IsActive(thisPlayer))
+	else if(HumanizedEconomy::IsActive(thisPlayer))
+	{
+		HumanizedEconomy::DoCityTurn(m_pCity);
+	}
+	else if(!thisPlayer.isHuman())
 	{
 		CitySpecializationTypes eWonderSpecializationType = thisPlayer.GetCitySpecializationAI()->GetWonderSpecialization();
 

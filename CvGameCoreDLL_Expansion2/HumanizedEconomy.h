@@ -14,10 +14,12 @@ void ChooseProduction(CvCity* pCity);
 TechTypes ChooseResearch(CvPlayer& kPlayer, bool bFreeTech);
 int ChoosePolicy(CvPlayer& kPlayer);
 void ChooseIdeology(CvPlayer& kPlayer);
+void DoCityTurn(CvCity* pCity);
 bool AddCitizen(CvCity* pCity);
 bool RemoveCitizen(CvCity* pCity, bool bRemoveForcedStatus, SpecialistTypes eDontChangeSpecialist, int iCurrentCityPopulation);
 bool MoveWorker(CvUnit* pUnit);
 bool MoveSettler(CvUnit* pUnit);
+bool ChooseTradeRoute(CvUnit* pUnit, int& iOriginPlotIndex, int& iDestPlotIndex, TradeConnectionType& eConnectionType);
 void DoPurchases(CvPlayer& kPlayer);
 }
 
