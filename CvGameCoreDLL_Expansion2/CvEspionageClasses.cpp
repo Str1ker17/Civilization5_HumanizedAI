@@ -6439,6 +6439,7 @@ FDataStream& operator>>(FDataStream& loadFrom, CvEspionageAI& writeTo)
 
 	uint uiCount;
 	loadFrom >> uiCount;
+	writeTo.m_aiCivOutOfTechTurn.clear();
 	int iValue;
 	for(uint ui = 0; ui < uiCount; ui++)
 	{
@@ -6447,6 +6448,7 @@ FDataStream& operator>>(FDataStream& loadFrom, CvEspionageAI& writeTo)
 	}
 
 	loadFrom >> uiCount;
+	writeTo.m_aiNumSpiesCaught.clear();
 	for(uint ui = 0; ui < uiCount; ui++)
 	{
 		loadFrom >> iValue;
@@ -6454,6 +6456,7 @@ FDataStream& operator>>(FDataStream& loadFrom, CvEspionageAI& writeTo)
 	}
 
 	loadFrom >> uiCount;
+	writeTo.m_aiNumSpiesKilled.clear();
 	for(uint ui = 0; ui < uiCount; ui++)
 	{
 		loadFrom >> iValue;
@@ -6461,6 +6464,7 @@ FDataStream& operator>>(FDataStream& loadFrom, CvEspionageAI& writeTo)
 	}
 
 	loadFrom >> uiCount;
+	writeTo.m_aiNumSpiesDied.clear();
 	for(uint ui = 0; ui < uiCount; ui++)
 	{
 		loadFrom >> iValue;
@@ -6468,6 +6472,7 @@ FDataStream& operator>>(FDataStream& loadFrom, CvEspionageAI& writeTo)
 	}
 
 	loadFrom >> uiCount;
+	writeTo.m_aiTurnLastSpyCaught.clear();
 	for(uint ui = 0; ui < uiCount; ui++)
 	{
 		loadFrom >> iValue;
@@ -6475,6 +6480,7 @@ FDataStream& operator>>(FDataStream& loadFrom, CvEspionageAI& writeTo)
 	}
 
 	loadFrom >> uiCount;
+	writeTo.m_aiTurnLastSpyKilled.clear();
 	for(uint ui = 0; ui < uiCount; ui++)
 	{
 		loadFrom >> iValue;
@@ -6482,6 +6488,7 @@ FDataStream& operator>>(FDataStream& loadFrom, CvEspionageAI& writeTo)
 	}
 
 	loadFrom >> uiCount;
+	writeTo.m_aiTurnLastSpyDied.clear();
 	for(uint ui = 0; ui < uiCount; ui++)
 	{
 		loadFrom >> iValue;
