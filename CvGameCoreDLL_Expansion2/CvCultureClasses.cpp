@@ -809,7 +809,10 @@ void CvPlayerCulture::Init(CvPlayer* pPlayer)
 	ResetDigCompletePlots();
 
 	m_iLastTurnLifetimeCulture = 0;
+	m_eOpinion = NO_PUBLIC_OPINION;
+	m_ePreferredIdeology = NO_POLICY_BRANCH_TYPE;
 	m_iOpinionUnhappiness = 0;
+	m_eOpinionBiggestInfluence = NO_PLAYER;
 
 	for (int iI = 0; iI < MAX_MAJOR_CIVS; iI++)
 	{
