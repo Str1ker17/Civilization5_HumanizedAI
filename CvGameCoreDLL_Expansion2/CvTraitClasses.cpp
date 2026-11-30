@@ -84,6 +84,7 @@ CvTraitEntry::CvTraitEntry() :
 	m_iUniqueLuxuryQuantity(0),
 
 	m_eFreeUnitPrereqTech(NO_TECH),
+	m_eCombatBonusImprovement(NO_IMPROVEMENT),
 	m_eFreeBuilding(NO_BUILDING),
 	m_eFreeBuildingOnConquest(NO_BUILDING),
 
