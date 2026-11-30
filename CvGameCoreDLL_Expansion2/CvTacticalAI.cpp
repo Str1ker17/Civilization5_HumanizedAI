@@ -336,17 +336,46 @@ void CvTacticalAI::Read(FDataStream& kStream)
 	int phony = 0;
 	kStream >> phony;
 	kStream >> m_TempZones;
+
+	m_Postures.clear();
+	if(uiVersion >= 2)
+	{
+		int iNumPostures = 0;
+		kStream >> iNumPostures;
+		for(int iI = 0; iI < iNumPostures; iI++)
+		{
+			int iPlayer = 0;
+			bool bWater = false;
+			int iCityID = -1;
+			int iPosture = 0;
+			kStream >> iPlayer;
+			kStream >> bWater;
+			kStream >> iCityID;
+			kStream >> iPosture;
+			m_Postures.push_back(CvTacticalPosture((PlayerTypes)iPlayer, bWater, iCityID, (AITacticalPosture)iPosture));
+		}
+	}
 }
 
 /// Serialization write
 void CvTacticalAI::Write(FDataStream& kStream)
 {
 	// Current version number
-	uint uiVersion = 1;
+	uint uiVersion = 2;
 	kStream << uiVersion;
 	int phony = 0;
 	kStream << phony;
 	kStream << m_TempZones;
+
+	kStream << (int)m_Postures.size();
+	for(unsigned int iI = 0; iI < m_Postures.size(); iI++)
+	{
+		CvTacticalPosture kPosture = m_Postures[iI];
+		kStream << (int)kPosture.GetPlayer();
+		kStream << kPosture.IsWater();
+		kStream << kPosture.GetCityID();
+		kStream << (int)kPosture.GetPosture();
+	}
 }
 
 /// Mark all the units that will be under tactical AI control this turn
