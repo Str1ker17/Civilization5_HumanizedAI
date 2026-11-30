@@ -87,6 +87,11 @@ bool CvGameTrade::CanCreateTradeRoute(CvCity* pOriginCity, CvCity* pDestCity, Do
 		return false;
 	}
 
+	if (pOriginCity->getOwner() != pDestCity->getOwner() && GC.getGame().isOption("GAMEOPTION_NO_MAJOR_COOPERATION") && !GET_PLAYER(pOriginCity->getOwner()).isMinorCiv() && !GET_PLAYER(pDestCity->getOwner()).isMinorCiv())
+	{
+		return false;
+	}
+
 #ifdef NO_AI_TRADE_ROUTES
 	if ((!GET_PLAYER(pOriginCity->getOwner()).isHuman() || !(GET_PLAYER(pDestCity->getOwner()).isHuman() || GET_PLAYER(pDestCity->getOwner()).isMinorCiv())) && GC.getGame().isOption("GAMEOPTION_AI_TWEAKS"))
 	{

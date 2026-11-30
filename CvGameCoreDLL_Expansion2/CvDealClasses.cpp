@@ -314,6 +314,11 @@ bool CvDeal::IsPossibleToTradeItem(PlayerTypes ePlayer, PlayerTypes eToPlayer, T
 	CvTeam* pFromTeam = &GET_TEAM(eFromTeam);
 	CvTeam* pToTeam = &GET_TEAM(eToTeam);
 
+	if(ePlayer != eToPlayer && GC.getGame().isOption("GAMEOPTION_NO_MAJOR_COOPERATION") && !pFromPlayer->isMinorCiv() && !pFromPlayer->isBarbarian() && !pToPlayer->isMinorCiv() && !pToPlayer->isBarbarian())
+	{
+		return false;
+	}
+
 #ifdef DUEL_ALWAYS_WAR_ONLY_WITH_MAJORS
 	if(GC.getGame().isOption("GAMEOPTION_DUEL_STUFF") && pFromTeam->isAtWar(eToTeam) && pToTeam->isAtWar(eFromTeam))
 		return false;
