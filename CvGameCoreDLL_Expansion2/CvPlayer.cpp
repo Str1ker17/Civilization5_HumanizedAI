@@ -33641,7 +33641,7 @@ void CvPlayer::GatherPerTurnReplayStats(int iGameTurn)
 
 	//Only record the following statistics if the player is alive.
 #ifdef ENHANCED_GRAPHS
-	if ((GC.getGame().isNetworkMultiPlayer() && isHuman() || !GC.getGame().isNetworkMultiPlayer() && isAlive()) && !isMinorCiv())
+	if ((GC.getGame().isNetworkMultiPlayer() && isHuman() || isAlive()) && !isMinorCiv())
 #else
 	if(isAlive())
 #endif
