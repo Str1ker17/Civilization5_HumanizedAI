@@ -1446,6 +1446,7 @@ function ShowHideHandler( bIsHide )
 	if(not bIsHide) then
 		if(g_bIsEndGame) then
 			GenerateReplayInfoFromCurrentGame();
+			g_GraphStartTurn, g_GraphEndTurn = g_ReplayInfo.InitialTurn, g_ReplayInfo.FinalTurn;
 			Refresh();
 		end
 	else

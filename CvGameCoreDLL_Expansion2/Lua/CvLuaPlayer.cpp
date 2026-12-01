@@ -7759,7 +7759,7 @@ int CvLuaPlayer::lGetReplayData(lua_State* L)
 
 		CvPlayer::TurnData data = pkPlayer->getReplayDataHistory(uiDataSet);
 
-		lua_createtable(L, data.size() - 1, 1);
+		lua_createtable(L, data.size(), 1);
 
 		for(CvPlayer::TurnData::iterator it = data.begin(); it != data.end(); ++it)
 		{
