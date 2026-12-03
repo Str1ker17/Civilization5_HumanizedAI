@@ -3509,7 +3509,7 @@ void CvTeam::makeHasMet(TeamTypes eIndex, bool bSuppressMessages)
 #endif
 
 #ifdef DUEL_ALWAYS_WAR_ONLY_WITH_MAJORS
-		if(GC.getGame().isOption(GAMEOPTION_ALWAYS_WAR) || GC.getGame().isOption("GAMEOPTION_DUEL_STUFF"))
+		if((GC.getGame().isOption(GAMEOPTION_ALWAYS_WAR) || GC.getGame().isOption("GAMEOPTION_DUEL_STUFF")) && !GC.getGame().isOption(GAMEOPTION_ALWAYS_PEACE))
 #else
 		if(GC.getGame().isOption(GAMEOPTION_ALWAYS_WAR))
 #endif

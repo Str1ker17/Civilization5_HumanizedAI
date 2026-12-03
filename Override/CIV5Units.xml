@@ -94200,7 +94200,7 @@
 			<Description>TXT_KEY_MP_OPTION_ALWAYS_PEACE</Description> 
 			<Help>TXT_KEY_MP_OPTION_ALWAYS_PEACE_HELP</Help> 
 			<Default>false</Default> 
-			<Visible>false</Visible> 
+			<Visible>true</Visible> 
 			<SupportsSinglePlayer>true</SupportsSinglePlayer> 
 			<SupportsMultiplayer>true</SupportsMultiplayer> 
 		</Row>

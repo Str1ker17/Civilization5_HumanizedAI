@@ -8745,7 +8745,7 @@ void CvGame::updateWar()
 	int iI, iJ;
 
 #ifdef DUEL_ALWAYS_WAR_ONLY_WITH_MAJORS
-	if(isOption(GAMEOPTION_ALWAYS_WAR) || GC.getGame().isOption("GAMEOPTION_DUEL_STUFF"))
+	if((isOption(GAMEOPTION_ALWAYS_WAR) || GC.getGame().isOption("GAMEOPTION_DUEL_STUFF")) && !isOption(GAMEOPTION_ALWAYS_PEACE))
 #else
 	if(isOption(GAMEOPTION_ALWAYS_WAR))
 #endif
