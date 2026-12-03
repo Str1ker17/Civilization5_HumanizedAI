@@ -6,6 +6,8 @@
 	All rights reserved. 
 	------------------------------------------------------------------------------------------------------- */
 #include "CvGameCoreDLLPCH.h"
+#include "HumanizedEconomy.h"
+#include "HumanizedJournal.h"
 #include "HumanizedAI.h"
 #include "CvGameCoreDLLUtil.h"
 #include "ICvDLLUserInterface.h"
@@ -746,6 +748,7 @@ ReligionTypes CvGameReligions::GetReligionToFound(PlayerTypes ePlayer)
 /// Tell the game a new pantheon has been created
 void CvGameReligions::FoundPantheon(PlayerTypes ePlayer, BeliefTypes eBelief)
 {
+	HumanizedJournal::Event(REPLAYEVENT_HumanizedReligion, ePlayer, 0, RELIGION_PANTHEON, eBelief);
 	CvGame& kGame = GC.getGame();
 	CvPlayer& kPlayer = GET_PLAYER(ePlayer);
 
@@ -875,6 +878,7 @@ void CvGameReligions::FoundPantheon(PlayerTypes ePlayer, BeliefTypes eBelief)
 /// Create a new religion
 void CvGameReligions::FoundReligion(PlayerTypes ePlayer, ReligionTypes eReligion, const char* szCustomName, BeliefTypes eBelief1, BeliefTypes eBelief2, BeliefTypes eBelief3, BeliefTypes eBelief4, CvCity* pkHolyCity)
 {
+	HumanizedJournal::Event(REPLAYEVENT_HumanizedReligion, ePlayer, 1, eReligion, eBelief1, eBelief2, eBelief3, eBelief4);
 	CvPlayer& kPlayer = GET_PLAYER(ePlayer);
 
 	CvReligion kReligion(eReligion, ePlayer, pkHolyCity, false);
@@ -1149,6 +1153,7 @@ CvGameReligions::FOUNDING_RESULT CvGameReligions::CanFoundReligion(PlayerTypes e
 /// Add new beliefs to an existing religion
 void CvGameReligions::EnhanceReligion(PlayerTypes ePlayer, ReligionTypes eReligion, BeliefTypes eBelief1, BeliefTypes eBelief2)
 {
+	HumanizedJournal::Event(REPLAYEVENT_HumanizedReligion, ePlayer, 2, eReligion, eBelief1, eBelief2);
 	bool bFoundIt = false;
 	CvPlayer& kPlayer = GET_PLAYER(ePlayer);
 #ifdef UI_RELIGION_NOTIFICATION_SHOW_BELIEFS
@@ -5130,6 +5135,14 @@ BeliefTypes CvReligionAI::ChoosePantheonBelief()
 	CvWeightedVector<BeliefTypes, SAFE_ESTIMATE_NUM_BELIEFS, true> beliefChoices;
 
 	std::vector<BeliefTypes> availableBeliefs = pGameReligions->GetAvailablePantheonBeliefs();
+	if(HumanizedEconomy::IsActive(*m_pPlayer))
+	{
+		BeliefTypes eHumanized = HumanizedEconomy::ChooseBelief(*m_pPlayer, availableBeliefs);
+		if(eHumanized != NO_BELIEF)
+		{
+			return eHumanized;
+		}
+	}
 
 	for(std::vector<BeliefTypes>::iterator it = availableBeliefs.begin();
 	        it!= availableBeliefs.end(); ++it)
@@ -5162,6 +5175,14 @@ BeliefTypes CvReligionAI::ChooseFounderBelief()
 	CvWeightedVector<BeliefTypes, SAFE_ESTIMATE_NUM_BELIEFS, true> beliefChoices;
 
 	std::vector<BeliefTypes> availableBeliefs = pGameReligions->GetAvailableFounderBeliefs();
+	if(HumanizedEconomy::IsActive(*m_pPlayer))
+	{
+		BeliefTypes eHumanized = HumanizedEconomy::ChooseBelief(*m_pPlayer, availableBeliefs);
+		if(eHumanized != NO_BELIEF)
+		{
+			return eHumanized;
+		}
+	}
 
 	for(std::vector<BeliefTypes>::iterator it = availableBeliefs.begin();
 	        it!= availableBeliefs.end(); ++it)
@@ -5194,6 +5215,14 @@ BeliefTypes CvReligionAI::ChooseFollowerBelief()
 	CvWeightedVector<BeliefTypes, SAFE_ESTIMATE_NUM_BELIEFS, true> beliefChoices;
 
 	std::vector<BeliefTypes> availableBeliefs = pGameReligions->GetAvailableFollowerBeliefs();
+	if(HumanizedEconomy::IsActive(*m_pPlayer))
+	{
+		BeliefTypes eHumanized = HumanizedEconomy::ChooseBelief(*m_pPlayer, availableBeliefs);
+		if(eHumanized != NO_BELIEF)
+		{
+			return eHumanized;
+		}
+	}
 
 	for(std::vector<BeliefTypes>::iterator it = availableBeliefs.begin();
 	        it!= availableBeliefs.end(); ++it)
@@ -5226,6 +5255,14 @@ BeliefTypes CvReligionAI::ChooseEnhancerBelief()
 	CvWeightedVector<BeliefTypes, SAFE_ESTIMATE_NUM_BELIEFS, true> beliefChoices;
 
 	std::vector<BeliefTypes> availableBeliefs = pGameReligions->GetAvailableEnhancerBeliefs();
+	if(HumanizedEconomy::IsActive(*m_pPlayer))
+	{
+		BeliefTypes eHumanized = HumanizedEconomy::ChooseBelief(*m_pPlayer, availableBeliefs);
+		if(eHumanized != NO_BELIEF)
+		{
+			return eHumanized;
+		}
+	}
 
 	for(std::vector<BeliefTypes>::iterator it = availableBeliefs.begin();
 	        it!= availableBeliefs.end(); ++it)
@@ -5293,6 +5330,14 @@ BeliefTypes CvReligionAI::ChooseReformationBelief()
 	CvWeightedVector<BeliefTypes, SAFE_ESTIMATE_NUM_BELIEFS, true> beliefChoices;
 
 	std::vector<BeliefTypes> availableBeliefs = pGameReligions->GetAvailableReformationBeliefs();
+	if(HumanizedEconomy::IsActive(*m_pPlayer))
+	{
+		BeliefTypes eHumanized = HumanizedEconomy::ChooseBelief(*m_pPlayer, availableBeliefs);
+		if(eHumanized != NO_BELIEF)
+		{
+			return eHumanized;
+		}
+	}
 
 	for(std::vector<BeliefTypes>::iterator it = availableBeliefs.begin();
 	        it!= availableBeliefs.end(); ++it)
@@ -5787,6 +5832,10 @@ ReligionTypes CvReligionAI::GetReligionToSpread() const
 /// Spend faith if already have an enhanced religion
 void CvReligionAI::DoFaithPurchases()
 {
+	if(HumanizedEconomy::IsActive(*m_pPlayer) && HumanizedEconomy::DoFaithPurchases(*m_pPlayer))
+	{
+		return;
+	}
 	ReligionTypes eReligion = GetReligionToSpread();
 
 	CvGameReligions* pReligions = GC.getGame().GetGameReligions();

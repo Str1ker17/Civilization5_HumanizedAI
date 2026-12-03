@@ -19,6 +19,11 @@ bool AddCitizen(CvCity* pCity);
 bool RemoveCitizen(CvCity* pCity, bool bRemoveForcedStatus, SpecialistTypes eDontChangeSpecialist, int iCurrentCityPopulation);
 bool MoveWorker(CvUnit* pUnit);
 bool MoveSettler(CvUnit* pUnit);
+bool MoveGreatPerson(CvUnit* pUnit);
+bool MoveGeneral(CvUnit* pUnit);
+bool MoveArtist(CvUnit* pUnit);
+BeliefTypes ChooseBelief(CvPlayer& kPlayer, const std::vector<BeliefTypes>& aeAvailable);
+bool DoFaithPurchases(CvPlayer& kPlayer);
 bool ChooseTradeRoute(CvUnit* pUnit, int& iOriginPlotIndex, int& iDestPlotIndex, TradeConnectionType& eConnectionType);
 void DoPurchases(CvPlayer& kPlayer);
 }
