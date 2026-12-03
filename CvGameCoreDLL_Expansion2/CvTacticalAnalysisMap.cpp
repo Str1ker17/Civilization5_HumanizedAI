@@ -290,7 +290,7 @@ void CvTacticalAnalysisMap::BuildEnemyUnitList()
 			for(pLoopUnit = kPlayer.firstUnit(&iLoop); pLoopUnit != NULL; pLoopUnit = kPlayer.nextUnit(&iLoop))
 			{
 				// Make sure this unit can attack
-				if(pLoopUnit->IsCanAttack())
+				if(pLoopUnit->IsCanAttack() && pLoopUnit->plot()->isVisible(m_pPlayer->getTeam()) && !pLoopUnit->isInvisible(m_pPlayer->getTeam(), false))
 				{
 					m_EnemyUnits.push_back(pLoopUnit);
 				}
@@ -826,7 +826,7 @@ void CvTacticalAnalysisMap::CalculateMilitaryStrengths()
 					}
 				}
 
-				// Repeat for all visible enemy units (or adjacent to visible)
+				// Repeat for all visible enemy units
 				for(int iPlayerLoop = 0; iPlayerLoop < MAX_CIV_PLAYERS; iPlayerLoop++)
 				{
 					CvPlayer& kPlayer = GET_PLAYER((PlayerTypes) iPlayerLoop);
@@ -844,15 +844,10 @@ void CvTacticalAnalysisMap::CalculateMilitaryStrengths()
 									pPlot = pLoopUnit->plot();
 									if(pPlot)
 									{
-										bool bVisible = true;
 										iDistance = plotDistance(pLoopUnit->getX(), pLoopUnit->getY(), pClosestCity->getX(), pClosestCity->getY());
-										if (iDistance <= m_iTacticalRange)
+										if (iDistance <= m_iTacticalRange && pPlot->isVisible(eTeam) && !pLoopUnit->isInvisible(eTeam, false))
 										{
 											iMultiplier = (m_iTacticalRange + 4 - iDistance);  // "4" so unit strength isn't totally dominated by proximity to city
-											if(!pPlot->isVisible(eTeam) && !pPlot->isAdjacentVisible(eTeam, false))
-											{
-												bVisible = false;
-											}
 											if(iMultiplier > 0)
 											{
 												int iUnitStrength = pLoopUnit->GetBaseCombatStrengthConsideringDamage();
@@ -861,36 +856,23 @@ void CvTacticalAnalysisMap::CalculateMilitaryStrengths()
 													iUnitStrength = pLoopUnit->GetBaseCombatStrength(true);
 												}
 
-												if(!bVisible)
-												{
-													iUnitStrength /= 2;
-												}
-
 												pZone->AddEnemyStrength(iUnitStrength * iMultiplier * m_iUnitStrengthMultiplier);
 
 												int iRangedStrength = pLoopUnit->GetMaxRangedCombatStrength(NULL, /*pCity*/ NULL, true, true);
-												if(!bVisible)
-												{
-													iRangedStrength /= 2;
-												}
-
 												pZone->AddEnemyRangedStrength(iRangedStrength);
 
-												if(bVisible)
+												pZone->AddEnemyUnitCount(1);
+												if(iDistance < pZone->GetRangeClosestEnemyUnit())
 												{
-													pZone->AddEnemyUnitCount(1);
-													if(iDistance < pZone->GetRangeClosestEnemyUnit())
-													{
-														pZone->SetRangeClosestEnemyUnit(iDistance);
-													}
-													if(pLoopUnit->isRanged())
-													{
-														pZone->AddEnemyRangedUnitCount(1);
-													}
-													if(pLoopUnit->getDomainType() == DOMAIN_SEA)
-													{
-														pZone->AddEnemyNavalUnitCount(1);
-													}
+													pZone->SetRangeClosestEnemyUnit(iDistance);
+												}
+												if(pLoopUnit->isRanged())
+												{
+													pZone->AddEnemyRangedUnitCount(1);
+												}
+												if(pLoopUnit->getDomainType() == DOMAIN_SEA)
+												{
+													pZone->AddEnemyNavalUnitCount(1);
 												}
 											}
 										}
