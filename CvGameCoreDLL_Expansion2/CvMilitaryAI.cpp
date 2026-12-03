@@ -486,11 +486,19 @@ void CvMilitaryAI::DoTurn()
 
 	if(!m_pPlayer->isHuman())
 	{
-		UpdateOperations();
-		MakeEmergencyPurchases();
-		MakeOffensivePurchases();
-		RequestImprovements();
-		DisbandObsoleteUnits();
+		if(HumanizedWar::HasCampaigns(*m_pPlayer))
+		{
+			HumanizedWar::DoTurn(*m_pPlayer);
+			RequestImprovements();
+		}
+		else
+		{
+			UpdateOperations();
+			MakeEmergencyPurchases();
+			MakeOffensivePurchases();
+			RequestImprovements();
+			DisbandObsoleteUnits();
+		}
 	}
 
 	LogMilitaryStatus();

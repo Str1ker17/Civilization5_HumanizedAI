@@ -24,6 +24,7 @@
 #include "CvPreGame.h"
 #include "CvAchievementUnlocker.h"
 #include "CvUnitCycler.h"
+#include "HumanizedWar.h"
 
 class CvPlayerPolicies;
 class CvEconomicAI;
@@ -2031,6 +2032,7 @@ public:
 	std::string stackTraceRemark(const FAutoVariableBase&) const;
 
 	CvPlayerAchievements& GetPlayerAchievements(){return m_kPlayerAchievements;}
+	CvHumanizedWarState& GetHumanizedWar(){return m_kHumanizedWar;}
 
 	bool hasTurnTimerExpired();
 
@@ -2838,6 +2840,7 @@ protected:
 	friend const CvUnit* GetPlayerUnit(const IDInfo& unit);
 
 	CvPlayerAchievements m_kPlayerAchievements;
+	CvHumanizedWarState m_kHumanizedWar;
 
 #ifdef CS_ALLYING_WAR_RESCTRICTION
 	FAutoVariable <std::vector< Firaxis::Array< int, MAX_MINOR_CIVS > >, CvPlayer> m_ppaaiTurnCSWarAllowing;

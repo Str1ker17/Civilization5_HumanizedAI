@@ -32,6 +32,7 @@ const int SCORE_WORKER = 60000;
 const int SCORE_WORKER_EXTRA = 15000;
 const int SCORE_WORK_BOAT = 25000;
 const int SCORE_ARMY = 20000;
+const int SCORE_MOBILIZE = 80000;
 const int SCORE_TRADE = 30000;
 const int SCORE_SPACE = 120000;
 
@@ -112,14 +113,14 @@ bool EnemyNear(const CvPlayer& kPlayer, const CvPlot* pCenter, int iRange)
 	return false;
 }
 
-int CombatUnitsInProduction(CvPlayer& kPlayer)
+int CombatUnitsInProduction(CvPlayer& kPlayer, bool bLandOnly)
 {
 	int iCount = 0;
 	int iLoop = 0;
 	for(CvCity* pLoopCity = kPlayer.firstCity(&iLoop); pLoopCity != NULL; pLoopCity = kPlayer.nextCity(&iLoop))
 	{
 		const UnitTypes eUnit = pLoopCity->getProductionUnit();
-		if(eUnit != NO_UNIT && GC.getUnitInfo(eUnit)->GetCombat() > 0)
+		if(eUnit != NO_UNIT && GC.getUnitInfo(eUnit)->GetCombat() > 0 && (!bLandOnly || GC.getUnitInfo(eUnit)->GetDomainType() == DOMAIN_LAND))
 		{
 			iCount++;
 		}
@@ -817,15 +818,17 @@ struct Choice
 {
 	CvCityBuildable m_kBuildable;
 	int m_iScore;
+	UnitAITypes m_eUnitAI;
 };
 
-void Consider(Choice& kBest, CityBuildableType eType, int iIndex, int iScore)
+void Consider(Choice& kBest, CityBuildableType eType, int iIndex, int iScore, UnitAITypes eUnitAI = NO_UNITAI)
 {
 	if(iIndex >= 0 && iScore > kBest.m_iScore)
 	{
 		kBest.m_kBuildable.m_eBuildableType = eType;
 		kBest.m_kBuildable.m_iIndex = iIndex;
 		kBest.m_iScore = iScore;
+		kBest.m_eUnitAI = eUnitAI;
 	}
 }
 
@@ -1192,6 +1195,10 @@ int ListRank(const char* szType, const char* const* aszList, int iSize);
 int TechScore(CvPlayer& kPlayer, TechTypes eTech)
 {
 	int iValue = TechValue(kPlayer, eTech) * 2;
+	if(HumanizedWar::IsActive(kPlayer))
+	{
+		iValue += HumanizedWar::TechWarValue(kPlayer, eTech);
+	}
 	int iBestNext = 0;
 	for(int iI = 0; iI < GC.getNumTechInfos(); iI++)
 	{
@@ -1419,7 +1426,7 @@ bool HumanizedEconomy::IsSlotOption(const char* szOption, PlayerTypes ePlayer)
 
 bool HumanizedEconomy::IsActive(const CvPlayer& kPlayer)
 {
-	return !kPlayer.isHuman() && !kPlayer.isMinorCiv() && !kPlayer.isBarbarian();
+	return !kPlayer.isHuman() && !kPlayer.isMinorCiv() && !kPlayer.isBarbarian() && !IsSlotOption("GAMEOPTION_HUMANIZED_STOCK_AI", kPlayer.GetID());
 }
 
 void HumanizedEconomy::ChooseProduction(CvCity* pCity)
@@ -1429,15 +1436,17 @@ void HumanizedEconomy::ChooseProduction(CvCity* pCity)
 	kBest.m_kBuildable.m_iTurnsToConstruct = 0;
 	kBest.m_kBuildable.m_iIndex = -1;
 	kBest.m_iScore = 0;
+	kBest.m_eUnitAI = NO_UNITAI;
 
 	bool bEnemyNear = EnemyNear(kPlayer, pCity->plot(), 4);
 	if(pCity->isCapital() && GC.getGame().getElapsedGameTurns() < 10 && kPlayer.GetNumUnitsWithUnitAI(UNITAI_EXPLORE, true) == 0)
 	{
 		Consider(kBest, CITY_BUILDABLE_UNIT, UnitWithAI(pCity, UNITAI_EXPLORE, DOMAIN_LAND), SCORE_DEFENSE);
 	}
-	if(bEnemyNear && pCity->plot()->getNumDefenders(kPlayer.GetID()) == 0)
+	if(bEnemyNear && HumanizedWar::LandDefenders(pCity->plot(), kPlayer.GetID()) == 0)
 	{
-		Consider(kBest, CITY_BUILDABLE_UNIT, BestCombatUnit(pCity), SCORE_DEFENSE);
+		UnitTypes eDefender = HumanizedWar::IsActive(kPlayer) ? HumanizedWar::BestUnitForRole(pCity, ARMY_ROLE_RANGED) : NO_UNIT;
+		Consider(kBest, CITY_BUILDABLE_UNIT, eDefender != NO_UNIT ? eDefender : BestCombatUnit(pCity), SCORE_DEFENSE);
 	}
 
 	if(SettlerWanted(kPlayer, pCity))
@@ -1473,10 +1482,29 @@ void HumanizedEconomy::ChooseProduction(CvCity* pCity)
 		Consider(kBest, CITY_BUILDABLE_UNIT, eTrade, SCORE_TRADE);
 	}
 
-	const int iArmyTarget = bEnemyNear ? kPlayer.getNumCities() + 2 : (GET_TEAM(kPlayer.getTeam()).getAtWarCount(true) > 0 ? kPlayer.getNumCities() + 1 : PeaceArmyTarget(kPlayer));
-	if(CombatUnitCount(kPlayer, false) + CombatUnitsInProduction(kPlayer) < iArmyTarget)
+	if(HumanizedWar::IsActive(kPlayer))
 	{
-		Consider(kBest, CITY_BUILDABLE_UNIT, BestCombatUnit(pCity), bEnemyNear ? SCORE_ARMY * 3 : SCORE_ARMY);
+		const HumanizedArmyPlan kPlan = HumanizedWar::GetArmyPlan(kPlayer);
+		const int iArmyTarget = bEnemyNear ? std::max(kPlan.iTarget, kPlayer.getNumCities() + 2) : kPlan.iTarget;
+		if(CombatUnitCount(kPlayer, true) + CombatUnitsInProduction(kPlayer, true) < iArmyTarget && (bEnemyNear || kPlan.iUpkeepPercent < kPlan.iUpkeepCap))
+		{
+			UnitTypes eUnit = HumanizedWar::BestUnitForRole(pCity, kPlan.eRole);
+			Consider(kBest, CITY_BUILDABLE_UNIT, eUnit != NO_UNIT ? eUnit : BestCombatUnit(pCity), bEnemyNear ? SCORE_ARMY * 3 : (HumanizedWar::IsMobilizing(kPlayer, pCity, false) ? SCORE_MOBILIZE : (kPlan.iThreat > kPlan.iPower ? SCORE_ARMY * 2 : SCORE_ARMY)));
+		}
+		const UnitTypes eShip = kPlan.iUpkeepPercent < kPlan.iUpkeepCap ? HumanizedWar::ShipToBuild(kPlayer, pCity, kPlan) : NO_UNIT;
+		if(eShip != NO_UNIT)
+		{
+			Consider(kBest, CITY_BUILDABLE_UNIT, eShip, HumanizedWar::IsMobilizing(kPlayer, pCity, true) ? SCORE_MOBILIZE : SCORE_ARMY, GC.getUnitInfo(eShip)->GetRangedCombat() > 0 ? UNITAI_ASSAULT_SEA : UNITAI_ATTACK_SEA);
+		}
+		Consider(kBest, CITY_BUILDABLE_UNIT, HumanizedWar::SeaScoutToBuild(kPlayer, pCity), SCORE_ARMY * 2, UNITAI_EXPLORE_SEA);
+	}
+	else
+	{
+		const int iArmyTarget = bEnemyNear ? kPlayer.getNumCities() + 2 : (GET_TEAM(kPlayer.getTeam()).getAtWarCount(true) > 0 ? kPlayer.getNumCities() + 1 : PeaceArmyTarget(kPlayer));
+		if(CombatUnitCount(kPlayer, false) + CombatUnitsInProduction(kPlayer, false) < iArmyTarget)
+		{
+			Consider(kBest, CITY_BUILDABLE_UNIT, BestCombatUnit(pCity), bEnemyNear ? SCORE_ARMY * 3 : SCORE_ARMY);
+		}
 	}
 
 	for(int iI = 0; iI < GC.getNumProjectInfos(); iI++)
@@ -1548,6 +1576,10 @@ void HumanizedEconomy::ChooseProduction(CvCity* pCity)
 			continue;
 		}
 		int iValue = BuildingValue(pCity, pkBuilding);
+		if(HumanizedWar::IsActive(kPlayer))
+		{
+			iValue += HumanizedWar::BuildingWarValue(pCity, pkBuilding);
+		}
 		if(bWonder && bListed)
 		{
 			iValue += 400;
@@ -1601,7 +1633,7 @@ void HumanizedEconomy::ChooseProduction(CvCity* pCity)
 		CvUnitEntry* pkUnitInfo = GC.getUnitInfo((UnitTypes)kBest.m_kBuildable.m_iIndex);
 		if(pkUnitInfo)
 		{
-			pCity->pushOrder(ORDER_TRAIN, kBest.m_kBuildable.m_iIndex, pkUnitInfo->GetDefaultUnitAIType(), false, true, false, false);
+			pCity->pushOrder(ORDER_TRAIN, kBest.m_kBuildable.m_iIndex, kBest.m_eUnitAI != NO_UNITAI ? kBest.m_eUnitAI : pkUnitInfo->GetDefaultUnitAIType(), false, true, false, false);
 		}
 		break;
 	}
@@ -2278,12 +2310,12 @@ void TrimArmy(CvPlayer& kPlayer)
 	int iLoop = 0;
 	for(CvUnit* pLoopUnit = kPlayer.firstUnit(&iLoop); pLoopUnit != NULL; pLoopUnit = kPlayer.nextUnit(&iLoop))
 	{
-		if(pLoopUnit->IsCombatUnit() && !pLoopUnit->isDelayedDeath())
+		if(pLoopUnit->IsCombatUnit() && !pLoopUnit->isDelayedDeath() && pLoopUnit->getDomainType() == DOMAIN_LAND)
 		{
 			aiUnits.push_back(std::make_pair(pLoopUnit->GetPower(), pLoopUnit->GetID()));
 		}
 	}
-	const int iExcess = (int)aiUnits.size() - PeaceArmyTarget(kPlayer);
+	const int iExcess = (int)aiUnits.size() - (HumanizedWar::IsActive(kPlayer) ? HumanizedWar::GetArmyPlan(kPlayer).iTarget : PeaceArmyTarget(kPlayer));
 	if(iExcess <= 0)
 	{
 		return;
@@ -2619,6 +2651,10 @@ void HumanizedEconomy::DoPurchases(CvPlayer& kPlayer)
 	if(iCities == 0)
 	{
 		return;
+	}
+	if(HumanizedWar::IsActive(kPlayer))
+	{
+		HumanizedWar::DoPurchases(kPlayer);
 	}
 	TrimArmy(kPlayer);
 	DoBully(kPlayer);

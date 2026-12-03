@@ -161,6 +161,8 @@
     <ClCompile Include="CvTechAI.cpp" />
     <ClCompile Include="HumanizedEconomy.cpp" />
     <ClCompile Include="HumanizedJournal.cpp" />
+    <ClCompile Include="HumanizedTactics.cpp" />
+    <ClCompile Include="HumanizedWar.cpp" />
     <ClCompile Include="CvTechClasses.cpp" />
     <ClCompile Include="CvTradeClasses.cpp" />
     <ClCompile Include="CvTraitClasses.cpp" />
@@ -333,6 +335,8 @@
     <ClInclude Include="CvTechAI.h" />
     <ClInclude Include="HumanizedEconomy.h" />
     <ClInclude Include="HumanizedJournal.h" />
+    <ClInclude Include="HumanizedTactics.h" />
+    <ClInclude Include="HumanizedWar.h" />
     <ClInclude Include="CvTechClasses.h" />
     <ClInclude Include="CvTradeClasses.h" />
     <ClInclude Include="CvTraitClasses.h" />
