@@ -101,6 +101,20 @@ bool EnemyNear(const CvPlayer& kPlayer, const CvPlot* pCenter, int iRange)
 	return false;
 }
 
+int CombatUnitCount(CvPlayer& kPlayer, bool bLandOnly)
+{
+	int iCount = 0;
+	int iLoop = 0;
+	for(CvUnit* pLoopUnit = kPlayer.firstUnit(&iLoop); pLoopUnit != NULL; pLoopUnit = kPlayer.nextUnit(&iLoop))
+	{
+		if(pLoopUnit->IsCombatUnit() && !pLoopUnit->isDelayedDeath() && (!bLandOnly || pLoopUnit->getDomainType() == DOMAIN_LAND))
+		{
+			iCount++;
+		}
+	}
+	return iCount;
+}
+
 bool IsLuxury(ResourceTypes eResource)
 {
 	if(eResource == NO_RESOURCE)
@@ -779,7 +793,7 @@ void HumanizedEconomy::ChooseProduction(CvCity* pCity)
 
 	bool bThreat = bEnemyNear || GET_TEAM(kPlayer.getTeam()).getAtWarCount(true) > 0 || !GC.getGame().isOption(GAMEOPTION_NO_BARBARIANS);
 	int iArmyTarget = bThreat ? kPlayer.getNumCities() + (bEnemyNear ? 2 : 1) : std::max(1, kPlayer.getNumCities() / 2);
-	if(kPlayer.getNumMilitaryUnits() < iArmyTarget)
+	if(CombatUnitCount(kPlayer, false) < iArmyTarget)
 	{
 		Consider(kBest, CITY_BUILDABLE_UNIT, BestCombatUnit(pCity), bEnemyNear ? SCORE_ARMY * 3 : SCORE_ARMY);
 	}
