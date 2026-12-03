@@ -3517,7 +3517,7 @@ void CvTeam::makeHasMet(TeamTypes eIndex, bool bSuppressMessages)
 		if(GC.getGame().isOption(GAMEOPTION_ALWAYS_WAR))
 #endif
 		{
-			if(isHuman())
+			if(isHuman() || (GC.getGame().isOption("GAMEOPTION_DUEL_STUFF") && !isMinorCiv() && !isBarbarian()))
 			{
 				if(GetID() != eIndex)
 				{
