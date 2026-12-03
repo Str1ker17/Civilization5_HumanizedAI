@@ -33,6 +33,7 @@
 
 // Include this after all other headers.
 #include "HumanizedEconomy.h"
+#include "HumanizedTactics.h"
 #include "LintFree.h"
 
 #define DANGER_RANGE				(6)
@@ -274,20 +275,23 @@ void CvPlayerAI::AI_unitUpdate()
 			s_aiLastUnitStateTurn[GetID()] = GC.getGame().getGameTurn() + 1;
 			LogUnitStates("start");
 		}
-		// Update tactical AI
-		GetTacticalAI()->CommandeerUnits();
-
-		// Now let the tactical AI run.  Putting it after the operations update allows units who have
-		// just been handed off to the tactical AI to get a move in the same turn they switch between
-		// AI subsystems
-		GetTacticalAI()->Update();
-
-		// Skip homeland AI processing if a barbarian
-		if(m_eID != BARBARIAN_PLAYER)
+		if(!HumanizedWar::IsActive(*this) || !HumanizedTactics::Update(*this))
 		{
-			// Now its the homeland AI's turn.
-			GetHomelandAI()->RecruitUnits();
-			GetHomelandAI()->Update();
+			// Update tactical AI
+			GetTacticalAI()->CommandeerUnits();
+
+			// Now let the tactical AI run.  Putting it after the operations update allows units who have
+			// just been handed off to the tactical AI to get a move in the same turn they switch between
+			// AI subsystems
+			GetTacticalAI()->Update();
+
+			// Skip homeland AI processing if a barbarian
+			if(m_eID != BARBARIAN_PLAYER)
+			{
+				// Now its the homeland AI's turn.
+				GetHomelandAI()->RecruitUnits();
+				GetHomelandAI()->Update();
+			}
 		}
 	}
 
@@ -345,6 +349,12 @@ void CvPlayerAI::AI_conquerCity(CvCity* pCity, PlayerTypes eOldOwner)
 				return;
 			}
 		}
+	}
+
+	if(HumanizedWar::IsActive(*this))
+	{
+		HumanizedWar::ChooseConquest(*this, pCity);
+		return;
 	}
 
 	// Do we want to burn this city down?
