@@ -880,7 +880,7 @@ void CvHomelandAI::PlotHumanizedEconomyMoves(UnitAITypes eUnitAI)
 		{
 			continue;
 		}
-		bool bMoved = eUnitAI == UNITAI_SETTLE ? HumanizedEconomy::MoveSettler(pUnit) : HumanizedEconomy::MoveWorker(pUnit);
+		bool bMoved = eUnitAI == UNITAI_SETTLE ? HumanizedEconomy::MoveSettler(pUnit) : (eUnitAI == UNITAI_SCIENTIST || eUnitAI == UNITAI_ENGINEER) ? HumanizedEconomy::MoveGreatPerson(pUnit) : eUnitAI == UNITAI_GENERAL ? HumanizedEconomy::MoveGeneral(pUnit) : eUnitAI == UNITAI_ARTIST ? HumanizedEconomy::MoveArtist(pUnit) : HumanizedEconomy::MoveWorker(pUnit);
 		if(bMoved)
 		{
 			UnitProcessed(aiUnits[i]);
@@ -1347,6 +1347,10 @@ void CvHomelandAI::PlotPatrolMoves()
 /// Find units that we can upgrade
 void CvHomelandAI::PlotUpgradeMoves()
 {
+	if(HumanizedEconomy::IsActive(*m_pPlayer) && GC.getGame().isOption(GAMEOPTION_ALWAYS_PEACE))
+	{
+		return;
+	}
 	FStaticVector< CvHomelandUnit, 64, true, c_eCiv5GameplayDLL >::iterator moveUnitIt;
 	ResourceTypes eResource;
 	int iNumResource;
@@ -1623,6 +1627,10 @@ void CvHomelandAI::PlotWriterMoves()
 /// Find moves for great artists
 void CvHomelandAI::PlotArtistMoves()
 {
+	if(HumanizedEconomy::IsActive(*m_pPlayer))
+	{
+		PlotHumanizedEconomyMoves(UNITAI_ARTIST);
+	}
 	ClearCurrentMoveUnits();
 
 	// Loop through all recruited units
@@ -1675,6 +1683,10 @@ void CvHomelandAI::PlotMusicianMoves()
 /// Find moves for great scientists
 void CvHomelandAI::PlotScientistMoves()
 {
+	if(HumanizedEconomy::IsActive(*m_pPlayer))
+	{
+		PlotHumanizedEconomyMoves(UNITAI_SCIENTIST);
+	}
 	ClearCurrentMoveUnits();
 
 	// Loop through all recruited units
@@ -1701,6 +1713,10 @@ void CvHomelandAI::PlotScientistMoves()
 /// Find moves for great engineers
 void CvHomelandAI::PlotEngineerMoves()
 {
+	if(HumanizedEconomy::IsActive(*m_pPlayer))
+	{
+		PlotHumanizedEconomyMoves(UNITAI_ENGINEER);
+	}
 	ClearCurrentMoveUnits();
 
 	// Loop through all recruited units
@@ -1909,6 +1925,10 @@ void CvHomelandAI::PlotTreasureMoves()
 /// Find moves for great generals
 void CvHomelandAI::PlotGeneralMoves()
 {
+	if(HumanizedEconomy::IsActive(*m_pPlayer))
+	{
+		PlotHumanizedEconomyMoves(UNITAI_GENERAL);
+	}
 	ClearCurrentMoveUnits();
 
 	// Loop through all recruited units

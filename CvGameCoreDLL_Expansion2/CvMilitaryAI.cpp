@@ -6,6 +6,7 @@
 	All rights reserved. 
 	------------------------------------------------------------------------------------------------------- */
 #include "CvGameCoreDLLPCH.h"
+#include "HumanizedEconomy.h"
 #include "ICvDLLUserInterface.h"
 #include "CvGameCoreUtils.h"
 #include "CvMinorCivAI.h"
@@ -851,6 +852,10 @@ CvAIOperation* CvMilitaryAI::GetPureNavalAttackOperation(PlayerTypes eEnemy)
 /// Spend money to quickly add a unit to a city
 CvUnit* CvMilitaryAI::BuyEmergencyUnit(UnitAITypes eUnitType, CvCity* pCity)
 {
+	if(HumanizedEconomy::IsActive(*m_pPlayer) && GC.getGame().isOption(GAMEOPTION_ALWAYS_PEACE))
+	{
+		return NULL;
+	}
 	bool bIsVenice = m_pPlayer->GetPlayerTraits()->IsNoAnnexing();
 
 	// No units in puppet cities except for Venice!

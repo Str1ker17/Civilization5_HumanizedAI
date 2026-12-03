@@ -19,6 +19,7 @@
 #include "CvDiplomacyRequests.h"
 
 // must be included after all other headers
+#include "HumanizedEconomy.h"
 #include "LintFree.h"
 
 #ifdef _MSC_VER
@@ -11907,6 +11908,12 @@ void CvDiplomacyAI::DoContactMinorCivs()
 		//bWantsToMakeGoldGift = false;
 		//bWantsToBullyGold = true;
 		//bWantsToBullyUnit = true;
+	}
+	if(HumanizedEconomy::IsActive(*GetPlayer()))
+	{
+		bWantsToBullyGold = false;
+		bWantsToBullyUnit = false;
+		bWantsToMakeGoldGift = false;
 	}
 
 	CvWeightedVector<PlayerTypes, MAX_PLAYERS, true> veMinorsToBuyout; // Austria UA
