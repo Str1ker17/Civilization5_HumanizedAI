@@ -94766,6 +94766,16 @@
 			<SupportsSinglePlayer>true</SupportsSinglePlayer> 
 			<SupportsMultiplayer>true</SupportsMultiplayer> 
 		</Row>
+		<Row> 
+			<ID>63</ID> 
+			<Type>GAMEOPTION_NO_MAJOR_COOPERATION</Type> 
+			<Description>TXT_KEY_GAME_OPTION_NO_MAJOR_COOPERATION</Description> 
+			<Help>TXT_KEY_GAME_OPTION_NO_MAJOR_COOPERATION_HELP</Help> 
+			<Default>false</Default> 
+			<Visible>true</Visible> 
+			<SupportsSinglePlayer>true</SupportsSinglePlayer> 
+			<SupportsMultiplayer>true</SupportsMultiplayer> 
+		</Row>
 	</GameOptions> 
 
 	<Table name="GameSpeed_Turns">
