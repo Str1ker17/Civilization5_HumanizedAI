@@ -720,6 +720,28 @@ CvPlot* RoadTarget(CvPlayer& kPlayer, CvUnit* pUnit, BuildTypes& eBuild, int& iS
 	return pBest;
 }
 
+CvCity* BoatCity(CvPlayer& kPlayer, const CvPlot* pPlot)
+{
+	CvCity* pWorking = pPlot->getWorkingCity();
+	if(pWorking && pWorking->getOwner() == kPlayer.GetID() && pWorking->plot()->isAdjacentToArea(pPlot->getArea()))
+	{
+		return pWorking;
+	}
+	CvCity* pBest = NULL;
+	int iBest = MAX_INT;
+	int iLoop = 0;
+	for(CvCity* pLoopCity = kPlayer.firstCity(&iLoop); pLoopCity != NULL; pLoopCity = kPlayer.nextCity(&iLoop))
+	{
+		const int iDistance = plotDistance(pLoopCity->getX(), pLoopCity->getY(), pPlot->getX(), pPlot->getY());
+		if(iDistance < iBest && pLoopCity->plot()->isAdjacentToArea(pPlot->getArea()))
+		{
+			iBest = iDistance;
+			pBest = pLoopCity;
+		}
+	}
+	return pBest;
+}
+
 CvCity* NearestCity(CvPlayer& kPlayer, const CvPlot* pFrom)
 {
 	CvCity* pBest = NULL;
@@ -1130,7 +1152,7 @@ bool HumanizedEconomy::MoveWorker(CvUnit* pUnit)
 	CvPlot* pHere = pUnit->plot();
 	if(kPlayer.GetPlotDanger(*pHere) > 0 || EnemyNear(kPlayer, pHere, 1))
 	{
-		CvCity* pSafe = NearestCity(kPlayer, pHere);
+		CvCity* pSafe = pUnit->getDomainType() == DOMAIN_SEA && pHere->isWater() ? BoatCity(kPlayer, pHere) : NearestCity(kPlayer, pHere);
 		if(pSafe && pSafe->plot() != pHere)
 		{
 			MoveToward(pUnit, pSafe->plot(), NO_MISSIONAI);
