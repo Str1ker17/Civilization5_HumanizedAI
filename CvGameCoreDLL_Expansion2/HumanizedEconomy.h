@@ -9,6 +9,7 @@ class CvUnit;
 
 namespace HumanizedEconomy
 {
+bool IsSlotOption(const char* szOption, PlayerTypes ePlayer);
 bool IsActive(const CvPlayer& kPlayer);
 void ChooseProduction(CvCity* pCity);
 TechTypes ChooseResearch(CvPlayer& kPlayer, bool bFreeTech);

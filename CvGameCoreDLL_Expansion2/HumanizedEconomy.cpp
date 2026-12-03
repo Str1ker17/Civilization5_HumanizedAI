@@ -1410,6 +1410,13 @@ CvCity* NearestCity(CvPlayer& kPlayer, const CvPlot* pFrom)
 }
 }
 
+bool HumanizedEconomy::IsSlotOption(const char* szOption, PlayerTypes ePlayer)
+{
+	int iMask = 0;
+	CvPreGame::GetGameOption((GameOptionTypes)FString::Hash(szOption), iMask);
+	return ePlayer >= 0 && ePlayer < 32 && ((iMask >> ePlayer) & 1) != 0;
+}
+
 bool HumanizedEconomy::IsActive(const CvPlayer& kPlayer)
 {
 	return !kPlayer.isHuman() && !kPlayer.isMinorCiv() && !kPlayer.isBarbarian();
