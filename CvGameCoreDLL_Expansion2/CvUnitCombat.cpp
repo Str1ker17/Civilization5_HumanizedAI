@@ -17,6 +17,7 @@
 #include "CvDllCity.h"
 #include "CvDllUnit.h"
 #include "CvDllCombatInfo.h"
+#include "HumanizedJournal.h"
 
 // include this after all other headers
 #include "LintFree.h"
@@ -3195,6 +3196,8 @@ void CvUnitCombat::ResolveCombat(const CvCombatInfo& kInfo, uint uiParentEventID
 		auto_ptr<ICvUnit1> pDllUnit(new CvDllUnit(pDefenderSupport));
 		gDLL->GameplayUnitVisibility(pDllUnit.get(), !pDefenderSupport->isInvisible(eActiveTeam, false));
 	}
+
+	HumanizedJournal::Combat(kInfo);
 
 	CvCity* pAttackerCity = kInfo.getCity(BATTLE_UNIT_ATTACKER);
 	CvPlot* pTargetPlot = kInfo.getPlot();

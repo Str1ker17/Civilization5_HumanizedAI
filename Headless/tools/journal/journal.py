@@ -4,11 +4,14 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'save'))
 
 MAGIC = b'HJRNL001'
-RECORDS = {1: 'START', 2: 'COMMAND', 3: 'QUERY', 4: 'TURN', 5: 'LOAD', 6: 'SAVE', 7: 'RNG', 8: 'FLOW', 9: 'AILOG', 10: 'STATS', 11: 'INITIAL'}
+RECORDS = {1: 'START', 2: 'COMMAND', 3: 'QUERY', 4: 'TURN', 5: 'LOAD', 6: 'SAVE', 7: 'RNG', 8: 'FLOW', 9: 'AILOG', 10: 'STATS', 11: 'INITIAL', 12: 'COMBAT'}
 PLAYER_FIELDS = ['human', 'cities', 'pop', 'food', 'production', 'science', 'gold', 'gpt', 'culture', 'faith', 'happiness',
                  'unhappiness', 'excess', 'luxuries', 'happy_res', 'happy_cities', 'happy_buildings', 'happy_policies',
                  'happy_minors', 'techs', 'policies', 'workers', 'military', 'era', 'golden_turns', 'trade_routes', 'worked',
-                 'specialists', 'research']
+                 'specialists', 'research', 'unit_upkeep', 'might', 'melee', 'ranged', 'siege', 'mounted', 'naval', 'air']
+COMBAT_FIELDS = ['turn', 'attacker', 'attacker_unit', 'attacker_id', 'attacker_plot', 'attacker_damage', 'attacker_final',
+                 'attacker_max', 'defender', 'defender_unit', 'defender_id', 'defender_damage', 'defender_final',
+                 'defender_max', 'plot', 'flags']
 CITY_FIELDS = ['city', 'x', 'y', 'capital', 'pop', 'food_diff', 'food', 'food_needed', 'production', 'science', 'gold',
                'culture', 'faith', 'local_happiness', 'worked', 'specialists', 'focus', 'order', 'item', 'prod_stored',
                'prod_needed']
@@ -105,6 +108,8 @@ def describe(kind, ints, blob):
         fields = PLAYER_FIELDS if ints[2] == 0 else CITY_FIELDS
         text = (' "%s"' % blob.decode('utf-8', 'replace')) if blob else ''
         return 'T%03d %s p%d %s%s' % (ints[0], name, ints[1], ' '.join('%s=%d' % kv for kv in zip(fields, ints[4:])), text)
+    if kind == 12:
+        return 'T%03d %s %s' % (ints[0], name, ' '.join('%s=%d' % kv for kv in zip(COMBAT_FIELDS[1:], ints[1:])))
     if kind == 11:
         return 'U%-8d %s turn %d pregame %d body %d bytes, %d packed' % (ints[0], name, ints[3], ints[1], ints[2], ints[4])
     return 'U%-8d %s %s' % (ints[0] if ints else -1, name, ints[1:])
@@ -140,13 +145,22 @@ def write_tables(records, out_dir, db_path):
                 continue
             if ints[2] == 0:
                 values = ints[4:4 + len(PLAYER_FIELDS)]
-                wp.writerow(ints[:2] + values + [names.get(('tech', values[-1]), '')])
+                research = values[PLAYER_FIELDS.index('research')] if len(values) > PLAYER_FIELDS.index('research') else -1
+                wp.writerow(ints[:2] + values + [''] * (len(PLAYER_FIELDS) - len(values)) + [names.get(('tech', research), '')])
                 rows[0] += 1
             else:
                 values = ints[4:4 + len(CITY_FIELDS)]
                 item = names.get((values[CITY_FIELDS.index('order')], values[CITY_FIELDS.index('item')]), '')
                 wc.writerow(ints[:2] + values + [item, blob.decode('utf-8', 'replace')])
                 rows[1] += 1
+    with open(os.path.join(out_dir, 'combat.csv'), 'w', newline='', encoding='utf-8') as fb:
+        wb = csv.writer(fb)
+        wb.writerow(COMBAT_FIELDS)
+        rows.append(0)
+        for kind, ints, blob in records:
+            if kind == 12:
+                wb.writerow(ints[:len(COMBAT_FIELDS)])
+                rows[2] += 1
     with open(os.path.join(out_dir, 'ailog.txt'), 'w', encoding='utf-8') as fa:
         for kind, ints, blob in records:
             if kind == 9:
@@ -196,7 +210,7 @@ def main():
     elif cmd == 'table':
         db_path = sys.argv[4] if len(sys.argv) > 4 else os.environ.get('JOURNAL_DB', DEFAULT_DB)
         rows = write_tables(parse(load(sys.argv[2])), sys.argv[3], db_path)
-        print('players.csv %d rows, cities.csv %d rows, ailog.txt in %s' % (rows[0], rows[1], sys.argv[3]))
+        print('players.csv %d rows, cities.csv %d rows, combat.csv %d rows, ailog.txt in %s' % (rows[0], rows[1], rows[2], sys.argv[3]))
     else:
         raise SystemExit('usage: journal.py dump|stats FILE | extract SAVE OUT | cmp A B | ailog FILE [PLAYER] | table FILE OUTDIR [DB]')
 

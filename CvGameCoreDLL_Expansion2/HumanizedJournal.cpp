@@ -37,6 +37,7 @@ enum RecordType
 	HJR_AILOG,
 	HJR_STATS,
 	HJR_INITIAL,
+	HJR_COMBAT,
 };
 
 enum ReplayState
@@ -707,6 +708,18 @@ void AppendStats()
 		int iWorked = 0;
 		int iSpecialists = 0;
 		int iLoop = 0;
+		int aiRoles[6] = {0, 0, 0, 0, 0, 0};
+		const int iSiege = GC.getInfoTypeForString("UNITCOMBAT_SIEGE", true);
+		const int iMounted = GC.getInfoTypeForString("UNITCOMBAT_MOUNTED", true);
+		const int iArmor = GC.getInfoTypeForString("UNITCOMBAT_ARMOR", true);
+		for(const CvUnit* pUnit = kPlayer.firstUnit(&iLoop); pUnit != NULL; pUnit = kPlayer.nextUnit(&iLoop))
+		{
+			if(!pUnit->IsCombatUnit() && !pUnit->IsCanAttackRanged())
+				continue;
+			const int iCombat = (int)pUnit->getUnitCombatType();
+			const int iRole = pUnit->getDomainType() == DOMAIN_AIR ? 5 : pUnit->getDomainType() == DOMAIN_SEA ? 4 : iCombat == iSiege ? 2 : (iCombat == iMounted || iCombat == iArmor) ? 3 : pUnit->isRanged() ? 1 : 0;
+			aiRoles[iRole]++;
+		}
 		for(CvCity* pCity = kPlayer.firstCity(&iLoop); pCity != NULL; pCity = kPlayer.nextCity(&iLoop))
 		{
 			iFood += pCity->foodDifference();
@@ -723,7 +736,8 @@ void AppendStats()
 			kPlayer.GetHappinessFromCities(), kPlayer.GetHappinessFromBuildings(), kPlayer.GetHappinessFromPolicies(), kPlayer.GetHappinessFromMinorCivs(),
 			GET_TEAM(kPlayer.getTeam()).GetTeamTechs()->GetNumTechsKnown(), kPlayer.GetPlayerPolicies()->GetNumPoliciesOwned(),
 			kPlayer.GetNumUnitsWithUnitAI(UNITAI_WORKER), kPlayer.getNumMilitaryUnits(), kPlayer.GetCurrentEra(), kPlayer.getGoldenAgeTurns(),
-			kPlayer.GetTrade()->GetNumTradeRoutesUsed(false), iWorked, iSpecialists, (int)kPlayer.GetPlayerTechs()->GetCurrentResearch()
+			kPlayer.GetTrade()->GetNumTradeRoutesUsed(false), iWorked, iSpecialists, (int)kPlayer.GetPlayerTechs()->GetCurrentResearch(),
+			kPlayer.GetTreasury()->GetExpensePerTurnUnitMaintenance(), kPlayer.calculateMilitaryMight(), aiRoles[0], aiRoles[1], aiRoles[2], aiRoles[3], aiRoles[4], aiRoles[5]
 		};
 		Append(HJR_STATS, aiPlayer, sizeof(aiPlayer) / sizeof(aiPlayer[0]), NULL, 0);
 		for(CvCity* pCity = kPlayer.firstCity(&iLoop); pCity != NULL; pCity = kPlayer.nextCity(&iLoop))
@@ -864,6 +878,38 @@ void Event(int eType, PlayerTypes ePlayer, int a0, int a1, int a2, int a3, int a
 	args.push_back(a4);
 	args.push_back(a5);
 	GC.getGame().addReplayEvent(eType, ePlayer, args);
+}
+
+void Combat(const CvCombatInfo& kInfo)
+{
+	if(!s_bEnabled)
+		return;
+	const CvUnit* pAttacker = kInfo.getUnit(BATTLE_UNIT_ATTACKER);
+	const CvCity* pAttackerCity = kInfo.getCity(BATTLE_UNIT_ATTACKER);
+	const CvUnit* pDefender = kInfo.getUnit(BATTLE_UNIT_DEFENDER);
+	const CvCity* pDefenderCity = kInfo.getCity(BATTLE_UNIT_DEFENDER);
+	const CvPlot* pPlot = kInfo.getPlot();
+	const int iFlags = (kInfo.getAttackIsRanged() ? 1 : 0) | (kInfo.getAttackIsBombingMission() ? 2 : 0) | (kInfo.getAttackIsAirSweep() ? 4 : 0) | (kInfo.getAttackIsNuclear() ? 8 : 0) | (pDefenderCity ? 16 : 0) | (pAttackerCity ? 32 : 0) | (kInfo.getDefenderCaptured() ? 64 : 0);
+	int aiInts[] =
+	{
+		GC.getGame().getGameTurn(),
+		pAttacker ? (int)pAttacker->getOwner() : pAttackerCity ? (int)pAttackerCity->getOwner() : -1,
+		pAttacker ? (int)pAttacker->getUnitType() : -1,
+		pAttacker ? pAttacker->GetID() : pAttackerCity ? pAttackerCity->GetID() : -1,
+		pAttacker ? pAttacker->plot()->GetPlotIndex() : pAttackerCity ? pAttackerCity->plot()->GetPlotIndex() : -1,
+		pAttacker ? pAttacker->getDamage() : pAttackerCity ? pAttackerCity->getDamage() : 0,
+		kInfo.getFinalDamage(BATTLE_UNIT_ATTACKER),
+		pAttacker ? pAttacker->GetMaxHitPoints() : pAttackerCity ? pAttackerCity->GetMaxHitPoints() : 0,
+		pDefender ? (int)pDefender->getOwner() : pDefenderCity ? (int)pDefenderCity->getOwner() : -1,
+		pDefender ? (int)pDefender->getUnitType() : -1,
+		pDefender ? pDefender->GetID() : pDefenderCity ? pDefenderCity->GetID() : -1,
+		pDefender ? pDefender->getDamage() : pDefenderCity ? pDefenderCity->getDamage() : 0,
+		kInfo.getFinalDamage(BATTLE_UNIT_DEFENDER),
+		pDefender ? pDefender->GetMaxHitPoints() : pDefenderCity ? pDefenderCity->GetMaxHitPoints() : 0,
+		pPlot ? pPlot->GetPlotIndex() : -1,
+		iFlags
+	};
+	Append(HJR_COMBAT, aiInts, sizeof(aiInts) / sizeof(aiInts[0]), NULL, 0);
 }
 
 void AiLog(PlayerTypes ePlayer, const char* szLine)
