@@ -127934,6 +127934,16 @@ The ship has weather'd every rack; the prize we sought is won."
 				Every save keeps a journal of the game: actions and events of all players and every input of the human players, so the whole game can be replayed from the last save. In a network game every player gets the journal with the actions of all players.
 			</Text>
 		</Row>
+		<Row Tag="TXT_KEY_GAME_OPTION_NO_MAJOR_COOPERATION"> 
+			<Text>
+				No cooperation between majors
+			</Text>
+		</Row>
+		<Row Tag="TXT_KEY_GAME_OPTION_NO_MAJOR_COOPERATION_HELP"> 
+			<Text>
+				Major civilizations cannot make deals or trade routes with each other. City-states are not affected.
+			</Text>
+		</Row>
 		<Replace Tag="TXT_KEY_BUILDING_VENETIAN_ARSENAL"> 
 			<Text>
 				Venetian Arsenal
@@ -131727,6 +131737,16 @@ The ship has weather'd every rack; the prize we sought is won."
 		<Row Tag="TXT_KEY_GAME_OPTION_HUMANIZED_JOURNAL_HELP"> 
 			<Text>
 				Каждое сохранение хранит журнал партии: действия и события всех игроков и каждый ввод игроков-людей, так что всю партию можно повторить по последнему сохранению. В сетевой игре журнал с действиями всех игроков получает каждый игрок.
+			</Text>
+		</Row>
+		<Row Tag="TXT_KEY_GAME_OPTION_NO_MAJOR_COOPERATION"> 
+			<Text>
+				Без сотрудничества держав
+			</Text>
+		</Row>
+		<Row Tag="TXT_KEY_GAME_OPTION_NO_MAJOR_COOPERATION_HELP"> 
+			<Text>
+				Державы не могут заключать сделки и прокладывать торговые пути друг к другу. На города-государства правило не действует.
 			</Text>
 		</Row>
 		<Row Tag="TXT_KEY_MAP_OPTION_BETTER_PANGAEA"> 
