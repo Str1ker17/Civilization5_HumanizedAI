@@ -54,7 +54,14 @@ local function AutoplaySetupAndStart()
 	PreGame.SetQuickCombat( true );
 	PreGame.SetQuickMovement( true );
 
-	PreGame.SetSlotStatus( 0, SlotStatus.SS_OBSERVER );
+	local humanCiv = GameInfo.Civilizations[ AutoplayGet( "FakeHuman" ) or "" ];
+	if humanCiv then
+		PreGame.SetSlotStatus( 0, SlotStatus.SS_TAKEN );
+		PreGame.SetCivilization( 0, humanCiv.ID );
+		PreGame.SetTeam( 0, 0 );
+	else
+		PreGame.SetSlotStatus( 0, SlotStatus.SS_OBSERVER );
+	end
 	local slot = 1;
 	for civType in string.gmatch( AutoplayGet( "Civs" ) or "", "[^,%s]+" ) do
 		local civ = GameInfo.Civilizations[ civType ];
@@ -600,6 +607,190 @@ local function LiveDumpStart()
 	Events.ActivePlayerTurnStart.Add( LiveDump );
 end
 
+local g_fake = { turn = -1, stage = 0, units = {}, ended = false, retry = 0, frames = 0 };
+
+local function FakePick( list )
+	if #list == 0 then
+		return nil;
+	end
+	return list[ math.random( #list ) ];
+end
+
+local function FakeUnitCommand( unit, message, a, b, c )
+	UI.SelectUnit( unit );
+	Game.SelectionListGameNetMessage( message, a, b, c, 0, false, false );
+end
+
+local function FakeStartTurn( player )
+	if player:GetCurrentResearch() == -1 then
+		local techs = {};
+		for tech in GameInfo.Technologies() do
+			if player:CanResearch( tech.ID ) then
+				table.insert( techs, tech.ID );
+			end
+		end
+		local tech = FakePick( techs );
+		if tech then
+			Network.SendResearch( tech, player:GetNumFreeTechs(), -1, false );
+		end
+	end
+	for city in player:Cities() do
+		if city:GetOrderQueueLength() == 0 then
+			local options = {};
+			for unit in GameInfo.Units() do
+				if city:CanTrain( unit.ID ) then
+					table.insert( options, { OrderTypes.ORDER_TRAIN, unit.ID } );
+				end
+			end
+			for building in GameInfo.Buildings() do
+				if city:CanConstruct( building.ID ) then
+					table.insert( options, { OrderTypes.ORDER_CONSTRUCT, building.ID } );
+				end
+			end
+			local choice = FakePick( options );
+			if choice then
+				Game.CityPushOrder( city, choice[ 1 ], choice[ 2 ], false, false, true );
+			end
+		end
+	end
+	local policies = {};
+	for policy in GameInfo.Policies() do
+		if player:CanAdoptPolicy( policy.ID ) then
+			table.insert( policies, policy.ID );
+		end
+	end
+	local policy = FakePick( policies );
+	if policy then
+		Network.SendUpdatePolicies( policy, true, true );
+	else
+		local branches = {};
+		for branch in GameInfo.PolicyBranchTypes() do
+			if player:CanUnlockPolicyBranch( branch.ID ) then
+				table.insert( branches, branch.ID );
+			end
+		end
+		local branch = FakePick( branches );
+		if branch then
+			Network.SendUpdatePolicies( branch, false, true );
+		end
+	end
+	if player:CanCreatePantheon( false ) then
+		local beliefs = {};
+		for belief in GameInfo.Beliefs() do
+			if belief.Pantheon and Game.IsInSomeReligion and not Game.IsInSomeReligion( belief.ID ) then
+				table.insert( beliefs, belief.ID );
+			end
+		end
+		local belief = FakePick( beliefs );
+		if belief then
+			Network.SendFoundPantheon( player:GetID(), belief );
+		end
+	end
+	g_fake.units = {};
+	for unit in player:Units() do
+		table.insert( g_fake.units, unit:GetID() );
+	end
+end
+
+local function FakeMoveUnit( player, unit )
+	if unit:MovesLeft() <= 0 or unit:IsAutomated() then
+		return;
+	end
+	if unit:IsFound() then
+		if unit:CanFound( unit:GetPlot() ) and math.random( 3 ) > 1 then
+			FakeUnitCommand( unit, GameMessageTypes.GAMEMESSAGE_PUSH_MISSION, MissionTypes.MISSION_FOUND, 0, 0 );
+			return;
+		end
+	elseif unit:IsWork() then
+		FakeUnitCommand( unit, GameMessageTypes.GAMEMESSAGE_DO_COMMAND, CommandTypes.COMMAND_AUTOMATE, 0, -1 );
+		return;
+	elseif unit:IsCombatUnit() and math.random( 4 ) == 1 then
+		FakeUnitCommand( unit, GameMessageTypes.GAMEMESSAGE_PUSH_MISSION, MissionTypes.MISSION_FORTIFY, 0, 0 );
+		return;
+	end
+	local plots = {};
+	for dx = -2, 2 do
+		for dy = -2, 2 do
+			local plot = Map.GetPlot( unit:GetX() + dx, unit:GetY() + dy );
+			if plot and ( dx ~= 0 or dy ~= 0 ) and not plot:IsWater() and not plot:IsMountain() then
+				table.insert( plots, plot );
+			end
+		end
+	end
+	local plot = FakePick( plots );
+	if plot then
+		FakeUnitCommand( unit, GameMessageTypes.GAMEMESSAGE_PUSH_MISSION, MissionTypes.MISSION_MOVE_TO, plot:GetX(), plot:GetY() );
+	end
+end
+
+local function FakeLeaderUpdate()
+	if not UI.GetLeaderHeadRootUp() then
+		g_fake.frames = 0;
+		return;
+	end
+	g_fake.frames = g_fake.frames + 1;
+	if g_fake.frames % 30 == 0 then
+		AutoplayLog( "fake human leaves leader screen" );
+		UI.SetLeaderHeadRootUp( false );
+		UI.RequestLeaveLeader();
+	end
+end
+
+local function FakeHumanUpdate()
+	if UI.GetLeaderHeadRootUp() then
+		return;
+	end
+	local player = Players[ Game.GetActivePlayer() ];
+	if not player or not player:IsAlive() or not player:IsTurnActive() then
+		return;
+	end
+	local turn = Game.GetGameTurn();
+	if turn ~= g_fake.turn then
+		g_fake.turn = turn;
+		g_fake.stage = 0;
+		g_fake.ended = false;
+		g_fake.retry = 0;
+	end
+	if g_fake.ended then
+		if not player:HasReceivedNetTurnComplete() then
+			g_fake.retry = g_fake.retry + 1;
+			if g_fake.retry == 5 then
+				for unit in player:Units() do
+					if unit:MovesLeft() > 0 and not unit:IsAutomated() then
+						FakeUnitCommand( unit, GameMessageTypes.GAMEMESSAGE_PUSH_MISSION, MissionTypes.MISSION_SKIP, 0, 0 );
+					end
+				end
+			elseif g_fake.retry >= 10 then
+				g_fake.retry = 0;
+				AutoplayLog( "fake human ends turn again " .. turn .. " block " .. player:GetEndTurnBlockingType() );
+				Game.DoControl( GameInfoTypes.CONTROL_FORCEENDTURN );
+			end
+		end
+		return;
+	end
+	g_fake.stage = g_fake.stage + 1;
+	if g_fake.stage == 2 then
+		FakeStartTurn( player );
+	elseif g_fake.stage > 2 and g_fake.stage - 2 <= #g_fake.units then
+		local unit = player:GetUnitByID( g_fake.units[ g_fake.stage - 2 ] );
+		if unit then
+			FakeMoveUnit( player, unit );
+		end
+	elseif g_fake.stage > 2 + #g_fake.units + 5 then
+		local block = player:GetEndTurnBlockingType();
+		if block ~= EndTurnBlockingTypes.NO_ENDTURN_BLOCKING_TYPE and block ~= EndTurnBlockingTypes.ENDTURN_BLOCKING_UNITS then
+			if g_fake.stage % 100 == 0 then
+				AutoplayLog( "fake human blocked turn " .. turn .. " type " .. block );
+				FakeStartTurn( player );
+			end
+			return;
+		end
+		g_fake.ended = true;
+		AutoplayLog( "fake human ends turn " .. turn );
+		Game.DoControl( GameInfoTypes.CONTROL_FORCEENDTURN );
+	end
+end
+
 function HumanizedAutoplayInGame()
 	local turns = AutoplayTurns();
 	if turns <= 0 then
@@ -613,11 +804,28 @@ function HumanizedAutoplayInGame()
 	local baseUpdate = OnUpdate;
 	local lastTurn = -1;
 	local finished = false;
+	local fakeHuman = GameInfo.Civilizations[ AutoplayGet( "FakeHuman" ) or "" ] ~= nil;
+	if fakeHuman then
+		math.randomseed( 12345 );
+		UI.SetDontShowPopups( true );
+		Events.LocalMachineAppUpdate.Add( function()
+			local ok, err = pcall( FakeLeaderUpdate );
+			if not ok then
+				AutoplayLog( "fake human leader error " .. tostring( err ) );
+			end
+		end );
+	end
 	local gameView = AutoplayGet( "GameView" ) or "";
 	ContextPtr:SetUpdate( function( fDTime )
 		baseUpdate( fDTime );
 		if finished then
 			return;
+		end
+		if fakeHuman and AutoplayGet( "Status" ) == "running" then
+			local ok, err = pcall( FakeHumanUpdate );
+			if not ok then
+				AutoplayLog( "fake human error " .. tostring( err ) );
+			end
 		end
 		if gameView ~= "" and AutoplayGet( "Status" ) == "running" then
 			if gameView == "none" then
@@ -641,6 +849,10 @@ function HumanizedAutoplayInGame()
 			return;
 		end
 		AutoplaySet( "Turn", turn );
+		if fakeHuman and turn > 0 and turn % 10 == 0 then
+			UI.SaveGame( "fh-" .. turn );
+			AutoplayLog( "fake human saved turn " .. turn );
+		end
 		if liveDump then
 			LiveDump();
 		end
