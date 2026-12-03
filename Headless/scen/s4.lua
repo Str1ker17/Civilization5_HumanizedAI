@@ -1,0 +1,7 @@
+local x, y = Arena.Setup(4)
+Arena.Unit(2, "UNIT_WARRIOR", { x, y }, 40, "target")
+Arena.Unit(2, "UNIT_WARRIOR", Arena.Step(x, y, { DirectionTypes.DIRECTION_SOUTHEAST, 1 }), 40, "target")
+Arena.Unit(1, "UNIT_ARCHER", Arena.Step(x, y, { DirectionTypes.DIRECTION_WEST, 2 }), 0, "archer")
+Arena.Unit(1, "UNIT_ARCHER", Arena.Step(x, y, { DirectionTypes.DIRECTION_WEST, 1 }, { DirectionTypes.DIRECTION_NORTHWEST, 1 }), 0, "archer")
+Arena.Unit(1, "UNIT_ARCHER", Arena.Step(x, y, { DirectionTypes.DIRECTION_WEST, 1 }, { DirectionTypes.DIRECTION_SOUTHWEST, 1 }), 0, "archer")
+Arena.Begin(1, 2)
