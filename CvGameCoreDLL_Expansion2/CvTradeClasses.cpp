@@ -359,6 +359,11 @@ bool CvGameTrade::CreateTradeRoute(CvCity* pOriginCity, CvCity* pDestCity, Domai
 	m_aTradeConnections[iNewTradeRouteIndex].m_eDomain = eDomain;
 	m_aTradeConnections[iNewTradeRouteIndex].m_eConnectionType = eConnectionType;
 	m_aTradeConnections[iNewTradeRouteIndex].m_unitID = -1;
+	for (uint ui = 0; ui < NUM_YIELD_TYPES; ui++)
+	{
+		m_aTradeConnections[iNewTradeRouteIndex].m_aiOriginYields[ui] = 0;
+		m_aTradeConnections[iNewTradeRouteIndex].m_aiDestYields[ui] = 0;
+	}
 
 	// increment m_iNextID for the next connection
 	m_iNextID += 1;
