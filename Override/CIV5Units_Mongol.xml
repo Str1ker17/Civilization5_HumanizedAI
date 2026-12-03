@@ -127924,6 +127924,16 @@ The ship has weather'd every rack; the prize we sought is won."
 				[ICON_BULLET]Reduced time per turn if Turn Timer is enabled (30s + 15s for each Era (30s in Medieval Era));[NEWLINE][ICON_BULLET]Players can declare war sooner after allying another player's CS;[NEWLINE][ICON_BULLET]Not choosing social policy will not cause your empire to enter Anarchy;[NEWLINE][ICON_BULLET]Planes can be set to interception at any time.
 			</Text>
 		</Row>
+		<Row Tag="TXT_KEY_GAME_OPTION_HUMANIZED_JOURNAL"> 
+			<Text>
+				Action journal
+			</Text>
+		</Row>
+		<Row Tag="TXT_KEY_GAME_OPTION_HUMANIZED_JOURNAL_HELP"> 
+			<Text>
+				Every save keeps a journal of the game: actions and events of all players and every input of the human players, so the whole game can be replayed from the last save. In a network game every player gets the journal with the actions of all players.
+			</Text>
+		</Row>
 		<Replace Tag="TXT_KEY_BUILDING_VENETIAN_ARSENAL"> 
 			<Text>
 				Venetian Arsenal
@@ -131707,6 +131717,16 @@ The ship has weather'd every rack; the prize we sought is won."
 		<Row Tag="TXT_KEY_GAME_OPTION_BLITZ_MODE_HELP"> 
 			<Text>
 				[ICON_BULLET]При наличии таймера время на ход уменьшено (30 секунд + 15 секунд за каждую эпоху (30 секунд в Средневековье));[NEWLINE][ICON_BULLET]Время ожидания перед объявлением войны игроку после пересоюживания его союзного города-государства уменьшено;[NEWLINE][ICON_BULLET]Империя не падает в анархию из-за невыбора социального института;[NEWLINE][ICON_BULLET]Можно ставить авиацию на перехват в любое время.
+			</Text>
+		</Row>
+		<Row Tag="TXT_KEY_GAME_OPTION_HUMANIZED_JOURNAL"> 
+			<Text>
+				Журнал действий
+			</Text>
+		</Row>
+		<Row Tag="TXT_KEY_GAME_OPTION_HUMANIZED_JOURNAL_HELP"> 
+			<Text>
+				Каждое сохранение хранит журнал партии: действия и события всех игроков и каждый ввод игроков-людей, так что всю партию можно повторить по последнему сохранению. В сетевой игре журнал с действиями всех игроков получает каждый игрок.
 			</Text>
 		</Row>
 		<Row Tag="TXT_KEY_MAP_OPTION_BETTER_PANGAEA"> 

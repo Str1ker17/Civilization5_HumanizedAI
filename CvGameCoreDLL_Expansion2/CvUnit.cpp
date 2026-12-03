@@ -7,6 +7,7 @@
 	------------------------------------------------------------------------------------------------------- */
 
 #include "CvGameCoreDLLPCH.h"
+#include "HumanizedJournal.h"
 #include "CvUnit.h"
 #include "CvArea.h"
 #include "CvPlot.h"
@@ -10388,7 +10389,7 @@ void CvUnit::promote(PromotionTypes ePromotion, int iLeaderUnitId)
 			LuaSupport::CallHook(pkScriptSystem, "UnitPromoted", args.get(), bResult);
 		}
 #ifdef REPLAY_EVENTS
-		if (GET_PLAYER(getOwner()).isHuman())
+		if (GET_PLAYER(getOwner()).isHuman() || HumanizedJournal::IsEnabled())
 		{
 			std::vector<int> vArgs;
 			vArgs.push_back(static_cast<int>(getUnitType()));
@@ -10827,7 +10828,7 @@ CvUnit* CvUnit::DoUpgrade()
 			LuaSupport::CallHook(pkScriptSystem, "UnitUpgraded", args.get(), bResult);
 		}
 #ifdef REPLAY_EVENTS
-		if (thisPlayer.isHuman())
+		if (thisPlayer.isHuman() || HumanizedJournal::IsEnabled())
 		{
 			std::vector<int> vArgs;
 			vArgs.push_back(static_cast<int>(getUnitType()));

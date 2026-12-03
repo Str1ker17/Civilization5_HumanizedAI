@@ -7,6 +7,7 @@
 	------------------------------------------------------------------------------------------------------- */
 
 #include "CvGameCoreDLLPCH.h"
+#include "HumanizedJournal.h"
 #include "CvDllGameDeals.h"
 #include "CvDllDeal.h"
 #include "CvDllContext.h"
@@ -81,7 +82,7 @@ CvGameDeals* CvDllGameDeals::GetInstance()
 void CvDllGameDeals::AddProposedDeal(ICvDeal1* pDeal)
 {
 	CvDeal* pkDeal = (NULL != pDeal)? static_cast<CvDllDeal*>(pDeal)->GetInstance() : NULL;
-	if(pkDeal != NULL)
+	if(pkDeal != NULL && HumanizedJournal::DealProposed(*pkDeal))
 	{
 		m_pGameDeals->AddProposedDeal(*pkDeal);
 	}
@@ -89,6 +90,9 @@ void CvDllGameDeals::AddProposedDeal(ICvDeal1* pDeal)
 //------------------------------------------------------------------------------
 bool CvDllGameDeals::FinalizeDeal(PlayerTypes eFromPlayer, PlayerTypes eToPlayer, bool bAccepted)
 {
+	HumanizedJournal::CommandScope kJournalCommand(HumanizedJournal::HJC_DEAL_FINALIZE, eFromPlayer, eToPlayer, bAccepted);
+	if(!kJournalCommand.Accepted())
+		return false;
 	return m_pGameDeals->FinalizeDeal(eFromPlayer, eToPlayer, bAccepted);
 }
 //------------------------------------------------------------------------------

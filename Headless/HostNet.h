@@ -65,3 +65,4 @@ void HostNetInit(ICvGameContext1* pContext);
 void HostNetQueue(HostNetType eType, int a0 = 0, int a1 = 0, int a2 = 0, int a3 = 0, int a4 = 0, int a5 = 0, int a6 = 0, int a7 = 0, int a8 = 0, const char* s = NULL);
 void HostNetDeliver();
 void HostNetReport();
+const char* HostNetName(int iType);

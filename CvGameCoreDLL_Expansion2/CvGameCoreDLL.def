@@ -1,2 +1,9 @@
 EXPORTS
 	DllGetGameContext
+	HumanizedJournalReplayBegin
+	HumanizedJournalPreGame
+	HumanizedJournalInitial
+	HumanizedJournalReplayState
+	HumanizedJournalReplayResume
+	HumanizedJournalExport
+	HumanizedJournalSnapshotWanted

@@ -610,6 +610,16 @@ bool WriteFileBytes(const std::string& strPath, const std::vector<unsigned char>
 
 }
 
+bool HostReadPreGame(ICvPreGame1* pPreGame, const unsigned char* pData, unsigned int uiSize)
+{
+	pPreGame->resetSlots();
+	pPreGame->resetGame();
+	pPreGame->resetPlayers();
+	HostReadStream kStream(pData, uiSize);
+	pPreGame->read(kStream, true);
+	return !kStream.Overrun();
+}
+
 bool HostSaveFileInit(const std::string& strGameDir)
 {
 	HMODULE h = LoadLibraryA((strGameDir + "\\zlib1.dll").c_str());
@@ -655,7 +665,7 @@ bool HostAllTurnsDone(ICvGame1* pGame)
 	return true;
 }
 
-bool HostSaveFileWrite(const std::string& strPath, ICvGameContext1* pContext, ICvGame1* pGame, ICvPreGame1* pPreGame)
+static bool WriteSaveFile(const std::string& strPath, ICvGameContext1* pContext, ICvGame1* pGame, ICvPreGame1* pPreGame, const std::vector<unsigned char>* pBody)
 {
 	if(!s_pfnDeflate)
 	{
@@ -679,10 +689,14 @@ bool HostSaveFileWrite(const std::string& strPath, ICvGameContext1* pContext, IC
 	{
 		w.U32(SAVE_BODY_VERSION);
 		HostWriteStream kBody;
-		kBody.m_data.reserve(32 * 1024 * 1024);
-		WriteGameData(kBody, pContext, pGame);
-		uiBodySize = (unsigned int)kBody.m_data.size();
-		if(!Compress(kBody.m_data, file))
+		if(!pBody)
+		{
+			kBody.m_data.reserve(32 * 1024 * 1024);
+			WriteGameData(kBody, pContext, pGame);
+			pBody = &kBody.m_data;
+		}
+		uiBodySize = (unsigned int)pBody->size();
+		if(!Compress(*pBody, file))
 		{
 			HLog("save: deflate failed\n");
 			return false;
@@ -696,6 +710,16 @@ bool HostSaveFileWrite(const std::string& strPath, ICvGameContext1* pContext, IC
 	HLog("save: wrote %s turn %u header %u pregame %u body %u file %u in %.2fs\n", strPath.c_str(), h.uiTurn, uiHeaderSize,
 	     (unsigned int)kPreGame.m_data.size(), uiBodySize, (unsigned int)file.size(), Seconds() - t0);
 	return true;
+}
+
+bool HostSaveFileWrite(const std::string& strPath, ICvGameContext1* pContext, ICvGame1* pGame, ICvPreGame1* pPreGame)
+{
+	return WriteSaveFile(strPath, pContext, pGame, pPreGame, NULL);
+}
+
+bool HostSaveFileWriteBody(const std::string& strPath, ICvGameContext1* pContext, ICvPreGame1* pPreGame, const std::vector<unsigned char>& body)
+{
+	return WriteSaveFile(strPath, pContext, NULL, pPreGame, &body);
 }
 
 bool HostSaveFileLoad(const std::string& strPath, ICvGameContext1* pContext, ICvGame1* pGame, ICvPreGame1* pPreGame, const HostSaveLoadOptions& kOptions)

@@ -12,6 +12,7 @@
 #include "CvDiplomacyAI.h"
 #include "CvTypes.h"
 #include "CvGameCoreUtils.h"
+#include "HumanizedJournal.h"
 
 CvDllNetMessageHandler::CvDllNetMessageHandler()
 {
@@ -52,6 +53,7 @@ void* CvDllNetMessageHandler::operator new(size_t bytes)
 //------------------------------------------------------------------------------
 void CvDllNetMessageHandler::ResponseAdvancedStartAction(PlayerTypes ePlayer, AdvancedStartActionTypes eAction, int iX, int iY, int iData, bool bAdd)
 {
+	HUMANIZED_JOURNAL_COMMAND(HumanizedJournal::HJC_ADVANCED_START_ACTION, ePlayer, eAction, iX, iY, iData, bAdd);
 #ifdef REPLAY_EVENTS
 	std::vector<int> vArgs;
 	vArgs.push_back(eAction);
@@ -66,6 +68,7 @@ void CvDllNetMessageHandler::ResponseAdvancedStartAction(PlayerTypes ePlayer, Ad
 //------------------------------------------------------------------------------
 void CvDllNetMessageHandler::ResponseAutoMission(PlayerTypes ePlayer, int iUnitID)
 {
+	HUMANIZED_JOURNAL_COMMAND(HumanizedJournal::HJC_AUTO_MISSION, ePlayer, iUnitID);
 	CvPlayerAI& kPlayer = GET_PLAYER(ePlayer);
 	CvUnit* pkUnit = kPlayer.getUnit(iUnitID);
 #ifdef REPLAY_EVENTS
@@ -86,6 +89,7 @@ void CvDllNetMessageHandler::ResponseAutoMission(PlayerTypes ePlayer, int iUnitI
 //------------------------------------------------------------------------------
 void CvDllNetMessageHandler::ResponseBarbarianRansom(PlayerTypes ePlayer, int iOptionChosen, int iUnitID)
 {
+	HUMANIZED_JOURNAL_COMMAND(HumanizedJournal::HJC_BARBARIAN_RANSOM, ePlayer, iOptionChosen, iUnitID);
 	CvPlayerAI& kPlayer = GET_PLAYER(ePlayer);
 #ifdef REPLAY_EVENTS
 	std::vector<int> vArgs;
@@ -124,6 +128,7 @@ void CvDllNetMessageHandler::ResponseBarbarianRansom(PlayerTypes ePlayer, int iO
 //------------------------------------------------------------------------------
 void CvDllNetMessageHandler::ResponseChangeWar(PlayerTypes ePlayer, TeamTypes eRivalTeam, bool bWar)
 {
+	HUMANIZED_JOURNAL_COMMAND(HumanizedJournal::HJC_CHANGE_WAR, ePlayer, eRivalTeam, bWar);
 #ifdef REPLAY_EVENTS
 	std::vector<int> vArgs;
 	vArgs.push_back(eRivalTeam);
@@ -148,6 +153,7 @@ void CvDllNetMessageHandler::ResponseChangeWar(PlayerTypes ePlayer, TeamTypes eR
 //------------------------------------------------------------------------------
 void CvDllNetMessageHandler::ResponseIgnoreWarning(PlayerTypes ePlayer, TeamTypes eRivalTeam)
 {
+	HUMANIZED_JOURNAL_COMMAND(HumanizedJournal::HJC_IGNORE_WARNING, ePlayer, eRivalTeam);
 #ifdef REPLAY_EVENTS
 	std::vector<int> vArgs;
 	vArgs.push_back(eRivalTeam);
@@ -163,6 +169,7 @@ void CvDllNetMessageHandler::ResponseIgnoreWarning(PlayerTypes ePlayer, TeamType
 //------------------------------------------------------------------------------
 void CvDllNetMessageHandler::ResponseCityBuyPlot(PlayerTypes ePlayer, int iCityID, int iX, int iY)
 {
+	HUMANIZED_JOURNAL_COMMAND(HumanizedJournal::HJC_CITY_BUY_PLOT, ePlayer, iCityID, iX, iY);
 	CvPlayerAI& kPlayer = GET_PLAYER(ePlayer);
 	CvCity* pkCity = kPlayer.getCity(iCityID);
 #ifdef REPLAY_EVENTS
@@ -207,6 +214,7 @@ void CvDllNetMessageHandler::ResponseCityBuyPlot(PlayerTypes ePlayer, int iCityI
 //------------------------------------------------------------------------------
 void CvDllNetMessageHandler::ResponseCityDoTask(PlayerTypes ePlayer, int iCityID, TaskTypes eTask, int iData1, int iData2, bool bOption, bool bAlt, bool bShift, bool bCtrl)
 {
+	HUMANIZED_JOURNAL_COMMAND(HumanizedJournal::HJC_CITY_DO_TASK, ePlayer, iCityID, eTask, iData1, iData2, bOption, bAlt, bShift, bCtrl);
 
 	CvPlayerAI& kPlayer = GET_PLAYER(ePlayer);
 	CvCity* pkCity = kPlayer.getCity(iCityID);
@@ -260,6 +268,7 @@ void CvDllNetMessageHandler::ResponseCityDoTask(PlayerTypes ePlayer, int iCityID
 //------------------------------------------------------------------------------
 void CvDllNetMessageHandler::ResponseCityPopOrder(PlayerTypes ePlayer, int iCityID, int iNum)
 {
+	HUMANIZED_JOURNAL_COMMAND(HumanizedJournal::HJC_CITY_POP_ORDER, ePlayer, iCityID, iNum);
 	CvPlayerAI& kPlayer = GET_PLAYER(ePlayer);
 	CvCity* pkCity = kPlayer.getCity(iCityID);
 #ifdef REPLAY_EVENTS
@@ -281,11 +290,13 @@ void CvDllNetMessageHandler::ResponseCityPopOrder(PlayerTypes ePlayer, int iCity
 //------------------------------------------------------------------------------
 void CvDllNetMessageHandler::ResponseCityPurchase(PlayerTypes ePlayer, int iCityID, UnitTypes eUnitType, BuildingTypes eBuildingType, ProjectTypes eProjectType)
 {
+	HUMANIZED_JOURNAL_COMMAND(HumanizedJournal::HJC_CITY_PURCHASE, ePlayer, iCityID, eUnitType, eBuildingType, eProjectType);
 	ResponseCityPurchase(ePlayer, iCityID, eUnitType, eBuildingType, eProjectType, NO_YIELD);
 }
 //------------------------------------------------------------------------------
 void CvDllNetMessageHandler::ResponseCityPurchase(PlayerTypes ePlayer, int iCityID, UnitTypes eUnitType, BuildingTypes eBuildingType, ProjectTypes eProjectType, int ePurchaseYield)
 {
+	HUMANIZED_JOURNAL_COMMAND(HumanizedJournal::HJC_CITY_PURCHASE_YIELD, ePlayer, iCityID, eUnitType, eBuildingType, eProjectType, ePurchaseYield);
 	CvPlayerAI& kPlayer = GET_PLAYER(ePlayer);
 	CvCity* pkCity = kPlayer.getCity(iCityID);
 #ifdef REPLAY_EVENTS
@@ -321,6 +332,7 @@ void CvDllNetMessageHandler::ResponseCityPurchase(PlayerTypes ePlayer, int iCity
 //------------------------------------------------------------------------------
 void CvDllNetMessageHandler::ResponseCityPushOrder(PlayerTypes ePlayer, int iCityID, OrderTypes eOrder, int iData, bool bAlt, bool bShift, bool bCtrl)
 {
+	HUMANIZED_JOURNAL_COMMAND(HumanizedJournal::HJC_CITY_PUSH_ORDER, ePlayer, iCityID, eOrder, iData, bAlt, bShift, bCtrl);
 	CvPlayerAI& kPlayer = GET_PLAYER(ePlayer);
 	CvCity* pkCity = kPlayer.getCity(iCityID);
 #ifdef REPLAY_EVENTS
@@ -346,6 +358,7 @@ void CvDllNetMessageHandler::ResponseCityPushOrder(PlayerTypes ePlayer, int iCit
 //------------------------------------------------------------------------------
 void CvDllNetMessageHandler::ResponseCitySwapOrder(PlayerTypes ePlayer, int iCityID, int iNum)
 {
+	HUMANIZED_JOURNAL_COMMAND(HumanizedJournal::HJC_CITY_SWAP_ORDER, ePlayer, iCityID, iNum);
 	CvPlayerAI& kPlayer = GET_PLAYER(ePlayer);
 	CvCity* pkCity = kPlayer.getCity(iCityID);
 #ifdef REPLAY_EVENTS
@@ -367,6 +380,7 @@ void CvDllNetMessageHandler::ResponseCitySwapOrder(PlayerTypes ePlayer, int iCit
 //------------------------------------------------------------------------------
 void CvDllNetMessageHandler::ResponseChooseElection(PlayerTypes ePlayer, int iSelection, int iVoteId)
 {
+	HUMANIZED_JOURNAL_COMMAND(HumanizedJournal::HJC_CHOOSE_ELECTION, ePlayer, iSelection, iVoteId);
 #ifdef REPLAY_EVENTS
 	std::vector<int> vArgs;
 	vArgs.push_back(iSelection);
@@ -378,6 +392,7 @@ void CvDllNetMessageHandler::ResponseChooseElection(PlayerTypes ePlayer, int iSe
 //------------------------------------------------------------------------------
 void CvDllNetMessageHandler::ResponseDestroyUnit(PlayerTypes ePlayer, int iUnitID)
 {
+	HUMANIZED_JOURNAL_COMMAND(HumanizedJournal::HJC_DESTROY_UNIT, ePlayer, iUnitID);
 	CvPlayerAI& kPlayer = GET_PLAYER(ePlayer);
 	CvUnit* pkUnit = kPlayer.getUnit(iUnitID);
 #ifdef REPLAY_EVENTS
@@ -412,6 +427,7 @@ void CvDllNetMessageHandler::ResponseDestroyUnit(PlayerTypes ePlayer, int iUnitI
 //------------------------------------------------------------------------------
 void CvDllNetMessageHandler::ResponseDiplomacyFromUI(PlayerTypes ePlayer, PlayerTypes eOtherPlayer, FromUIDiploEventTypes eEvent, int iArg1, int iArg2)
 {
+	HUMANIZED_JOURNAL_COMMAND(HumanizedJournal::HJC_DIPLOMACY_FROM_UI, ePlayer, eOtherPlayer, eEvent, iArg1, iArg2);
 #ifdef REPLAY_EVENTS
 	std::vector<int> vArgs;
 	vArgs.push_back(eOtherPlayer);
@@ -425,6 +441,7 @@ void CvDllNetMessageHandler::ResponseDiplomacyFromUI(PlayerTypes ePlayer, Player
 //------------------------------------------------------------------------------
 void CvDllNetMessageHandler::ResponseDiploVote(PlayerTypes ePlayer, PlayerTypes eVotePlayer)
 {
+	HUMANIZED_JOURNAL_COMMAND(HumanizedJournal::HJC_DIPLO_VOTE, ePlayer, eVotePlayer);
 #ifdef REPLAY_EVENTS
 	std::vector<int> vArgs;
 	vArgs.push_back(eVotePlayer);
@@ -438,6 +455,7 @@ void CvDllNetMessageHandler::ResponseDiploVote(PlayerTypes ePlayer, PlayerTypes 
 //------------------------------------------------------------------------------
 void CvDllNetMessageHandler::ResponseDoCommand(PlayerTypes ePlayer, int iUnitID, CommandTypes eCommand, int iData1, int iData2, bool bAlt)
 {
+	HUMANIZED_JOURNAL_COMMAND(HumanizedJournal::HJC_DO_COMMAND, ePlayer, iUnitID, eCommand, iData1, iData2, bAlt);
 	CvPlayerAI& kPlayer = GET_PLAYER(ePlayer);
 	CvUnit* pkUnit = kPlayer.getUnit(iUnitID);
 #ifdef REPLAY_EVENTS
@@ -494,6 +512,7 @@ void CvDllNetMessageHandler::ResponseDoCommand(PlayerTypes ePlayer, int iUnitID,
 //------------------------------------------------------------------------------
 void CvDllNetMessageHandler::ResponseExtendedGame(PlayerTypes ePlayer)
 {
+	HUMANIZED_JOURNAL_COMMAND(HumanizedJournal::HJC_EXTENDED_GAME, ePlayer);
 #ifdef REPLAY_EVENTS
 	std::vector<int> vArgs;
 	GC.getGame().addReplayEvent(REPLAYEVENT_ExtendedGame, ePlayer, vArgs);
@@ -503,6 +522,7 @@ void CvDllNetMessageHandler::ResponseExtendedGame(PlayerTypes ePlayer)
 //------------------------------------------------------------------------------
 void CvDllNetMessageHandler::ResponseFoundPantheon(PlayerTypes ePlayer, BeliefTypes eBelief)
 {
+	HUMANIZED_JOURNAL_COMMAND(HumanizedJournal::HJC_FOUND_PANTHEON, ePlayer, eBelief);
 #ifdef REPLAY_EVENTS
 	std::vector<int> vArgs;
 	vArgs.push_back(eBelief);
@@ -549,6 +569,7 @@ void CvDllNetMessageHandler::ResponseFoundPantheon(PlayerTypes ePlayer, BeliefTy
 //------------------------------------------------------------------------------
 void CvDllNetMessageHandler::ResponseFoundReligion(PlayerTypes ePlayer, ReligionTypes eReligion, const char* szCustomName, BeliefTypes eBelief1, BeliefTypes eBelief2, BeliefTypes eBelief3, BeliefTypes eBelief4, int iCityX, int iCityY)
 {
+	HUMANIZED_JOURNAL_COMMAND(HumanizedJournal::HJC_FOUND_RELIGION, ePlayer, eReligion, eBelief1, eBelief2, eBelief3, eBelief4, iCityX, iCityY, 0, szCustomName);
 #ifdef REPLAY_EVENTS
 	std::vector<int> vArgs;
 	vArgs.push_back(eReligion);
@@ -593,6 +614,7 @@ void CvDllNetMessageHandler::ResponseFoundReligion(PlayerTypes ePlayer, Religion
 //------------------------------------------------------------------------------
 void CvDllNetMessageHandler::ResponseEnhanceReligion(PlayerTypes ePlayer, ReligionTypes eReligion, const char* szCustomName, BeliefTypes eBelief1, BeliefTypes eBelief2, int iCityX, int iCityY)
 {
+	HUMANIZED_JOURNAL_COMMAND(HumanizedJournal::HJC_ENHANCE_RELIGION, ePlayer, eReligion, eBelief1, eBelief2, iCityX, iCityY, 0, 0, 0, szCustomName);
 	CvGame& kGame(GC.getGame());
 #ifdef REPLAY_MESSAGE_EXTENDED
 	// -1 -- adds chat message to replay
@@ -648,6 +670,7 @@ void CvDllNetMessageHandler::ResponseEnhanceReligion(PlayerTypes ePlayer, Religi
 //------------------------------------------------------------------------------
 void CvDllNetMessageHandler::ResponseMoveSpy(PlayerTypes ePlayer, int iSpyIndex, int iTargetPlayer, int iTargetCity, bool bAsDiplomat)
 {
+	HUMANIZED_JOURNAL_COMMAND(HumanizedJournal::HJC_MOVE_SPY, ePlayer, iSpyIndex, iTargetPlayer, iTargetCity, bAsDiplomat);
 	CvPlayerAI& kPlayer = GET_PLAYER(ePlayer);
 	CvPlayerEspionage* pPlayerEspionage = kPlayer.GetEspionage();
 #ifdef REPLAY_EVENTS
@@ -699,6 +722,7 @@ void CvDllNetMessageHandler::ResponseMoveSpy(PlayerTypes ePlayer, int iSpyIndex,
 //------------------------------------------------------------------------------
 void CvDllNetMessageHandler::ResponseStageCoup(PlayerTypes eSpyPlayer, int iSpyIndex)
 {
+	HUMANIZED_JOURNAL_COMMAND(HumanizedJournal::HJC_STAGE_COUP, eSpyPlayer, iSpyIndex);
 #ifdef REPLAY_EVENTS
 	std::vector<int> vArgs;
 	vArgs.push_back(iSpyIndex);
@@ -719,6 +743,7 @@ void CvDllNetMessageHandler::ResponseStageCoup(PlayerTypes eSpyPlayer, int iSpyI
 //------------------------------------------------------------------------------
 void CvDllNetMessageHandler::ResponseFaithPurchase(PlayerTypes ePlayer, FaithPurchaseTypes eFaithPurchaseType, int iFaithPurchaseIndex)
 {
+	HUMANIZED_JOURNAL_COMMAND(HumanizedJournal::HJC_FAITH_PURCHASE, ePlayer, eFaithPurchaseType, iFaithPurchaseIndex);
 #ifdef REPLAY_EVENTS
 	std::vector<int> vArgs;
 	vArgs.push_back(eFaithPurchaseType);
@@ -736,6 +761,7 @@ void CvDllNetMessageHandler::ResponseFaithPurchase(PlayerTypes ePlayer, FaithPur
 //------------------------------------------------------------------------------
 void CvDllNetMessageHandler::ResponseLeagueVoteEnact(LeagueTypes eLeague, int iResolutionID, PlayerTypes eVoter, int iNumVotes, int iChoice)
 {
+	HUMANIZED_JOURNAL_COMMAND(HumanizedJournal::HJC_LEAGUE_VOTE_ENACT, eLeague, iResolutionID, eVoter, iNumVotes, iChoice);
 #ifdef REPLAY_EVENTS
 	std::vector<int> vArgs;
 	vArgs.push_back(eLeague);
@@ -754,6 +780,7 @@ void CvDllNetMessageHandler::ResponseLeagueVoteEnact(LeagueTypes eLeague, int iR
 //------------------------------------------------------------------------------
 void CvDllNetMessageHandler::ResponseLeagueVoteRepeal(LeagueTypes eLeague, int iResolutionID, PlayerTypes eVoter, int iNumVotes, int iChoice)
 {
+	HUMANIZED_JOURNAL_COMMAND(HumanizedJournal::HJC_LEAGUE_VOTE_REPEAL, eLeague, iResolutionID, eVoter, iNumVotes, iChoice);
 #ifdef REPLAY_EVENTS
 	std::vector<int> vArgs;
 	vArgs.push_back(eLeague);
@@ -772,6 +799,7 @@ void CvDllNetMessageHandler::ResponseLeagueVoteRepeal(LeagueTypes eLeague, int i
 //------------------------------------------------------------------------------
 void CvDllNetMessageHandler::ResponseLeagueVoteAbstain(LeagueTypes eLeague, PlayerTypes eVoter, int iNumVotes)
 {
+	HUMANIZED_JOURNAL_COMMAND(HumanizedJournal::HJC_LEAGUE_VOTE_ABSTAIN, eLeague, eVoter, iNumVotes);
 #ifdef REPLAY_EVENTS
 	std::vector<int> vArgs;
 	vArgs.push_back(eLeague);
@@ -788,6 +816,7 @@ void CvDllNetMessageHandler::ResponseLeagueVoteAbstain(LeagueTypes eLeague, Play
 //------------------------------------------------------------------------------
 void CvDllNetMessageHandler::ResponseLeagueProposeEnact(LeagueTypes eLeague, ResolutionTypes eResolution, PlayerTypes eProposer, int iChoice)
 {
+	HUMANIZED_JOURNAL_COMMAND(HumanizedJournal::HJC_LEAGUE_PROPOSE_ENACT, eLeague, eResolution, eProposer, iChoice);
 #ifdef REPLAY_EVENTS
 	std::vector<int> vArgs;
 	vArgs.push_back(eLeague);
@@ -840,6 +869,7 @@ void CvDllNetMessageHandler::ResponseLeagueProposeEnact(LeagueTypes eLeague, Res
 //------------------------------------------------------------------------------
 void CvDllNetMessageHandler::ResponseLeagueProposeRepeal(LeagueTypes eLeague, int iResolutionID, PlayerTypes eProposer)
 {
+	HUMANIZED_JOURNAL_COMMAND(HumanizedJournal::HJC_LEAGUE_PROPOSE_REPEAL, eLeague, iResolutionID, eProposer);
 #ifdef REPLAY_EVENTS
 	std::vector<int> vArgs;
 	vArgs.push_back(eLeague);
@@ -890,6 +920,7 @@ void CvDllNetMessageHandler::ResponseLeagueProposeRepeal(LeagueTypes eLeague, in
 //------------------------------------------------------------------------------
 void CvDllNetMessageHandler::ResponseLeagueEditName(LeagueTypes eLeague, PlayerTypes ePlayer, const char* szCustomName)
 {
+	HUMANIZED_JOURNAL_COMMAND(HumanizedJournal::HJC_LEAGUE_EDIT_NAME, eLeague, ePlayer, 0, 0, 0, 0, 0, 0, 0, szCustomName);
 #ifdef REPLAY_EVENTS
 	std::vector<int> vArgs;
 	vArgs.push_back(eLeague);
@@ -904,6 +935,7 @@ void CvDllNetMessageHandler::ResponseLeagueEditName(LeagueTypes eLeague, PlayerT
 //------------------------------------------------------------------------------
 void CvDllNetMessageHandler::ResponseSetSwappableGreatWork(PlayerTypes ePlayer, int iWorkClass, int iWorkIndex)
 {
+	HUMANIZED_JOURNAL_COMMAND(HumanizedJournal::HJC_SET_SWAPPABLE_GREAT_WORK, ePlayer, iWorkClass, iWorkIndex);
 #ifdef REPLAY_EVENTS
 	std::vector<int> vArgs;
 	vArgs.push_back(iWorkClass);
@@ -964,6 +996,7 @@ void CvDllNetMessageHandler::ResponseSetSwappableGreatWork(PlayerTypes ePlayer, 
 //------------------------------------------------------------------------------
 void CvDllNetMessageHandler::ResponseSwapGreatWorks(PlayerTypes ePlayer1, int iWorkIndex1, PlayerTypes ePlayer2, int iWorkIndex2)
 {
+	HUMANIZED_JOURNAL_COMMAND(HumanizedJournal::HJC_SWAP_GREAT_WORKS, ePlayer1, iWorkIndex1, ePlayer2, iWorkIndex2);
 #ifdef REPLAY_EVENTS
 	std::vector<int> vArgs;
 	vArgs.push_back(iWorkIndex1);
@@ -978,6 +1011,7 @@ void CvDllNetMessageHandler::ResponseSwapGreatWorks(PlayerTypes ePlayer1, int iW
 void CvDllNetMessageHandler::ResponseMoveGreatWorks(PlayerTypes ePlayer, int iCity1, int iBuildingClass1, int iWorkIndex1, 
 																																				 int iCity2, int iBuildingClass2, int iWorkIndex2)
 {
+	HUMANIZED_JOURNAL_COMMAND(HumanizedJournal::HJC_MOVE_GREAT_WORKS, ePlayer, iCity1, iBuildingClass1, iWorkIndex1, iCity2, iBuildingClass2, iWorkIndex2);
 #ifdef REPLAY_EVENTS
 	std::vector<int> vArgs;
 	CvPlayerAI& kPlayer = GET_PLAYER(ePlayer);
@@ -1006,6 +1040,7 @@ void CvDllNetMessageHandler::ResponseMoveGreatWorks(PlayerTypes ePlayer, int iCi
 //------------------------------------------------------------------------------
 void CvDllNetMessageHandler::ResponseChangeIdeology(PlayerTypes ePlayer)
 {
+	HUMANIZED_JOURNAL_COMMAND(HumanizedJournal::HJC_CHANGE_IDEOLOGY, ePlayer);
 #ifdef REPLAY_EVENTS
 	std::vector<int> vArgs;
 	GC.getGame().addReplayEvent(REPLAYEVENT_ChangeIdeology, ePlayer, vArgs);
@@ -1024,6 +1059,7 @@ void CvDllNetMessageHandler::ResponseChangeIdeology(PlayerTypes ePlayer)
 //------------------------------------------------------------------------------
 void CvDllNetMessageHandler::ResponseGiftUnit(PlayerTypes ePlayer, PlayerTypes eMinor, int iUnitID)
 {
+	HUMANIZED_JOURNAL_COMMAND(HumanizedJournal::HJC_GIFT_UNIT, ePlayer, eMinor, iUnitID);
 #ifdef NET_MESSAGE_MODDING
 	// MODDING. reserved iUnitID values:
 	enum NetMessageControls
@@ -1328,6 +1364,7 @@ void CvDllNetMessageHandler::ResponseGiftUnit(PlayerTypes ePlayer, PlayerTypes e
 //------------------------------------------------------------------------------
 void CvDllNetMessageHandler::ResponseLaunchSpaceship(PlayerTypes ePlayer, VictoryTypes eVictory)
 {
+	HUMANIZED_JOURNAL_COMMAND(HumanizedJournal::HJC_LAUNCH_SPACESHIP, ePlayer, eVictory);
 #ifdef REPLAY_EVENTS
 	std::vector<int> vArgs;
 	vArgs.push_back(eVictory);
@@ -1344,6 +1381,7 @@ void CvDllNetMessageHandler::ResponseLaunchSpaceship(PlayerTypes ePlayer, Victor
 //------------------------------------------------------------------------------
 void CvDllNetMessageHandler::ResponseLiberatePlayer(PlayerTypes ePlayer, PlayerTypes eLiberatedPlayer, int iCityID)
 {
+	HUMANIZED_JOURNAL_COMMAND(HumanizedJournal::HJC_LIBERATE_PLAYER, ePlayer, eLiberatedPlayer, iCityID);
 #ifdef REPLAY_EVENTS
 	std::vector<int> vArgs;
 	vArgs.push_back(eLiberatedPlayer);
@@ -1362,6 +1400,7 @@ void CvDllNetMessageHandler::ResponseLiberatePlayer(PlayerTypes ePlayer, PlayerT
 //------------------------------------------------------------------------------
 void CvDllNetMessageHandler::ResponseMinorCivBullyGold(PlayerTypes ePlayer, PlayerTypes eMinor, int iGold)
 {
+	HUMANIZED_JOURNAL_COMMAND(HumanizedJournal::HJC_MINOR_BULLY_GOLD, ePlayer, eMinor, iGold);
 #ifdef REPLAY_EVENTS
 	std::vector<int> vArgs;
 	vArgs.push_back(eMinor);
@@ -1376,6 +1415,7 @@ void CvDllNetMessageHandler::ResponseMinorCivBullyGold(PlayerTypes ePlayer, Play
 //------------------------------------------------------------------------------
 void CvDllNetMessageHandler::ResponseMinorCivBullyUnit(PlayerTypes ePlayer, PlayerTypes eMinor, UnitTypes eUnitType)
 {
+	HUMANIZED_JOURNAL_COMMAND(HumanizedJournal::HJC_MINOR_BULLY_UNIT, ePlayer, eMinor, eUnitType);
 #ifdef REPLAY_EVENTS
 	std::vector<int> vArgs;
 	vArgs.push_back(eMinor);
@@ -1387,6 +1427,7 @@ void CvDllNetMessageHandler::ResponseMinorCivBullyUnit(PlayerTypes ePlayer, Play
 //------------------------------------------------------------------------------
 void CvDllNetMessageHandler::ResponseMinorCivGiftGold(PlayerTypes ePlayer, PlayerTypes eMinor, int iGold)
 {
+	HUMANIZED_JOURNAL_COMMAND(HumanizedJournal::HJC_MINOR_GIFT_GOLD, ePlayer, eMinor, iGold);
 #ifdef REPLAY_EVENTS
 	std::vector<int> vArgs;
 	vArgs.push_back(eMinor);
@@ -1402,6 +1443,7 @@ void CvDllNetMessageHandler::ResponseMinorCivGiftGold(PlayerTypes ePlayer, Playe
 //------------------------------------------------------------------------------
 void CvDllNetMessageHandler::ResponseMinorCivGiftTileImprovement(PlayerTypes eMajor, PlayerTypes eMinor, int iPlotX, int iPlotY)
 {
+	HUMANIZED_JOURNAL_COMMAND(HumanizedJournal::HJC_MINOR_GIFT_TILE, eMajor, eMinor, iPlotX, iPlotY);
 #ifdef REPLAY_EVENTS
 	std::vector<int> vArgs;
 	vArgs.push_back(eMinor);
@@ -1414,6 +1456,7 @@ void CvDllNetMessageHandler::ResponseMinorCivGiftTileImprovement(PlayerTypes eMa
 //------------------------------------------------------------------------------
 void CvDllNetMessageHandler::ResponseMinorCivBuyout(PlayerTypes eMajor, PlayerTypes eMinor)
 {
+	HUMANIZED_JOURNAL_COMMAND(HumanizedJournal::HJC_MINOR_BUYOUT, eMajor, eMinor);
 #ifdef REPLAY_EVENTS
 	std::vector<int> vArgs;
 	vArgs.push_back(eMinor);
@@ -1424,6 +1467,7 @@ void CvDllNetMessageHandler::ResponseMinorCivBuyout(PlayerTypes eMajor, PlayerTy
 //------------------------------------------------------------------------------
 void CvDllNetMessageHandler::ResponseMinorNoUnitSpawning(PlayerTypes ePlayer, PlayerTypes eMinor, bool bValue)
 {
+	HUMANIZED_JOURNAL_COMMAND(HumanizedJournal::HJC_MINOR_NO_UNIT_SPAWNING, ePlayer, eMinor, bValue);
 #ifdef REPLAY_EVENTS
 	std::vector<int> vArgs;
 	vArgs.push_back(eMinor);
@@ -1435,6 +1479,7 @@ void CvDllNetMessageHandler::ResponseMinorNoUnitSpawning(PlayerTypes ePlayer, Pl
 //------------------------------------------------------------------------------
 void CvDllNetMessageHandler::ResponsePlayerDealFinalized(PlayerTypes eFromPlayer, PlayerTypes eToPlayer, PlayerTypes eActBy, bool bAccepted)
 {
+	HUMANIZED_JOURNAL_COMMAND(HumanizedJournal::HJC_PLAYER_DEAL_FINALIZED, eFromPlayer, eToPlayer, eActBy, bAccepted);
 #ifdef REPLAY_EVENTS
 	std::vector<int> vArgs;
 	vArgs.push_back(eFromPlayer);
@@ -1511,6 +1556,7 @@ void CvDllNetMessageHandler::ResponsePlayerDealFinalized(PlayerTypes eFromPlayer
 //------------------------------------------------------------------------------
 void CvDllNetMessageHandler::ResponsePlayerOption(PlayerTypes ePlayer, PlayerOptionTypes eOption, bool bValue)
 {
+	HUMANIZED_JOURNAL_COMMAND(HumanizedJournal::HJC_PLAYER_OPTION, ePlayer, eOption, bValue);
 #ifdef REPLAY_EVENTS
 	std::vector<int> vArgs;
 	vArgs.push_back(eOption);
@@ -1522,6 +1568,7 @@ void CvDllNetMessageHandler::ResponsePlayerOption(PlayerTypes ePlayer, PlayerOpt
 //------------------------------------------------------------------------------
 void CvDllNetMessageHandler::ResponsePledgeMinorProtection(PlayerTypes ePlayer, PlayerTypes eMinor, bool bValue, bool bPledgeNowBroken)
 {
+	HUMANIZED_JOURNAL_COMMAND(HumanizedJournal::HJC_PLEDGE_MINOR_PROTECTION, ePlayer, eMinor, bValue, bPledgeNowBroken);
 #ifdef REPLAY_EVENTS
 	std::vector<int> vArgs;
 	vArgs.push_back(eMinor);
@@ -1534,6 +1581,7 @@ void CvDllNetMessageHandler::ResponsePledgeMinorProtection(PlayerTypes ePlayer, 
 //------------------------------------------------------------------------------
 void CvDllNetMessageHandler::ResponsePushMission(PlayerTypes ePlayer, int iUnitID, MissionTypes eMission, int iData1, int iData2, int iFlags, bool bShift)
 {
+	HUMANIZED_JOURNAL_COMMAND(HumanizedJournal::HJC_PUSH_MISSION, ePlayer, iUnitID, eMission, iData1, iData2, iFlags, bShift);
 	CvUnit::dispatchingNetMessage(true);
 
 	CvPlayerAI& kPlayer = GET_PLAYER(ePlayer);
@@ -1581,6 +1629,7 @@ void CvDllNetMessageHandler::ResponsePushMission(PlayerTypes ePlayer, int iUnitI
 //------------------------------------------------------------------------------
 void CvDllNetMessageHandler::ResponseGreatPersonChoice(PlayerTypes ePlayer, UnitTypes eGreatPersonUnit)
 {
+	HUMANIZED_JOURNAL_COMMAND(HumanizedJournal::HJC_GREAT_PERSON_CHOICE, ePlayer, eGreatPersonUnit);
 #ifdef REPLAY_EVENTS
 	std::vector<int> vArgs;
 	vArgs.push_back(eGreatPersonUnit);
@@ -1610,6 +1659,7 @@ void CvDllNetMessageHandler::ResponseGreatPersonChoice(PlayerTypes ePlayer, Unit
 //------------------------------------------------------------------------------
 void CvDllNetMessageHandler::ResponseMayaBonusChoice(PlayerTypes ePlayer, UnitTypes eGreatPersonUnit)
 {
+	HUMANIZED_JOURNAL_COMMAND(HumanizedJournal::HJC_MAYA_BONUS_CHOICE, ePlayer, eGreatPersonUnit);
 #ifdef REPLAY_EVENTS
 	std::vector<int> vArgs;
 	vArgs.push_back(eGreatPersonUnit);
@@ -1640,6 +1690,7 @@ void CvDllNetMessageHandler::ResponseMayaBonusChoice(PlayerTypes ePlayer, UnitTy
 //------------------------------------------------------------------------------
 void CvDllNetMessageHandler::ResponseFaithGreatPersonChoice(PlayerTypes ePlayer, UnitTypes eGreatPersonUnit)
 {
+	HUMANIZED_JOURNAL_COMMAND(HumanizedJournal::HJC_FAITH_GREAT_PERSON_CHOICE, ePlayer, eGreatPersonUnit);
 #ifdef REPLAY_EVENTS
 	std::vector<int> vArgs;
 	vArgs.push_back(eGreatPersonUnit);
@@ -1656,6 +1707,7 @@ void CvDllNetMessageHandler::ResponseFaithGreatPersonChoice(PlayerTypes ePlayer,
 //------------------------------------------------------------------------------
 void CvDllNetMessageHandler::ResponseGoodyChoice(PlayerTypes ePlayer, int iPlotX, int iPlotY, GoodyTypes eGoody, int iUnitID)
 {
+	HUMANIZED_JOURNAL_COMMAND(HumanizedJournal::HJC_GOODY_CHOICE, ePlayer, iPlotX, iPlotY, eGoody, iUnitID);
 	CvPlayerAI& kPlayer = GET_PLAYER(ePlayer);
 	CvPlot* pPlot = GC.getMap().plot(iPlotX, iPlotY);
 	CvUnit* pUnit = kPlayer.getUnit(iUnitID);
@@ -1678,6 +1730,7 @@ void CvDllNetMessageHandler::ResponseGoodyChoice(PlayerTypes ePlayer, int iPlotX
 //------------------------------------------------------------------------------
 void CvDllNetMessageHandler::ResponseArchaeologyChoice(PlayerTypes ePlayer, ArchaeologyChoiceType eChoice)
 {
+	HUMANIZED_JOURNAL_COMMAND(HumanizedJournal::HJC_ARCHAEOLOGY_CHOICE, ePlayer, eChoice);
 #ifdef REPLAY_EVENTS
 	std::vector<int> vArgs;
 	vArgs.push_back(eChoice);
@@ -1689,6 +1742,7 @@ void CvDllNetMessageHandler::ResponseArchaeologyChoice(PlayerTypes ePlayer, Arch
 //------------------------------------------------------------------------------
 void CvDllNetMessageHandler::ResponseIdeologyChoice(PlayerTypes ePlayer, PolicyBranchTypes eChoice)
 {
+	HUMANIZED_JOURNAL_COMMAND(HumanizedJournal::HJC_IDEOLOGY_CHOICE, ePlayer, eChoice);
 #ifdef REPLAY_EVENTS
 	std::vector<int> vArgs;
 	vArgs.push_back(eChoice);
@@ -1700,6 +1754,7 @@ void CvDllNetMessageHandler::ResponseIdeologyChoice(PlayerTypes ePlayer, PolicyB
 //------------------------------------------------------------------------------
 void CvDllNetMessageHandler::ResponseRenameCity(PlayerTypes ePlayer, int iCityID, const char* szName)
 {
+	HUMANIZED_JOURNAL_COMMAND(HumanizedJournal::HJC_RENAME_CITY, ePlayer, iCityID, 0, 0, 0, 0, 0, 0, 0, szName);
 #ifdef NET_MESSAGE_MODDING
 	// MODDING. reserved iCityID values:
 	enum NetMessageControls
@@ -1794,6 +1849,7 @@ void CvDllNetMessageHandler::ResponseRenameCity(PlayerTypes ePlayer, int iCityID
 //------------------------------------------------------------------------------
 void CvDllNetMessageHandler::ResponseRenameUnit(PlayerTypes ePlayer, int iUnitID, const char* szName)
 {
+	HUMANIZED_JOURNAL_COMMAND(HumanizedJournal::HJC_RENAME_UNIT, ePlayer, iUnitID, 0, 0, 0, 0, 0, 0, 0, szName);
 	CvPlayerAI& kPlayer = GET_PLAYER(ePlayer);
 	CvUnit* pkUnit = kPlayer.getUnit(iUnitID);
 #ifdef REPLAY_EVENTS
@@ -1816,6 +1872,7 @@ void CvDllNetMessageHandler::ResponseRenameUnit(PlayerTypes ePlayer, int iUnitID
 //------------------------------------------------------------------------------
 void CvDllNetMessageHandler::ResponseResearch(PlayerTypes ePlayer, TechTypes eTech, int iDiscover, bool bShift)
 {
+	HUMANIZED_JOURNAL_COMMAND(HumanizedJournal::HJC_RESEARCH, ePlayer, eTech, iDiscover, bShift);
 #ifdef REPLAY_EVENTS
 	std::vector<int> vArgs;
 	vArgs.push_back(eTech);
@@ -1829,6 +1886,7 @@ void CvDllNetMessageHandler::ResponseResearch(PlayerTypes ePlayer, TechTypes eTe
 //------------------------------------------------------------------------------
 void CvDllNetMessageHandler::ResponseResearch(PlayerTypes ePlayer, TechTypes eTech, int iDiscover, PlayerTypes ePlayerToStealFrom, bool bShift)
 {
+	HUMANIZED_JOURNAL_COMMAND(HumanizedJournal::HJC_RESEARCH_STEAL, ePlayer, eTech, iDiscover, ePlayerToStealFrom, bShift);
 	CvPlayerAI& kPlayer = GET_PLAYER(ePlayer);
 	CvTeam& kTeam = GET_TEAM(kPlayer.getTeam());
 
@@ -1947,6 +2005,7 @@ void CvDllNetMessageHandler::ResponseResearch(PlayerTypes ePlayer, TechTypes eTe
 //------------------------------------------------------------------------------
 void CvDllNetMessageHandler::ResponseReturnCivilian(PlayerTypes ePlayer, PlayerTypes eToPlayer, int iUnitID, bool bReturn)
 {
+	HUMANIZED_JOURNAL_COMMAND(HumanizedJournal::HJC_RETURN_CIVILIAN, ePlayer, eToPlayer, iUnitID, bReturn);
 #ifdef REPLAY_EVENTS
 	std::vector<int> vArgs;
 	vArgs.push_back(eToPlayer);
@@ -1966,6 +2025,7 @@ void CvDllNetMessageHandler::ResponseReturnCivilian(PlayerTypes ePlayer, PlayerT
 //------------------------------------------------------------------------------
 void CvDllNetMessageHandler::ResponseSellBuilding(PlayerTypes ePlayer, int iCityID, BuildingTypes eBuilding)
 {
+	HUMANIZED_JOURNAL_COMMAND(HumanizedJournal::HJC_SELL_BUILDING, ePlayer, iCityID, eBuilding);
 	CvCity* pCity = GET_PLAYER(ePlayer).getCity(iCityID);
 #ifdef REPLAY_EVENTS
 	std::vector<int> vArgs;
@@ -1998,6 +2058,7 @@ void CvDllNetMessageHandler::ResponseSellBuilding(PlayerTypes ePlayer, int iCity
 //------------------------------------------------------------------------------
 void CvDllNetMessageHandler::ResponseSetCityAIFocus(PlayerTypes ePlayer, int iCityID, CityAIFocusTypes eFocus)
 {
+	HUMANIZED_JOURNAL_COMMAND(HumanizedJournal::HJC_SET_CITY_AI_FOCUS, ePlayer, iCityID, eFocus);
 	CvCity* pCity = GET_PLAYER(ePlayer).getCity(iCityID);
 #ifdef REPLAY_EVENTS
 	std::vector<int> vArgs;
@@ -2022,6 +2083,7 @@ void CvDllNetMessageHandler::ResponseSetCityAIFocus(PlayerTypes ePlayer, int iCi
 //------------------------------------------------------------------------------
 void CvDllNetMessageHandler::ResponseSetCityAvoidGrowth(PlayerTypes ePlayer, int iCityID, bool bAvoidGrowth)
 {
+	HUMANIZED_JOURNAL_COMMAND(HumanizedJournal::HJC_SET_CITY_AVOID_GROWTH, ePlayer, iCityID, bAvoidGrowth);
 	CvCity* pCity = GET_PLAYER(ePlayer).getCity(iCityID);
 #ifdef REPLAY_EVENTS
 	std::vector<int> vArgs;
@@ -2046,6 +2108,7 @@ void CvDllNetMessageHandler::ResponseSetCityAvoidGrowth(PlayerTypes ePlayer, int
 //------------------------------------------------------------------------------
 void CvDllNetMessageHandler::ResponseSwapUnits(PlayerTypes ePlayer, int iUnitID, MissionTypes eMission, int iData1, int iData2, int iFlags, bool bShift)
 {
+	HUMANIZED_JOURNAL_COMMAND(HumanizedJournal::HJC_SWAP_UNITS, ePlayer, iUnitID, eMission, iData1, iData2, iFlags, bShift);
 	CvUnit::dispatchingNetMessage(true);
 
 	CvPlayerAI& kPlayer = GET_PLAYER(ePlayer);
@@ -2110,6 +2173,7 @@ void CvDllNetMessageHandler::ResponseSwapUnits(PlayerTypes ePlayer, int iUnitID,
 //------------------------------------------------------------------------------
 void CvDllNetMessageHandler::ResponseUpdateCityCitizens(PlayerTypes ePlayer, int iCityID)
 {
+	HUMANIZED_JOURNAL_COMMAND(HumanizedJournal::HJC_UPDATE_CITY_CITIZENS, ePlayer, iCityID);
 	CvCity* pCity = GET_PLAYER(ePlayer).getCity(iCityID);
 #ifdef REPLAY_EVENTS
 	std::vector<int> vArgs;
@@ -2134,6 +2198,7 @@ void CvDllNetMessageHandler::ResponseUpdateCityCitizens(PlayerTypes ePlayer, int
 //------------------------------------------------------------------------------
 void CvDllNetMessageHandler::ResponseUpdatePolicies(PlayerTypes ePlayer, bool bNOTPolicyBranch, int iPolicyID, bool bValue)
 {
+	HUMANIZED_JOURNAL_COMMAND(HumanizedJournal::HJC_UPDATE_POLICIES, ePlayer, bNOTPolicyBranch, iPolicyID, bValue);
 #ifdef REPLAY_EVENTS
 	std::vector<int> vArgs;
 	vArgs.push_back(bNOTPolicyBranch);

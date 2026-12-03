@@ -7,6 +7,7 @@
 	------------------------------------------------------------------------------------------------------- */
 
 #include "CvGameCoreDLLPCH.h"
+#include "HumanizedJournal.h"
 #include "CvPlayerAI.h"
 #include "CvDefines.h"
 #include "CvGameCoreUtils.h"
@@ -1095,6 +1096,7 @@ bool CvTeam::canDeclareWar(TeamTypes eTeam) const
 //	-----------------------------------------------------------------------------------------------
 void CvTeam::declareWar(TeamTypes eTeam, bool bDefensivePact)
 {
+	HumanizedJournal::Event(REPLAYEVENT_HumanizedWar, getLeaderID(), eTeam, 1, bDefensivePact);
 	DoDeclareWar(eTeam, bDefensivePact);
 
 	CvPlayerManager::RefreshDangerPlots();
@@ -1509,6 +1511,7 @@ void CvTeam::DoNowAtWarOrPeace(TeamTypes eTeam, bool bWar)
 //	------------------------------------------------------------------------------------------------
 void CvTeam::makePeace(TeamTypes eTeam, bool bBumpUnits, bool bSuppressNotification)
 {
+	HumanizedJournal::Event(REPLAYEVENT_HumanizedWar, getLeaderID(), eTeam, 0);
 	DoMakePeace(eTeam, bBumpUnits, bSuppressNotification);
 }
 
@@ -1760,7 +1763,7 @@ void CvTeam::meet(TeamTypes eTeam, bool bSuppressMessages)
 			LuaSupport::CallHook(pkScriptSystem, "TeamMeet", args.get(), bResult);
 		}
 #ifdef REPLAY_EVENTS
-		if (isHuman() && (eTeam != GetID()) && GET_TEAM(eTeam).isEverAlive())
+		if ((isHuman() || HumanizedJournal::IsEnabled()) && (eTeam != GetID()) && GET_TEAM(eTeam).isEverAlive())
 		{
 			std::vector<int> vArgs;
 			vArgs.push_back(static_cast<int>(eTeam));
@@ -5978,7 +5981,7 @@ void CvTeam::setHasTech(TechTypes eIndex, bool bNewValue, PlayerTypes ePlayer, b
 					DLLUI->AddPopup(kPopup);
 				}
 #ifdef REPLAY_EVENTS
-				if (isHuman())
+				if (isHuman() || HumanizedJournal::IsEnabled())
 				{
 					std::vector<int> vArgs;
 					vArgs.push_back(static_cast<int>(GetID()));
@@ -6270,7 +6273,7 @@ void CvTeam::testCircumnavigated()
 						LuaSupport::CallHook(pkScriptSystem, "CircumnavigatedGlobe", args.get(), bResult);
 					}
 #ifdef REPLAY_EVENTS
-					if (GET_TEAM(eTeamID).isHuman())
+					if (GET_TEAM(eTeamID).isHuman() || HumanizedJournal::IsEnabled())
 					{
 						std::vector<int> vArgs;
 						vArgs.push_back(static_cast<int>(eTeamID));
@@ -6849,7 +6852,7 @@ void CvTeam::SetCurrentEra(EraTypes eNewValue)
 						DLLUI->AddPopup(kPopupInfo);
 					}
 #ifdef REPLAY_EVENTS
-					if (isHuman())
+					if (isHuman() || HumanizedJournal::IsEnabled())
 					{
 						std::vector<int> vArgs;
 						vArgs.push_back(static_cast<int>(GetID()));

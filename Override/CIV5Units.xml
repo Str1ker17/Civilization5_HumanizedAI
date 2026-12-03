@@ -94756,6 +94756,16 @@
 			<SupportsSinglePlayer>false</SupportsSinglePlayer> 
 			<SupportsMultiplayer>true</SupportsMultiplayer> 
 		</Row>
+		<Row> 
+			<ID>62</ID> 
+			<Type>GAMEOPTION_HUMANIZED_JOURNAL</Type> 
+			<Description>TXT_KEY_GAME_OPTION_HUMANIZED_JOURNAL</Description> 
+			<Help>TXT_KEY_GAME_OPTION_HUMANIZED_JOURNAL_HELP</Help> 
+			<Default>true</Default> 
+			<Visible>false</Visible> 
+			<SupportsSinglePlayer>true</SupportsSinglePlayer> 
+			<SupportsMultiplayer>true</SupportsMultiplayer> 
+		</Row>
 	</GameOptions> 
 
 	<Table name="GameSpeed_Turns">
@@ -197063,6 +197073,61 @@
 			<ID>111</ID> 
 			<Type>REPLAYEVENT_YieldChanged</Type> 
 			<Description>YieldChanged</Description> 
+		</Row>
+		<Row> 
+			<ID>112</ID> 
+			<Type>REPLAYEVENT_HumanizedPolicy</Type> 
+			<Description>HumanizedPolicy</Description> 
+		</Row>
+		<Row> 
+			<ID>113</ID> 
+			<Type>REPLAYEVENT_HumanizedResearch</Type> 
+			<Description>HumanizedResearch</Description> 
+		</Row>
+		<Row> 
+			<ID>114</ID> 
+			<Type>REPLAYEVENT_HumanizedProduction</Type> 
+			<Description>HumanizedProduction</Description> 
+		</Row>
+		<Row> 
+			<ID>115</ID> 
+			<Type>REPLAYEVENT_HumanizedPurchase</Type> 
+			<Description>HumanizedPurchase</Description> 
+		</Row>
+		<Row> 
+			<ID>116</ID> 
+			<Type>REPLAYEVENT_HumanizedPlotBought</Type> 
+			<Description>HumanizedPlotBought</Description> 
+		</Row>
+		<Row> 
+			<ID>117</ID> 
+			<Type>REPLAYEVENT_HumanizedReligion</Type> 
+			<Description>HumanizedReligion</Description> 
+		</Row>
+		<Row> 
+			<ID>118</ID> 
+			<Type>REPLAYEVENT_HumanizedGreatPerson</Type> 
+			<Description>HumanizedGreatPerson</Description> 
+		</Row>
+		<Row> 
+			<ID>119</ID> 
+			<Type>REPLAYEVENT_HumanizedWar</Type> 
+			<Description>HumanizedWar</Description> 
+		</Row>
+		<Row> 
+			<ID>120</ID> 
+			<Type>REPLAYEVENT_HumanizedCityAcquired</Type> 
+			<Description>HumanizedCityAcquired</Description> 
+		</Row>
+		<Row> 
+			<ID>121</ID> 
+			<Type>REPLAYEVENT_HumanizedGoldenAge</Type> 
+			<Description>HumanizedGoldenAge</Description> 
+		</Row>
+		<Row> 
+			<ID>122</ID> 
+			<Type>REPLAYEVENT_HumanizedTradeRoute</Type> 
+			<Description>HumanizedTradeRoute</Description> 
 		</Row> 
 	</ReplayEvents>
 	<Table name="ReplayEventCategories">

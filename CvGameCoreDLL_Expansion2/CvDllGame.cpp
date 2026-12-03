@@ -7,6 +7,7 @@
 	------------------------------------------------------------------------------------------------------- */
 
 #include "CvGameCoreDLLPCH.h"
+#include "HumanizedJournal.h"
 #include "CvDllGame.h"
 #include "CvDllContext.h"
 #include "CvDllGameDeals.h"
@@ -112,6 +113,7 @@ int CvDllGame::GetGameTurn() const
 //------------------------------------------------------------------------------
 void CvDllGame::ChangeNumGameTurnActive(int iChange, const char* why)
 {
+	HUMANIZED_JOURNAL_COMMAND(HumanizedJournal::HJC_CHANGE_NUM_GAME_TURN_ACTIVE, iChange, 0, 0, 0, 0, 0, 0, 0, 0, why);
 	std::string strWhy;
 	if(why != NULL && strlen(why) > 0)
 		strWhy = why;
@@ -454,6 +456,7 @@ void CvDllGame::SetMPOption(MultiplayerOptionTypes eIndex, bool bEnabled)
 //------------------------------------------------------------------------------
 void CvDllGame::SetPausePlayer(PlayerTypes eNewValue)
 {
+	HUMANIZED_JOURNAL_COMMAND(HumanizedJournal::HJC_SET_PAUSE_PLAYER, eNewValue);
 	m_pGame->setPausePlayer(eNewValue);
 }
 //------------------------------------------------------------------------------
@@ -595,5 +598,6 @@ bool CvDllGame::GetGreatWorkAudio(int GreatWorkIndex, char* strSound, int length
 //------------------------------------------------------------------------------
 void CvDllGame::SetLastTurnAICivsProcessed()
 {
+	HUMANIZED_JOURNAL_COMMAND(HumanizedJournal::HJC_SET_LAST_TURN_AI_PROCESSED);
 	m_pGame->SetLastTurnAICivsProcessed();
 }

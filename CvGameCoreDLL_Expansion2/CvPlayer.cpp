@@ -7,6 +7,7 @@
 	------------------------------------------------------------------------------------------------------- */
 
 #include "CvGameCoreDLLPCH.h"
+#include "HumanizedJournal.h"
 #include "CvGlobals.h"
 #include "CvArea.h"
 #include "CvMap.h"
@@ -2570,6 +2571,7 @@ void CvPlayer::acquireCity(CvCity* pOldCity, bool bConquest, bool bGift)
 {
 	if(pOldCity == NULL)
 		return;
+	HumanizedJournal::Event(REPLAYEVENT_HumanizedCityAcquired, GetID(), pOldCity->plot()->GetPlotIndex(), pOldCity->getOwner(), bConquest, bGift);
 
 	IDInfo* pUnitNode;
 	CvCity* pNewCity;
@@ -5628,7 +5630,7 @@ void CvPlayer::doTurn()
 	if(isHuman() && !GC.getGame().isGameMultiPlayer())
 		doArmySize();
 
-	if( (bHasActiveDiploRequest || GC.GetEngineUserInterface()->isDiploActive()) && !GC.getGame().isGameMultiPlayer() && !isHuman())
+	if( (bHasActiveDiploRequest || HumanizedJournal::IsDiploActive()) && !GC.getGame().isGameMultiPlayer() && !isHuman())
 	{
 		GC.getGame().SetWaitingForBlockingInput(m_eID);
 	}
@@ -8481,7 +8483,7 @@ void CvPlayer::receiveGoody(CvPlot* pPlot, GoodyTypes eGoody, CvUnit* pUnit)
 	}
 #endif
 #ifdef REPLAY_EVENTS
-	if (isHuman())
+	if (isHuman() || HumanizedJournal::IsEnabled())
 	{
 		std::vector<int> vArgs;
 		vArgs.push_back(static_cast<int>(eGoody));
@@ -16828,6 +16830,8 @@ void CvPlayer::changeGoldenAgeTurns(int iChange)
 
 		if(bOldGoldenAge != isGoldenAge())
 		{
+			if(isGoldenAge())
+				HumanizedJournal::Event(REPLAYEVENT_HumanizedGoldenAge, GetID(), getGoldenAgeTurns());
 			GC.getMap().updateYield();	// Do the entire map, so that any potential golden age bonus is reflected in the yield icons.
 
 			if(isGoldenAge())
@@ -17482,7 +17486,7 @@ void CvPlayer::DoUnitKilledCombat(PlayerTypes eKilledPlayer, UnitTypes eUnitType
 		LuaSupport::CallHook(pkScriptSystem, "UnitKilledInCombat", args.get(), bResult);
 	}
 #ifdef REPLAY_EVENTS
-	if (isHuman())
+	if (isHuman() || HumanizedJournal::IsEnabled())
 	{
 		std::vector<int> vArgs;
 		vArgs.push_back(static_cast<int>(eKilledPlayer));
@@ -20790,7 +20794,7 @@ void CvPlayer::setTurnActive(bool bNewValue, bool bDoTurn)
 				DLLUI->PublishActivePlayerTurnEnd();
 			}
 
-			if(!isHuman() || (isHuman() && !isAlive()) || (isHuman() && gDLL->HasReceivedTurnAllComplete(GetID())) || kGame.getAIAutoPlay())
+			if(!isHuman() || (isHuman() && !isAlive()) || (isHuman() && HumanizedJournal::HasReceivedTurnAllComplete(GetID())) || kGame.getAIAutoPlay())
 				kGame.changeNumGameTurnActive(-1, std::string("setTurnActive() for player ") + getName());
 
 			DLLUI->PublishPlayerTurnStatus(DLLUIClass::TURN_END, GetID());
@@ -20891,7 +20895,7 @@ void CvPlayer::setEndTurn(bool bNewValue)
 	if(isSimultaneousTurns()
 		&& bNewValue 
 		&& game.isNetworkMultiPlayer() 
-		&& !gDLL->HasReceivedTurnAllCompleteFromAllPlayers())
+		&& !HumanizedJournal::HasReceivedTurnAllCompleteFromAllPlayers())
 	{//When doing simultaneous turns in multiplayer, we don't want anyone to end their turn until everyone has signalled TurnAllComplete.
 		// No setting end turn to true until all the players have sent the TurnComplete network message
 		return;
@@ -20902,7 +20906,7 @@ void CvPlayer::setEndTurn(bool bNewValue)
 	// has units to run the simulation for the turn
 	if(!isEndTurn() && isHuman() && GetID() != game.getActivePlayer())
 	{
-		if(hasBusyUnitOrCity() || (!gDLL->HasReceivedTurnComplete(GetID()) && hasReadyUnit()))
+		if(hasBusyUnitOrCity() || (!HumanizedJournal::HasReceivedTurnComplete(GetID()) && hasReadyUnit()))
 		{
 			return;
 		}
@@ -20974,7 +20978,7 @@ void CvPlayer::checkRunAutoMovesForEveryone()
 			// To handle that case, we assume that human players who are not endturn and turn inactive after TurnAllComplete
 			// are ready for the human automoves phase.
 			&& (!p.isEndTurn()
-			&& (!gDLL->HasReceivedTurnAllCompleteFromAllPlayers() || p.isTurnActive()))) 
+			&& (!HumanizedJournal::HasReceivedTurnAllCompleteFromAllPlayers() || p.isTurnActive()))) 
 		{
 			runAutoMovesForEveryone = false;
 			break;
@@ -21924,7 +21928,7 @@ void CvPlayer::DoDeficit()
 						pNotifications->Add(NOTIFICATION_UNIT_DIED, locString.toUTF8(), locSummary.toUTF8(), pLandUnit->getX(), pLandUnit->getY(), pLandUnit->getUnitType(), GetID());
 					}
 #ifdef REPLAY_EVENTS
-					if (isHuman())
+					if (isHuman() || HumanizedJournal::IsEnabled())
 					{
 						std::vector<int> vArgs;
 						vArgs.push_back(static_cast<int>(pLandUnit->getUnitType()));
@@ -21951,7 +21955,7 @@ void CvPlayer::DoDeficit()
 						pNotifications->Add(NOTIFICATION_UNIT_DIED, locString.toUTF8(), locSummary.toUTF8(), pNavalUnit->getX(), pNavalUnit->getY(), pNavalUnit->getUnitType(), GetID());
 					}
 #ifdef REPLAY_EVENTS
-					if (isHuman())
+					if (isHuman() || HumanizedJournal::IsEnabled())
 					{
 						std::vector<int> vArgs;
 						vArgs.push_back(static_cast<int>(pNavalUnit->getUnitType()));
@@ -24100,6 +24104,7 @@ void CvPlayer::clearResearchQueue()
 //	research immediately and should be used with clear.  Clear will clear the entire queue.
 bool CvPlayer::pushResearch(TechTypes eTech, bool bClear)
 {
+	HumanizedJournal::Event(REPLAYEVENT_HumanizedResearch, GetID(), eTech, bClear);
 	int i;
 	int iNumSteps;
 	int iShortestPath;
@@ -30691,6 +30696,7 @@ void CvPlayer::Write(FDataStream& kStream) const
 //	--------------------------------------------------------------------------------
 void CvPlayer::createGreatGeneral(UnitTypes eGreatPersonUnit, int iX, int iY)
 {
+	HumanizedJournal::Event(REPLAYEVENT_HumanizedGreatPerson, GetID(), eGreatPersonUnit, iX, iY);
 	CvUnit* pGreatPeopleUnit = initUnit(eGreatPersonUnit, iX, iY);
 	if(NULL == pGreatPeopleUnit)
 	{
@@ -30742,6 +30748,7 @@ void CvPlayer::createGreatGeneral(UnitTypes eGreatPersonUnit, int iX, int iY)
 //	--------------------------------------------------------------------------------
 void CvPlayer::createGreatAdmiral(UnitTypes eGreatPersonUnit, int iX, int iY)
 {
+	HumanizedJournal::Event(REPLAYEVENT_HumanizedGreatPerson, GetID(), eGreatPersonUnit, iX, iY);
 	CvUnit* pGreatPeopleUnit = initUnit(eGreatPersonUnit, iX, iY);
 	if(NULL == pGreatPeopleUnit)
 	{
@@ -34482,7 +34489,7 @@ bool CancelActivePlayerEndTurn()
 
 	if(kActivePlayer.isLocalPlayer() && kActivePlayer.isEndTurn())
 	{
-		if (gDLL->sendTurnUnready())	// This will see if we can actually do the unready, sometimes you can't in MP games.
+		if (HumanizedJournal::SendTurnUnready())	// This will see if we can actually do the unready, sometimes you can't in MP games.
 		{
 			kActivePlayer.setEndTurn(false);
 			return true;

@@ -9,6 +9,7 @@
 #include "CvGameCoreDLLUtil.h" 
 #include "ICvDLLUserInterface.h" 
 #include "CvGameCoreUtils.h" 
+#include "HumanizedJournal.h"
 #include "CvInfosSerializationHelper.h" 
 #include "CvCitySpecializationAI.h"
 
@@ -452,6 +453,7 @@ bool CvGameTrade::CreateTradeRoute(CvCity* pOriginCity, CvCity* pDestCity, Domai
 
 	
 
+	HumanizedJournal::Event(REPLAYEVENT_HumanizedTradeRoute, pOriginCity->getOwner(), pOriginCity->plot()->GetPlotIndex(), pDestCity->plot()->GetPlotIndex(), eDomain, eConnectionType);
 	return true;
 }
 

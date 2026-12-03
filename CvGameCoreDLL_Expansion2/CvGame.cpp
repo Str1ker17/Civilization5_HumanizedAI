@@ -48,6 +48,7 @@
 #include "CvStringUtils.h"
 #include "CvBarbarians.h"
 #include "CvGoodyHuts.h"
+#include "HumanizedJournal.h"
 
 #include <sstream>
 
@@ -180,7 +181,9 @@ void CvGame::init(HandicapTypes eHandicap)
 
 	//--------------------------------
 	// Init saved data
+	eHandicap = HumanizedJournal::InitHandicap(eHandicap);
 	reset(eHandicap);
+	HumanizedJournal::Start(eHandicap);
 
 	//--------------------------------
 	// Init containers
@@ -899,7 +902,7 @@ void CvGame::regenerateMap()
 
 	GC.GetEngineUserInterface()->setCycleSelectionCounter(1);
 
-	gDLL->AutoSave(true);
+	HumanizedJournal::AutoSave(true);
 }
 
 
@@ -940,6 +943,7 @@ void CvGame::DoGameStarted()
 	}
 
 	GET_PLAYER(getActivePlayer()).GetUnitCycler().Rebuild();
+	HumanizedJournal::GameStarted();
 }
 
 
@@ -1573,9 +1577,10 @@ void CvGame::assignStartingPlots()
 //	---------------------------------------------------------------------------
 void CvGame::update()
 {
+	HumanizedJournal::UpdateScope kJournalUpdate;
 	if(IsWaitingForBlockingInput())
 	{
-		if(!GC.GetEngineUserInterface()->isDiploActive())
+		if(!HumanizedJournal::IsDiploActive())
 		{
 			GET_PLAYER(m_eWaitDiploPlayer).doTurnPostDiplomacy();
 			SetWaitingForBlockingInput(NO_PLAYER);
@@ -1620,13 +1625,13 @@ void CvGame::update()
 
 			if(getTurnSlice() == 0 && !isPaused())
 			{
-				gDLL->AutoSave(true);
+				HumanizedJournal::AutoSave(true);
 			}
 
 			// If there are no active players, move on to the AI
 			if(getNumGameTurnActive() == 0)
 			{
-				if(gDLL->CanAdvanceTurn())
+				if(HumanizedJournal::CanAdvanceTurn())
 					doTurn();
 			}
 
@@ -1706,7 +1711,7 @@ void CvGame::CheckPlayerTurnDeactivate()
 
 						NET_MESSAGE_DEBUG_OSTR_ALWAYS("CheckPlayerTurnDeactivate() : auto-moves complete for " << kPlayer.getName());
 					}
-					else if(gDLL->HasReceivedTurnComplete(kPlayer.GetID()))
+					else if(HumanizedJournal::HasReceivedTurnComplete(kPlayer.GetID()))
 					{
 						bAutoMovesComplete = true;
 					}
@@ -1726,7 +1731,7 @@ void CvGame::CheckPlayerTurnDeactivate()
 						}
 						if (iI == iFirstAlivePlayer)  // save just before first player deactivation
 						{
-							gDLL->AutoSave(false, true);
+							HumanizedJournal::AutoSave(false, true);
 						}
 #endif
 						kPlayer.setTurnActive(false);
@@ -1767,7 +1772,7 @@ void CvGame::CheckPlayerTurnDeactivate()
 							}
 							else
 							{
-								if(!GC.GetEngineUserInterface()->isDiploActive())
+								if(!HumanizedJournal::IsDiploActive())
 								{
 									if(!isHotSeat() || kPlayer.isAlive() || !kPlayer.isHuman())		// If it is a hotseat game and the player is human and is dead, don't advance the player, we want them to get the defeat screen
 									{
@@ -2038,9 +2043,9 @@ bool CvGame::hasTurnTimerExpired(PlayerTypes playerID)
 					break;
 				}
 			}
-			if(isLocalPlayer && (!gDLL->allAICivsProcessedThisTurn() || !allUnitAIProcessed()) && ePausePlayer == NO_PLAYER)
+			if(isLocalPlayer && (!HumanizedJournal::AllAICivsProcessedThisTurn() || !allUnitAIProcessed()) && ePausePlayer == NO_PLAYER)
 #else
-			if(isLocalPlayer && (!gDLL->allAICivsProcessedThisTurn() || !allUnitAIProcessed()))
+			if(isLocalPlayer && (!HumanizedJournal::AllAICivsProcessedThisTurn() || !allUnitAIProcessed()))
 #endif
 			{//the turn timer doesn't doesn't start until all ai processing has been completed for this game turn.
 				resetTurnTimer(true);
@@ -2091,7 +2096,7 @@ bool CvGame::hasTurnTimerExpired(PlayerTypes playerID)
 					}
 				}
 
-				if((!curPlayer.isTurnActive() || gDLL->HasReceivedTurnComplete(playerID)) //Active player has finished their turn.
+				if((!curPlayer.isTurnActive() || HumanizedJournal::HasReceivedTurnComplete(playerID)) //Active player has finished their turn.
 					&& getNumSequentialHumans() > 1)	//or sequential turn mode
 				{//It's not our turn and there are sequential turn human players in the game.
 
@@ -2134,7 +2139,7 @@ bool CvGame::hasTurnTimerExpired(PlayerTypes playerID)
 #ifdef TURN_TIMER_PAUSE_BUTTON
 		else if(getElapsedGameTurns() > 0 && GC.getGame().m_bIsPaused)
 		{
-			if(!(isLocalPlayer && (!gDLL->allAICivsProcessedThisTurn() || !allUnitAIProcessed())))
+			if(!(isLocalPlayer && (!HumanizedJournal::AllAICivsProcessedThisTurn() || !allUnitAIProcessed())))
 			{
 				
 				// Has the turn expired?
@@ -2187,7 +2192,7 @@ void CvGame::updateTestEndTurn()
 	ICvUserInterface2* pkIface = GC.GetEngineUserInterface();
 	if(pkIface != NULL)
 	{
-		bool automaticallyEndTurns = (isGameMultiPlayer())? pkIface->IsMPAutoEndTurnEnabled() : pkIface->IsSPAutoEndTurnEnabled();
+		bool automaticallyEndTurns = (isGameMultiPlayer())? HumanizedJournal::IsMPAutoEndTurnEnabled() : pkIface->IsSPAutoEndTurnEnabled();
 		if(automaticallyEndTurns && s_unitMoveTurnSlice != 0)
 			automaticallyEndTurns = s_unitMoveTurnSlice + 10 < getTurnSlice();
 
@@ -2205,7 +2210,7 @@ void CvGame::updateTestEndTurn()
 			{
 				if(m_endTurnTimerSemaphore < 1)
 				{
-					if(pkIface->canEndTurn() && gDLL->allAICivsProcessedThisTurn() && allUnitAIProcessed() && !gDLL->HasSentTurnComplete())
+					if(HumanizedJournal::CanEndTurn() && HumanizedJournal::AllAICivsProcessedThisTurn() && allUnitAIProcessed() && !HumanizedJournal::HasSentTurnComplete())
 					{
 						activePlayer.GetPlayerAchievements().EndTurn();
 						gDLL->sendTurnComplete();
@@ -2291,7 +2296,7 @@ void CvGame::updateTestEndTurn()
 							}
 							else
 							{
-								if(!gDLL->HasSentTurnComplete() && gDLL->allAICivsProcessedThisTurn() && allUnitAIProcessed() && pkIface && pkIface->IsMPAutoEndTurnEnabled())
+								if(!HumanizedJournal::HasSentTurnComplete() && HumanizedJournal::AllAICivsProcessedThisTurn() && allUnitAIProcessed() && pkIface && HumanizedJournal::IsMPAutoEndTurnEnabled())
 								{
 									activePlayer.GetPlayerAchievements().EndTurn();
 									gDLL->sendTurnComplete();
@@ -2767,7 +2772,7 @@ void CvGame::selectionListGameNetMessage(int eMessage, int iData2, int iData3, i
 				{
 					CvPlayerAI& kPlayer = GET_PLAYER((PlayerTypes)i);
 					if (kPlayer.isHuman() && kPlayer.isAlive()) {
-						if (!gDLL->HasReceivedTurnComplete((PlayerTypes)i))
+						if (!HumanizedJournal::HasReceivedTurnComplete((PlayerTypes)i))
 							bAllComplete = false;
 					}
 				}
@@ -2860,7 +2865,7 @@ void CvGame::selectedCitiesGameNetMessage(int eMessage, int iData2, int iData3, 
 						{
 							CvPlayerAI& kPlayer = GET_PLAYER((PlayerTypes)i);
 							if (kPlayer.isHuman() && kPlayer.isAlive()) {
-								if (!gDLL->HasReceivedTurnComplete((PlayerTypes)i))
+								if (!HumanizedJournal::HasReceivedTurnComplete((PlayerTypes)i))
 									bAllComplete = false;
 							}
 						}
@@ -3540,7 +3545,7 @@ bool CvGame::canDoControl(ControlTypes eControl)
 
 	case CONTROL_ENDTURN:
 	case CONTROL_ENDTURN_ALT:
-		if(GC.GetEngineUserInterface()->canEndTurn() && !GC.GetEngineUserInterface()->isFocused())
+		if(HumanizedJournal::CanEndTurn() && !GC.GetEngineUserInterface()->isFocused())
 		{
 			return true;
 		}
@@ -3736,12 +3741,12 @@ void CvGame::doControl(ControlTypes eControl)
 
 	case CONTROL_ENDTURN:
 	case CONTROL_ENDTURN_ALT:
-		if(GC.GetEngineUserInterface()->canEndTurn() && gDLL->allAICivsProcessedThisTurn() && allUnitAIProcessed())
+		if(HumanizedJournal::CanEndTurn() && HumanizedJournal::AllAICivsProcessedThisTurn() && allUnitAIProcessed())
 		{
 			CvPlayerAI& kActivePlayer = GET_PLAYER(getActivePlayer());
 			if (!isNetworkMultiPlayer() && kActivePlayer.isHuman() && GC.GetPostTurnAutosaves())
 			{
-				gDLL->AutoSave(false, true);
+				HumanizedJournal::AutoSave(false, true);
 			}
 			kActivePlayer.GetPlayerAchievements().EndTurn();
 			gDLL->sendTurnComplete();
@@ -3753,7 +3758,7 @@ void CvGame::doControl(ControlTypes eControl)
 	case CONTROL_FORCEENDTURN:
 	{
 		EndTurnBlockingTypes eBlock = GET_PLAYER(getActivePlayer()).GetEndTurnBlockingType();
-		if(gDLL->allAICivsProcessedThisTurn() && allUnitAIProcessed() && (eBlock == NO_ENDTURN_BLOCKING_TYPE || eBlock == ENDTURN_BLOCKING_UNITS))
+		if(HumanizedJournal::AllAICivsProcessedThisTurn() && allUnitAIProcessed() && (eBlock == NO_ENDTURN_BLOCKING_TYPE || eBlock == ENDTURN_BLOCKING_UNITS))
 		{
 			CvPlayerAI& kActivePlayer = GET_PLAYER(getActivePlayer());
 			kActivePlayer.GetPlayerAchievements().EndTurn();
@@ -3977,6 +3982,8 @@ bool CvGame::IsForceEndingTurn() const
 //	--------------------------------------------------------------------------------
 void CvGame::SetForceEndingTurn(bool bValue)
 {
+	if(!HumanizedJournal::External(HumanizedJournal::HJC_SET_FORCE_ENDING_TURN, bValue))
+		return;
 	m_bForceEndingTurn = bValue;
 }
 
@@ -8088,7 +8095,7 @@ void CvGame::doTurn()
 
 	if(getAIAutoPlay())
 	{
-		gDLL->AutoSave(false);
+		HumanizedJournal::AutoSave(false);
 	}
 
 	// END OF TURN
@@ -8213,6 +8220,7 @@ void CvGame::doTurn()
 
 	incrementGameTurn();
 	incrementElapsedGameTurns();
+	HumanizedJournal::TurnStart();
 #ifdef AVOID_UNIT_SPLIT_MID_TURN
 	for (iI = 0; iI < MAX_PLAYERS; iI++)
 	{
@@ -8371,7 +8379,7 @@ void CvGame::doTurn()
 #ifndef AUTOSAVE_END_OF_TURN
 	if(isNetworkMultiPlayer())
 	{//autosave after doing a turn
-		gDLL->AutoSave(false);
+		HumanizedJournal::AutoSave(false);
 	}
 #endif
 
@@ -8799,7 +8807,7 @@ void CvGame::updateMoves()
 	int iLoop;
 	int iI;
 
-	static bool processPlayerAutoMoves = false;
+	bool& processPlayerAutoMoves = HumanizedJournal::ProcessPlayerAutoMoves();
 
 	// Process all AI first, then process players.
 	// Processing of the AI 'first' only occurs when the AI are activated first
@@ -8838,7 +8846,7 @@ void CvGame::updateMoves()
 	if(playersToProcess.empty())
 	{
 		SetLastTurnAICivsProcessed();
-		if(gDLL->allAICivsProcessedThisTurn())
+		if(HumanizedJournal::AllAICivsProcessedThisTurn())
 		{//everyone is finished processing the AI civs.
 			PlayerTypes eActivePlayer = getActivePlayer();
 			if(eActivePlayer != NO_PLAYER && CvPreGame::slotStatus(eActivePlayer) == SS_OBSERVER)
@@ -8990,7 +8998,7 @@ void CvGame::updateMoves()
 																									<< " AutoMission did not use up all movement points for " 
 																									<< pLoopUnit->getName() << " id=" << pLoopUnit->GetID());
 
-									if(player.isLocalPlayer() && gDLL->sendTurnUnready())
+									if(player.isLocalPlayer() && HumanizedJournal::SendTurnUnready())
 										player.setEndTurn(false);
 								}
 							}
@@ -9021,7 +9029,7 @@ void CvGame::updateMoves()
 									else
 									{
 										CvAssertMsg(GC.getGame().getActivePlayer() == player.GetID(), "slewis - We should not need to resolve ambiguous end turns for the AI or remotely.");
-										if(player.isLocalPlayer() && gDLL->sendTurnUnready())
+										if(player.isLocalPlayer() && HumanizedJournal::SendTurnUnready())
 											player.setEndTurn(false);
 									}
 								}
@@ -9080,7 +9088,7 @@ void CvGame::updateMoves()
 				}
 
 				// KWG: This code should go into CheckPlayerTurnDeactivate
-				if(!player.isEndTurn() && gDLL->HasReceivedTurnComplete(player.GetID()) && player.isHuman() /* && (isNetworkMultiPlayer() || (!isNetworkMultiPlayer() && player.GetID() != getActivePlayer())) */)
+				if(!player.isEndTurn() && HumanizedJournal::HasReceivedTurnComplete(player.GetID()) && player.isHuman() /* && (isNetworkMultiPlayer() || (!isNetworkMultiPlayer() && player.GetID() != getActivePlayer())) */)
 				{
 					if(!player.hasBusyUnitOrCity())
 					{
@@ -10847,6 +10855,11 @@ void CvGame::Read(FDataStream& kStream)
 		}
 	}
 
+	if(uiVersion >= 1003)
+		HumanizedJournal::Read(kStream);
+	else
+		HumanizedJournal::Reset();
+
 	//when loading from file, we need to reset m_lastTurnAICivsProcessed 
 	//so that updateMoves() can turn active players after loading an autosave in simultaneous turns multiplayer.
 	m_lastTurnAICivsProcessed = -1;
@@ -11072,6 +11085,8 @@ void CvGame::Write(FDataStream& kStream) const
 		long nilSize = 0;
 		kStream << nilSize;
 	}
+
+	HumanizedJournal::Write(kStream);
 }
 
 //	---------------------------------------------------------------------------

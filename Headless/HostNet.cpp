@@ -152,6 +152,11 @@ void HostNetDeliver()
 		Deliver(queue[i]);
 }
 
+const char* HostNetName(int iType)
+{
+	return (iType >= 0 && iType < NUM_NET_TYPES) ? s_aszNames[iType] : NULL;
+}
+
 void HostNetReport()
 {
 	for(int i = 0; i < NUM_NET_TYPES; i++)

@@ -17,6 +17,7 @@
 #include "CvLuaArea.h"
 #include "CvLuaMap.h"
 #include "CvLuaPlot.h"
+#include "../HumanizedJournal.h"
 
 #include "..\CvFractal.h"
 #include "..\CvMap.h"
@@ -343,7 +344,7 @@ int CvLuaMap::lRand(lua_State* L)
 {
 	const int max_num = luaL_checkinteger(L, 1);
 	const char* strLog = luaL_checkstring(L, 2);
-	const int rand_val = GC.getGame().getMapRandNum(max_num, strLog);
+	const int rand_val = HumanizedJournal::LuaRand(1, max_num, strLog);
 
 	lua_pushinteger(L, rand_val);
 	return 1;

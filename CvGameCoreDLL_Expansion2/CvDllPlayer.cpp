@@ -6,6 +6,7 @@
 	All rights reserved. 
 	------------------------------------------------------------------------------------------------------- */
 #include "CvGameCoreDLLPCH.h"
+#include "HumanizedJournal.h"
 #include "CvDllPlayer.h"
 #include "CvDllContext.h"
 #include "CvDllDealAI.h"
@@ -202,6 +203,7 @@ bool CvDllPlayer::IsTurnActive() const
 //------------------------------------------------------------------------------
 void CvDllPlayer::SetTurnActive(bool bNewValue, bool bDoTurn)
 {
+	HUMANIZED_JOURNAL_COMMAND(HumanizedJournal::HJC_SET_TURN_ACTIVE, m_pPlayer->GetID(), bNewValue, bDoTurn);
 	m_pPlayer->setTurnActive(bNewValue, bDoTurn);
 }
 //------------------------------------------------------------------------------
@@ -320,16 +322,19 @@ int CvDllPlayer::GetCityDistanceHighwaterMark() const
 //------------------------------------------------------------------------------
 void CvDllPlayer::Disconnected()
 {
+	HUMANIZED_JOURNAL_COMMAND(HumanizedJournal::HJC_DISCONNECTED, m_pPlayer->GetID());
 	m_pPlayer->disconnected();
 }
 //------------------------------------------------------------------------------
 void CvDllPlayer::Reconnected()
 {
+	HUMANIZED_JOURNAL_COMMAND(HumanizedJournal::HJC_RECONNECTED, m_pPlayer->GetID());
 	m_pPlayer->reconnected();
 }
 //------------------------------------------------------------------------------
 void CvDllPlayer::SetBusyUnitUpdatesRemaining(int iUpdateCount)
 {
+	HUMANIZED_JOURNAL_COMMAND(HumanizedJournal::HJC_BUSY_UNIT_UPDATES, m_pPlayer->GetID(), iUpdateCount);
 	m_pPlayer->setBusyUnitUpdatesRemaining(iUpdateCount);
 }
 //------------------------------------------------------------------------------
@@ -410,6 +415,7 @@ bool CvDllPlayer::AddDiplomacyRequest(PlayerTypes ePlayerID, DiploUIStateTypes e
 //------------------------------------------------------------------------------
 void CvDllPlayer::ActiveDiplomacyRequestComplete()
 {
+	HUMANIZED_JOURNAL_COMMAND(HumanizedJournal::HJC_DIPLO_REQUEST_COMPLETE, m_pPlayer->GetID());
 	m_pPlayer->GetDiplomacyRequests()->ActiveRequestComplete();
 }
 //------------------------------------------------------------------------------

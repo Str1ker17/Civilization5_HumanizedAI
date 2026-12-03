@@ -833,9 +833,11 @@ protected:
 
 	void testExtendedGame();
 
+public:
 	bool IsForceEndingTurn() const;
 	void SetForceEndingTurn(bool bValue);
 
+protected:
 	void DoCacheMapScoreMod();
 
 	void doTurn();
@@ -983,6 +985,17 @@ enum ReplayEventTypes
 	REPLAYEVENT_RouteChanged,
 	REPLAYEVENT_TileOwnerChanged,
 	REPLAYEVENT_YieldChanged,
+	REPLAYEVENT_HumanizedPolicy,
+	REPLAYEVENT_HumanizedResearch,
+	REPLAYEVENT_HumanizedProduction,
+	REPLAYEVENT_HumanizedPurchase,
+	REPLAYEVENT_HumanizedPlotBought,
+	REPLAYEVENT_HumanizedReligion,
+	REPLAYEVENT_HumanizedGreatPerson,
+	REPLAYEVENT_HumanizedWar,
+	REPLAYEVENT_HumanizedCityAcquired,
+	REPLAYEVENT_HumanizedGoldenAge,
+	REPLAYEVENT_HumanizedTradeRoute,
 
 	NUM_REPLAYEVENTS
 };

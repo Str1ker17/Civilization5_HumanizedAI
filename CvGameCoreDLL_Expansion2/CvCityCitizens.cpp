@@ -6,6 +6,7 @@
 	All rights reserved. 
 	------------------------------------------------------------------------------------------------------- */
 #include "CvGameCoreDLLPCH.h"
+#include "HumanizedJournal.h"
 #include "ICvDLLUserInterface.h"
 #include "CvGameCoreUtils.h"
 #include "CvCitySpecializationAI.h"
@@ -2513,6 +2514,7 @@ void CvCityCitizens::DoSpawnGreatPerson(UnitTypes eUnit, bool bIncrementCount, b
 
 	if (eUnit == NO_UNIT)
 		return;	// Better than crashing.
+	HumanizedJournal::Event(REPLAYEVENT_HumanizedGreatPerson, GetCity()->getOwner(), eUnit, GetCity()->getX(), GetCity()->getY());
 
 	// If it's the active player then show the popup
 	if(GetCity()->getOwner() == GC.getGame().getActivePlayer())
