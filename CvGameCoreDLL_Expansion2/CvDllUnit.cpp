@@ -6,6 +6,7 @@
 	All rights reserved. 
 	------------------------------------------------------------------------------------------------------- */
 #include "CvGameCoreDLLPCH.h"
+#include "HumanizedJournal.h"
 #include "CvDllUnit.h"
 #include "CvDllContext.h"
 #include "CvDllMissionData.h"
@@ -271,6 +272,7 @@ CvString CvDllUnit::GetName() const
 //------------------------------------------------------------------------------
 void CvDllUnit::DoCommand(CommandTypes eCommand, int iData1, int iData2)
 {
+	HUMANIZED_JOURNAL_COMMAND(HumanizedJournal::HJC_UNIT_DO_COMMAND, m_pUnit->getOwner(), m_pUnit->GetID(), eCommand, iData1, iData2);
 	m_pUnit->doCommand(eCommand, iData1, iData2);
 }
 //------------------------------------------------------------------------------

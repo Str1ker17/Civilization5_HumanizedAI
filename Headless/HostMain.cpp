@@ -8,6 +8,12 @@
 #include "HostSaveFile.h"
 
 typedef ICvGameContext1* (*DllGetGameContextFn)();
+typedef unsigned int (*JournalReplayBeginFn)(const unsigned char*, unsigned int);
+typedef unsigned int (*JournalBytesFn)(unsigned char*, unsigned int);
+typedef unsigned int (*JournalInitialFn)(unsigned char*, unsigned int, unsigned int*);
+typedef int (*JournalReplayStateFn)(int*);
+typedef void (*JournalReplayResumeFn)();
+typedef int (*JournalSnapshotWantedFn)(int*, int*);
 
 static FILE* g_pLog = NULL;
 static std::map<std::string, int> g_stubCalls;
@@ -22,6 +28,11 @@ static bool g_bInitialSaved = false;
 static bool g_bAutoSaveSerialize = true;
 static std::string g_strInitialSave;
 static bool g_abTurnComplete[MAX_PLAYERS];
+static int g_iDiploCountdown = 0;
+static JournalSnapshotWantedFn g_pfnSnapshotWanted = NULL;
+static bool g_bKeepAutoSaves = false;
+static int g_iAutoSaveTurn = -1;
+static int g_iAutoSaveIndex = 0;
 
 void HLog(const char* szFormat, ...)
 {
@@ -182,7 +193,7 @@ public:
 	int getMillisecsPerTurn() { return 0; }
 	float getSecsPerTurn() { return 0.0f; }
 	int getTurnsPerSecond() { return 0; }
-	int getTurnsPerMinute() { return 0; }
+	int getTurnsPerMinute() { return 1; }
 	bool CanAdvanceTurn() { return true; }
 	void openSlot(PlayerTypes) {}
 	void closeSlot(PlayerTypes) {}
@@ -204,6 +215,23 @@ public:
 	void LoadGame() {}
 	void AutoSave(bool bInitial, bool)
 	{
+		int iUpdate = 0;
+		int iCall = 0;
+		if(g_bKeepAutoSaves && !bInitial)
+		{
+			const int iTurn = g_pGame->GetGameTurn();
+			g_iAutoSaveIndex = (iTurn == g_iAutoSaveTurn) ? g_iAutoSaveIndex + 1 : 0;
+			g_iAutoSaveTurn = iTurn;
+			char szAuto[64];
+			sprintf_s(szAuto, "auto-%d-%d.Civ5Save", iTurn, g_iAutoSaveIndex);
+			HostSaveFileWrite(szAuto, g_pContext, g_pGame, g_pPreGame);
+		}
+		if(g_pfnSnapshotWanted && g_pfnSnapshotWanted(&iUpdate, &iCall))
+		{
+			char szName[64];
+			sprintf_s(szName, "snap-%d-%d.Civ5Save", iUpdate, iCall);
+			HostSaveFileWrite(szName, g_pContext, g_pGame, g_pPreGame);
+		}
 		if(!bInitial || g_bInitialSaved || !g_bAutoSaveSerialize)
 			return;
 		g_bInitialSaved = true;
@@ -260,7 +288,7 @@ public:
 	void NotifySpecificAILeaderInGame(PlayerTypes) {}
 	void GameplayWarStateChanged(TeamTypes, TeamTypes, bool) {}
 	void DoClearDiplomacyTradeTable() {}
-	void GameplayDiplomacyAILeaderMessage(PlayerTypes, DiploUIStateTypes, const char*, LeaderheadAnimationTypes, int) {}
+	void GameplayDiplomacyAILeaderMessage(PlayerTypes, DiploUIStateTypes, const char*, LeaderheadAnimationTypes, int) { g_iDiploCountdown = 3; }
 	void GameplayMetTeam(TeamTypes, TeamTypes) {}
 	void NetMessageDebug(const std::string&) const {}
 	void endTurnTimerLength(float) {}
@@ -444,6 +472,11 @@ protected:
 static HostEngine g_engine;
 static HostUI g_ui;
 
+void HostTurnComplete()
+{
+	g_engine.sendTurnComplete();
+}
+
 struct Options
 {
 	std::string strGame;
@@ -463,6 +496,13 @@ struct Options
 	std::string strSave;
 	std::string strResave;
 	std::string strResaveRaw;
+	std::string strLua;
+	std::string strHuman;
+	std::string strFakeHuman;
+	std::string strReplay;
+	std::string strJournalOut;
+	int iReloadTurn;
+	std::string strReloadFile;
 	int iSaveTurn;
 	bool bSaveAtEnd;
 	bool bKeepHumans;
@@ -723,11 +763,11 @@ static void SetupPreGame(const Options& o)
 	g_pPreGame->SetGameOption("GAMEOPTION_QUICK_COMBAT", 1);
 	g_pPreGame->SetGameOption("GAMEOPTION_QUICK_MOVEMENT", 1);
 
-	g_pPreGame->setSlotStatus((PlayerTypes)0, SS_OBSERVER);
+	g_pPreGame->setSlotStatus((PlayerTypes)0, o.strHuman.empty() ? SS_OBSERVER : SS_TAKEN);
 	g_pPreGame->setSlotClaim((PlayerTypes)0, SLOTCLAIM_ASSIGNED);
 	g_pPreGame->setPlayable((PlayerTypes)0, true);
 	g_pPreGame->setTeamType((PlayerTypes)0, (TeamTypes)0);
-	g_pPreGame->setCivilization((PlayerTypes)0, NO_CIVILIZATION);
+	g_pPreGame->setCivilization((PlayerTypes)0, o.strHuman.empty() ? NO_CIVILIZATION : (CivilizationTypes)InfoType(o.strHuman));
 	g_pPreGame->setLeaderHead((PlayerTypes)0, NO_LEADER);
 	g_pPreGame->setActivePlayer((PlayerTypes)0);
 
@@ -758,6 +798,46 @@ static void SetupPreGame(const Options& o)
 	g_pPreGame->closeInactiveSlots();
 }
 
+static bool StartNewGame()
+{
+	g_pGame->Init((HandicapTypes)g_pContext->GetSTANDARD_HANDICAP());
+	DumpPreGame("CvGame::init");
+	ChooseCivsLeadersMinors();
+	if(!g_pGame->Init2())
+	{
+		HLog("Init2 failed\n");
+		return false;
+	}
+	DumpPreGame("Init2 end");
+	for(int i = 0; i < MAX_PLAYERS; i++)
+	{
+		ICvPlayer1* pPlayer = g_pGame->GetPlayer((PlayerTypes)i);
+		if(pPlayer)
+		{
+			pPlayer->LaterInit();
+			delete pPlayer;
+		}
+	}
+	ICvMap1* pMap = g_pContext->GetMap();
+	g_pGame->InitTacticalAnalysisMap(pMap->NumPlots());
+	HLog("map %dx%d plots %d\n", pMap->GetGridWidth(), pMap->GetGridHeight(), pMap->NumPlots());
+	delete pMap;
+	return true;
+}
+
+static bool ReadFileBytes(const std::string& strPath, std::vector<unsigned char>& data)
+{
+	FILE* f = fopen(strPath.c_str(), "rb");
+	if(!f)
+		return false;
+	unsigned char buf[65536];
+	size_t n;
+	while((n = fread(buf, 1, sizeof(buf), f)) > 0)
+		data.insert(data.end(), buf, buf + n);
+	fclose(f);
+	return true;
+}
+
 static bool CopyFileTo(const std::string& from, const std::string& to)
 {
 	return CopyFileA(from.c_str(), to.c_str(), FALSE) != FALSE;
@@ -765,7 +845,7 @@ static bool CopyFileTo(const std::string& from, const std::string& to)
 
 static void Usage()
 {
-	fprintf(stderr, "usage: Headless.exe --game DIR --dll FILE --db FILE --locdb FILE --cache DIR [--seed N] [--turns N] [--map SCRIPT] [--worldsize T] [--speed T] [--handicap T] [--civs A,B] [--minors N] [--options \"O=1 ...\"] [--mistakes 1=H,...] [--lang ru_RU] [--load FILE] [--resave FILE] [--resave-raw FILE] [--save FILE] [--save-turn N] [--save-at start|end] [--keep-humans] [--keep-game-type] [--initial-save FILE]\n");
+	fprintf(stderr, "usage: Headless.exe --game DIR --dll FILE --db FILE --locdb FILE --cache DIR [--seed N] [--turns N] [--map SCRIPT] [--worldsize T] [--speed T] [--handicap T] [--civs A,B] [--minors N] [--options \"O=1 ...\"] [--mistakes 1=H,...] [--lang ru_RU] [--load FILE] [--resave FILE] [--resave-raw FILE] [--save FILE] [--save-turn N] [--save-at start|end] [--keep-humans] [--keep-game-type] [--initial-save FILE] [--lua FILE] [--human CIV] [--fake-human FILE] [--replay FILE] [--journal-out FILE] [--autosaves] [--reload-at TURN[:FILE]]\n");
 }
 
 int main(int argc, char** argv)
@@ -789,6 +869,7 @@ int main(int argc, char** argv)
 	o.bSaveAtEnd = false;
 	o.bKeepHumans = false;
 	o.bKeepGameType = false;
+	o.iReloadTurn = -1;
 	for(int i = 1; i < argc; i++)
 	{
 		std::string a = argv[i];
@@ -823,6 +904,19 @@ int main(int argc, char** argv)
 		else if(a == "--keep-humans") { o.bKeepHumans = true; }
 		else if(a == "--keep-game-type") { o.bKeepGameType = true; }
 		else if(a == "--initial-save") { g_strInitialSave = v; i++; }
+		else if(a == "--lua") { o.strLua = v; i++; }
+		else if(a == "--human") { o.strHuman = v; i++; }
+		else if(a == "--fake-human") { o.strFakeHuman = v; i++; }
+		else if(a == "--replay") { o.strReplay = v; i++; }
+		else if(a == "--journal-out") { o.strJournalOut = v; i++; }
+		else if(a == "--autosaves") { g_bKeepAutoSaves = true; }
+		else if(a == "--reload-at")
+		{
+			o.iReloadTurn = atoi(v);
+			const char* szColon = strchr(v, ':');
+			o.strReloadFile = szColon ? szColon + 1 : "";
+			i++;
+		}
 		else { Usage(); return 2; }
 	}
 	if(o.strGame.empty() || o.strDll.empty() || o.strDb.empty() || o.strCache.empty())
@@ -863,6 +957,22 @@ int main(int argc, char** argv)
 		return 1;
 	}
 	ICvGameContext3* pContext3 = g_pContext->QueryInterface<ICvGameContext3>();
+	JournalReplayBeginFn pfnReplayBegin = NULL;
+	JournalBytesFn pfnPreGame = (JournalBytesFn)GetProcAddress(hDll, "HumanizedJournalPreGame");
+	JournalBytesFn pfnExport = (JournalBytesFn)GetProcAddress(hDll, "HumanizedJournalExport");
+	JournalReplayStateFn pfnReplayState = (JournalReplayStateFn)GetProcAddress(hDll, "HumanizedJournalReplayState");
+	JournalReplayResumeFn pfnReplayResume = (JournalReplayResumeFn)GetProcAddress(hDll, "HumanizedJournalReplayResume");
+	JournalInitialFn pfnInitial = (JournalInitialFn)GetProcAddress(hDll, "HumanizedJournalInitial");
+	if(!o.strReplay.empty())
+	{
+		pfnReplayBegin = (JournalReplayBeginFn)GetProcAddress(hDll, "HumanizedJournalReplayBegin");
+		if(!pfnReplayBegin || !pfnPreGame || !pfnReplayState || !pfnReplayResume)
+		{
+			HLog("dll %s has no journal replay\n", o.strDll.c_str());
+			return 1;
+		}
+		g_pfnSnapshotWanted = (JournalSnapshotWantedFn)GetProcAddress(hDll, "HumanizedJournalSnapshotWanted");
+	}
 	HLog("dll %s version %s\n", o.strDll.c_str(), g_pContext->GetDLLVersion());
 
 	Database::Connection* pDb = new Database::Connection();
@@ -907,7 +1017,7 @@ int main(int argc, char** argv)
 	const double t1 = Now();
 	HLog("database ready %.2fs\n", t1 - t0);
 
-	if((!o.strLoad.empty() || !o.strSave.empty() || !g_strInitialSave.empty()) && !HostSaveFileInit(o.strGame))
+	if(!HostSaveFileInit(o.strGame))
 		return 1;
 	if(!o.strLoad.empty())
 	{
@@ -924,33 +1034,61 @@ int main(int argc, char** argv)
 		HLog("map %dx%d plots %d\n", pMap->GetGridWidth(), pMap->GetGridHeight(), pMap->NumPlots());
 		delete pMap;
 	}
+	else if(pfnReplayBegin)
+	{
+		std::vector<unsigned char> journal;
+		if(!ReadFileBytes(o.strReplay, journal) || journal.empty())
+		{
+			HLog("cannot read journal %s\n", o.strReplay.c_str());
+			return 1;
+		}
+		unsigned int uiRecords = pfnReplayBegin(&journal[0], (unsigned int)journal.size());
+		std::vector<unsigned char> pregame(pfnPreGame(NULL, 0));
+		if(!uiRecords || pregame.empty())
+		{
+			HLog("journal %s: %u records, pregame %u bytes\n", o.strReplay.c_str(), uiRecords, (unsigned int)pregame.size());
+			return 1;
+		}
+		pfnPreGame(&pregame[0], (unsigned int)pregame.size());
+		unsigned int uiInitialPreGame = 0;
+		std::vector<unsigned char> initial(pfnInitial ? pfnInitial(NULL, 0, &uiInitialPreGame) : 0);
+		if(!initial.empty())
+			pfnInitial(&initial[0], (unsigned int)initial.size(), &uiInitialPreGame);
+		HLog("replay %s: %u records, pregame %u bytes, initial state %u bytes\n", o.strReplay.c_str(), uiRecords, (unsigned int)pregame.size(), (unsigned int)initial.size());
+		if(!initial.empty())
+		{
+			if(!HostReadPreGame(g_pPreGame, &initial[0], uiInitialPreGame))
+			{
+				HLog("initial pregame data truncated\n");
+				return 1;
+			}
+			std::vector<unsigned char> body(initial.begin() + uiInitialPreGame, initial.end());
+			if(!HostSaveFileWriteBody("initial.Civ5Save", g_pContext, g_pPreGame, body))
+				return 1;
+			HostSaveLoadOptions kInitial;
+			kInitial.bHumansToAI = false;
+			kInitial.bForceSinglePlayer = false;
+			if(!HostSaveFileLoad("initial.Civ5Save", g_pContext, g_pGame, g_pPreGame, kInitial))
+				return 1;
+			DumpPreGame("journal initial state");
+		}
+		else
+		{
+			if(!HostReadPreGame(g_pPreGame, &pregame[0], (unsigned int)pregame.size()))
+			{
+				HLog("pregame data truncated\n");
+				return 1;
+			}
+			DumpPreGame("journal");
+			if(!StartNewGame())
+				return 1;
+		}
+	}
 	else
 	{
 		SetupPreGame(o);
-		g_pGame->Init((HandicapTypes)g_pContext->GetSTANDARD_HANDICAP());
-		DumpPreGame("CvGame::init");
-		ChooseCivsLeadersMinors();
-		if(!g_pGame->Init2())
-		{
-			HLog("Init2 failed\n");
+		if(!StartNewGame())
 			return 1;
-		}
-		DumpPreGame("Init2 end");
-		for(int i = 0; i < MAX_PLAYERS; i++)
-		{
-			ICvPlayer1* pPlayer = g_pGame->GetPlayer((PlayerTypes)i);
-			if(pPlayer)
-			{
-				pPlayer->LaterInit();
-				delete pPlayer;
-			}
-		}
-		{
-			ICvMap1* pMap = g_pContext->GetMap();
-			g_pGame->InitTacticalAnalysisMap(pMap->NumPlots());
-			HLog("map %dx%d plots %d\n", pMap->GetGridWidth(), pMap->GetGridHeight(), pMap->NumPlots());
-			delete pMap;
-		}
 	}
 	if(o.bGraphics)
 	{
@@ -979,7 +1117,25 @@ int main(int argc, char** argv)
 		std::string lua = "local h = GameInfo.HandicapInfos['" + mistakes[i].substr(eq + 1) + "']; local p = Players[" + mistakes[i].substr(0, eq) + "]; if h and p and p.SetMistakeHandicap then p:SetMistakeHandicap(h.ID) end";
 		HostLuaRun(lua.c_str());
 	}
+	if(!o.strLua.empty())
+	{
+		std::string strCode = "dofile([[" + o.strLua + "]])";
+		if(!HostLuaRun(strCode.c_str()))
+			return 1;
+		if(o.iTurns <= g_pGame->GetGameTurn())
+		{
+			HostExportsFlushLogs();
+			fflush(NULL);
+			TerminateProcess(GetCurrentProcess(), 0);
+		}
+	}
 	g_pGame->SetPausePlayer(NO_PLAYER);
+	if(!o.strFakeHuman.empty())
+	{
+		std::string strCode = "dofile([[" + o.strFakeHuman + "]])";
+		if(!HostLuaRun(strCode.c_str()))
+			return 1;
+	}
 	const double t2 = Now();
 	HLog("game started %.2fs\n", t2 - t1);
 
@@ -995,7 +1151,68 @@ int main(int argc, char** argv)
 			HostNetDeliver();
 		iUpdates++;
 		iTurnUpdates++;
+		if(pfnReplayBegin)
+		{
+			int aiInfo[11];
+			const int iState = pfnReplayState(aiInfo);
+			if(iState == 1)
+			{
+				HLog("replay finished: update %d of %d, injected %d, left %d, dropped %d, missed queries %d, late %d, first divergence turn %d\n",
+				     aiInfo[0], aiInfo[1], aiInfo[3], aiInfo[4], aiInfo[5], aiInfo[6], aiInfo[7], aiInfo[2]);
+				break;
+			}
+			if(iState == 2)
+			{
+				char szName[64];
+				if(aiInfo[9] == 1)
+					sprintf_s(szName, "snap-%d-%d.Civ5Save", aiInfo[8], aiInfo[10]);
+				else
+				{
+					sprintf_s(szName, "reload-%d.Civ5Save", aiInfo[0]);
+					HostSaveFileWrite(szName, g_pContext, g_pGame, g_pPreGame);
+				}
+				HostSaveLoadOptions kReload;
+				kReload.bHumansToAI = false;
+				kReload.bForceSinglePlayer = false;
+				HLog("replay: load at update %d from %s (save at update %d, inside %d, autosave call %d)\n", aiInfo[0], szName, aiInfo[8], aiInfo[9], aiInfo[10]);
+				if(!HostSaveFileLoad(szName, g_pContext, g_pGame, g_pPreGame, kReload))
+					return 1;
+				g_pGame->DoGameStarted();
+				pfnReplayResume();
+			}
+		}
+		else if(!o.strFakeHuman.empty())
+		{
+			if(g_iDiploCountdown > 0 && --g_iDiploCountdown == 0)
+			{
+				ICvPlayer1* pPlayer = g_pGame->GetPlayer(g_pGame->GetActivePlayer());
+				if(pPlayer)
+				{
+					pPlayer->ActiveDiplomacyRequestComplete();
+					delete pPlayer;
+				}
+			}
+			HostLuaRun("HostFakeHuman()");
+		}
 		int iTurn = g_pGame->GetGameTurn();
+		if(!pfnReplayBegin && o.iReloadTurn >= 0 && iTurn == o.iReloadTurn)
+		{
+			std::string strFile = o.strReloadFile;
+			if(strFile.empty())
+			{
+				strFile = "reload.Civ5Save";
+				HostSaveFileWrite(strFile, g_pContext, g_pGame, g_pPreGame);
+			}
+			HostSaveLoadOptions kReload;
+			kReload.bHumansToAI = false;
+			kReload.bForceSinglePlayer = false;
+			HLog("reload at turn %d from %s\n", iTurn, strFile.c_str());
+			if(!HostSaveFileLoad(strFile, g_pContext, g_pGame, g_pPreGame, kReload))
+				return 1;
+			g_pGame->DoGameStarted();
+			o.iReloadTurn = -1;
+			iTurn = g_pGame->GetGameTurn();
+		}
 		if(iTurn != iLastTurn)
 		{
 			double t = Now();
@@ -1017,15 +1234,33 @@ int main(int argc, char** argv)
 					break;
 			}
 		}
-		if(iTurn >= o.iTurns || g_pGame->GetGameState() != GAMESTATE_ON)
+		if(!pfnReplayBegin && (iTurn >= o.iTurns || g_pGame->GetGameState() != GAMESTATE_ON))
 			break;
-		if(iTurnUpdates > 100000)
+		if(!pfnReplayBegin && iTurnUpdates > 100000)
 		{
 			HLog("stuck at turn %d\n", iTurn);
 			break;
 		}
 	}
 	const double t3 = Now();
+	if(g_pGame->GetGameState() != GAMESTATE_ON)
+		HLog("game over turn %d state %d winner team %d victory %d\n", g_pGame->GetGameTurn(), (int)g_pGame->GetGameState(), (int)g_pGame->GetWinner(), (int)g_pGame->GetVictory());
+	if(!o.strJournalOut.empty() && pfnExport)
+	{
+		std::vector<unsigned char> journal(pfnExport(NULL, 0));
+		if(!journal.empty())
+			pfnExport(&journal[0], (unsigned int)journal.size());
+		FILE* f = fopen(o.strJournalOut.c_str(), "wb");
+		if(f)
+		{
+			if(!journal.empty())
+				fwrite(&journal[0], 1, journal.size(), f);
+			fclose(f);
+		}
+		HLog("journal %u bytes to %s\n", (unsigned int)journal.size(), o.strJournalOut.c_str());
+	}
+	if(pfnReplayBegin && !o.strSave.empty())
+		HostSaveFileWrite(o.strSave, g_pContext, g_pGame, g_pPreGame);
 	HLog("dll allocations %u\n", HostMemHookCount());
 	HLog("done turn %d updates %d total %.2fs (init %.2fs, start %.2fs, turns %.2fs)\n", g_pGame->GetGameTurn(), iUpdates,
 	     t3 - t0, t1 - t0, t2 - t1, t3 - t2);

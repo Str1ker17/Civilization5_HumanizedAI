@@ -6,6 +6,7 @@
 	All rights reserved. 
 	------------------------------------------------------------------------------------------------------- */
 #include "CvGameCoreDLLPCH.h"
+#include "HumanizedJournal.h"
 #include "CvGameCoreDLLUtil.h"
 #include "CvPolicyAI.h"
 #include "CvFlavorManager.h"
@@ -2873,6 +2874,8 @@ void CvPlayerPolicies::SetPolicy(PolicyTypes eIndex, bool bNewValue)
 	CvAssertMsg(eIndex >= 0, "eIndex is expected to be non-negative (invalid Index)");
 	CvAssertMsg(eIndex < m_pPolicies->GetNumPolicies(), "eIndex is expected to be within maximum bounds (invalid Index)");
 
+	if(bNewValue && !HasPolicy(eIndex))
+		HumanizedJournal::Event(REPLAYEVENT_HumanizedPolicy, m_pPlayer->GetID(), eIndex, 0);
 	CvPolicyEntry* pkPolicyInfo = GC.getPolicyInfo(eIndex);
 	if(pkPolicyInfo == NULL)
 		return;
@@ -3896,6 +3899,8 @@ void CvPlayerPolicies::SetPolicyBranchUnlocked(PolicyBranchTypes eBranchType, bo
 
 	if(IsPolicyBranchUnlocked(eBranchType) != bNewValue)
 	{
+		if(bNewValue)
+			HumanizedJournal::Event(REPLAYEVENT_HumanizedPolicy, m_pPlayer->GetID(), eBranchType, 1, bRevolution);
 		// Unlocked?
 		if (bNewValue)
 		{

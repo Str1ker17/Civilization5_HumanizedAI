@@ -1,5 +1,6 @@
 #include "HostPCH.h"
 #include "HostLua.h"
+#include "HostNet.h"
 
 void HLog(const char* szFormat, ...);
 
@@ -502,6 +503,21 @@ public:
 
 static HostScript s_script;
 
+static int l_HostNetSend(lua_State* L)
+{
+	int a[9];
+	for(int i = 0; i < 9; i++)
+		a[i] = (int)luaL_optinteger(L, 2 + i, 0);
+	HostNetQueue((HostNetType)luaL_checkint(L, 1), a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], luaL_optstring(L, 11, NULL));
+	return 0;
+}
+
+static int l_HostNetEndTurn(lua_State*)
+{
+	HostTurnComplete();
+	return 0;
+}
+
 ICvEngineScriptSystem1* HostLuaGetScriptSystem()
 {
 	return &s_script;
@@ -547,6 +563,20 @@ void HostLuaInit(const std::string& strGameDir, Database::Connection* pDb, ICvGa
 		{NULL, NULL}
 	};
 	RegisterTable(s_L, "DB", dbFuncs);
+	static const luaL_Reg netFuncs[] =
+	{
+		{"Send", l_HostNetSend},
+		{"EndTurn", l_HostNetEndTurn},
+		{NULL, NULL}
+	};
+	RegisterTable(s_L, "HostNet", netFuncs);
+	lua_newtable(s_L);
+	for(int i = 0; i < NUM_NET_TYPES; i++)
+	{
+		lua_pushinteger(s_L, i);
+		lua_setfield(s_L, -2, HostNetName(i));
+	}
+	lua_setglobal(s_L, "HostNetType");
 }
 
 bool HostLuaRun(const char* szCode)

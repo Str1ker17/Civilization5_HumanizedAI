@@ -7,6 +7,7 @@
 	------------------------------------------------------------------------------------------------------- */
 
 #include "CvGameCoreDLLPCH.h"
+#include "HumanizedJournal.h"
 #include "CvGlobals.h"
 #include "CvCity.h"
 #include "CvArea.h"
@@ -9152,7 +9153,7 @@ void CvCity::DoJONSCultureLevelIncrease()
 			LuaSupport::CallHook(pkScriptSystem, "CityBoughtPlot", args.get(), bResult);
 		}
 #ifdef REPLAY_EVENTS
-		if (GET_PLAYER(getOwner()).isHuman())
+		if (GET_PLAYER(getOwner()).isHuman() || HumanizedJournal::IsEnabled())
 		{
 			std::vector<int> vArgs;
 			vArgs.push_back(plot()->GetPlotIndex());
@@ -13513,6 +13514,7 @@ void CvCity::BuyPlot(int iPlotX, int iPlotY)
 	{
 		return;
 	}
+	HumanizedJournal::Event(REPLAYEVENT_HumanizedPlotBought, getOwner(), plot()->GetPlotIndex(), pPlot->GetPlotIndex(), GetBuyPlotCost(iPlotX, iPlotY));
 
 	int iCost = GetBuyPlotCost(iPlotX, iPlotY);
 	CvPlayer& thisPlayer = GET_PLAYER(getOwner());
@@ -13900,6 +13902,7 @@ void CvCity::clearOrderQueue()
 void CvCity::pushOrder(OrderTypes eOrder, int iData1, int iData2, bool bSave, bool bPop, bool bAppend, bool bRush)
 {
 	VALIDATE_OBJECT
+	HumanizedJournal::Event(REPLAYEVENT_HumanizedProduction, getOwner(), plot()->GetPlotIndex(), eOrder, iData1, bAppend, bRush);
 	OrderData order;
 	bool bValid;
 
@@ -14110,7 +14113,7 @@ void CvCity::popOrder(int iNum, bool bFinish, bool bChoose)
 					LuaSupport::CallHook(pkScriptSystem, "CityTrained", args.get(), bResult);
 				}
 #ifdef REPLAY_EVENTS
-				if (kOwner.isHuman())
+				if (kOwner.isHuman() || HumanizedJournal::IsEnabled())
 				{
 					std::vector<int> vArgs;
 					vArgs.push_back(plot()->GetPlotIndex());
@@ -14189,7 +14192,7 @@ void CvCity::popOrder(int iNum, bool bFinish, bool bChoose)
 					LuaSupport::CallHook(pkScriptSystem, "CityConstructed", args.get(), bScriptResult);
 				}
 #ifdef REPLAY_EVENTS
-				if (kOwner.isHuman())
+				if (kOwner.isHuman() || HumanizedJournal::IsEnabled())
 				{
 					std::vector<int> vArgs;
 					vArgs.push_back(plot()->GetPlotIndex());
@@ -15355,6 +15358,7 @@ bool CvCity::IsCanPurchase(bool bTestPurchaseCost, bool bTestTrainable, UnitType
 void CvCity::Purchase(UnitTypes eUnitType, BuildingTypes eBuildingType, ProjectTypes eProjectType, YieldTypes ePurchaseYield)
 {
 	VALIDATE_OBJECT
+	HumanizedJournal::Event(REPLAYEVENT_HumanizedPurchase, getOwner(), plot()->GetPlotIndex(), ePurchaseYield, eUnitType, eBuildingType, eProjectType);
 
 	CvPlayer& kPlayer = GET_PLAYER(getOwner());
 
@@ -15965,7 +15969,7 @@ void CvCity::doGrowth()
 			changeFood(-(std::max(0, (growthThreshold() - getFoodKept()))));
 			changePopulation(1);
 #ifdef REPLAY_EVENTS
-			if (GET_PLAYER(getOwner()).isHuman())
+			if (GET_PLAYER(getOwner()).isHuman() || HumanizedJournal::IsEnabled())
 			{
 				std::vector<int> vArgs;
 				vArgs.push_back(plot()->GetPlotIndex());
@@ -16001,7 +16005,7 @@ void CvCity::doGrowth()
 		{
 			changePopulation(-1);
 #ifdef REPLAY_EVENTS
-			if (GET_PLAYER(getOwner()).isHuman())
+			if (GET_PLAYER(getOwner()).isHuman() || HumanizedJournal::IsEnabled())
 			{
 				std::vector<int> vArgs;
 				vArgs.push_back(plot()->GetPlotIndex());

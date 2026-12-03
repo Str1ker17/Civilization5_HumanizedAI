@@ -24,6 +24,7 @@
 #include "../CvGame.h"
 #include "../CvGameCoreUtils.h"
 #include "../CvInternalGameCoreUtils.h"
+#include "../HumanizedJournal.h"
 #include "../CvGameTextMgr.h"
 #include "../CvReplayMessage.h"
 
@@ -1542,7 +1543,7 @@ int CvLuaGame::lRand(lua_State* L)
 {
 	const int max_num = luaL_checkinteger(L, 1);
 	const char* strLog = luaL_checkstring(L, 2);
-	const int rand_val = GetInstance()->getJonRand().get(max_num, strLog);
+	const int rand_val = HumanizedJournal::LuaRand(0, max_num, strLog);
 
 	lua_pushinteger(L, rand_val);
 	return 1;
