@@ -1,0 +1,6 @@
+local x, y = Arena.Setup(4)
+Arena.Unit(2, "UNIT_SWORDSMAN", { x, y }, 0, "target")
+Arena.Unit(2, "UNIT_SWORDSMAN", Arena.Step(x, y, { DirectionTypes.DIRECTION_EAST, 1 }), 0, "target")
+Arena.Unit(1, "UNIT_CHINESE_CHUKONU", Arena.Step(x, y, { DirectionTypes.DIRECTION_WEST, 3 }), 0, "chukonu")
+Arena.Unit(1, "UNIT_CHINESE_CHUKONU", Arena.Step(x, y, { DirectionTypes.DIRECTION_WEST, 2 }, { DirectionTypes.DIRECTION_NORTHWEST, 1 }), 0, "chukonu")
+Arena.Begin(1, 2)
