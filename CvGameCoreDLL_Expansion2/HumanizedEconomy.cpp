@@ -2070,6 +2070,22 @@ bool HumanizedEconomy::MoveSettler(CvUnit* pUnit)
 		pUnit->kill(true);
 		return true;
 	}
+	CvPlot* pStop = pTarget != pUnit->plot() && pUnit->GeneratePath(pTarget) ? pUnit->GetPathEndTurnPlot() : NULL;
+	if(pStop && !pStop->isCity() && pStop->getNumDefenders(kPlayer.GetID()) == 0 && (kPlayer.GetPlotDanger(*pStop) > 0 || EnemyNear(kPlayer, pStop, 1)))
+	{
+		CvPlot* pHere = pUnit->plot();
+		const bool bHereSafe = pHere->isCity() || pHere->getNumDefenders(kPlayer.GetID()) > 0 || (kPlayer.GetPlotDanger(*pHere) == 0 && !EnemyNear(kPlayer, pHere, 1));
+		CvCity* pSafe = bHereSafe ? NULL : NearestCity(kPlayer, pHere);
+		Log(kPlayer, "settler waits", pUnit->getUnitInfo().GetType(), CvString::format("%d:%d stop %d:%d", pUnit->getX(), pUnit->getY(), pStop->getX(), pStop->getY()).c_str(), bHereSafe ? 1 : 0);
+		if(pSafe && pSafe->plot() != pHere)
+		{
+			MoveToward(pUnit, pSafe->plot(), NO_MISSIONAI);
+			return true;
+		}
+		pUnit->PushMission(CvTypes::getMISSION_SKIP());
+		pUnit->finishMoves();
+		return true;
+	}
 	if(MoveToward(pUnit, pTarget, MISSIONAI_FOUND) && pUnit->canMove() && pUnit->canFound(pTarget))
 	{
 		Log(kPlayer, "found", "", CvString::format("%d:%d", pTarget->getX(), pTarget->getY()).c_str(), iScore);
