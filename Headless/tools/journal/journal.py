@@ -12,6 +12,7 @@ PLAYER_FIELDS = ['human', 'cities', 'pop', 'food', 'production', 'science', 'gol
 COMBAT_FIELDS = ['turn', 'attacker', 'attacker_unit', 'attacker_id', 'attacker_plot', 'attacker_damage', 'attacker_final',
                  'attacker_max', 'defender', 'defender_unit', 'defender_id', 'defender_damage', 'defender_final',
                  'defender_max', 'plot', 'flags']
+MAP_FIELDS = ['owner', 'improvement', 'pillaged', 'route', 'feature']
 CITY_FIELDS = ['city', 'x', 'y', 'capital', 'pop', 'food_diff', 'food', 'food_needed', 'production', 'science', 'gold',
                'culture', 'faith', 'local_happiness', 'worked', 'specialists', 'focus', 'order', 'item', 'prod_stored',
                'prod_needed']
@@ -104,6 +105,15 @@ def describe(kind, ints, blob):
         return '%s format %d pregame %d bytes' % (name, ints[0], len(blob))
     if kind == 9:
         return 'T%03d %s p%d %s' % (ints[0], name, ints[1], blob.decode('utf-8', 'replace'))
+    if kind == 10 and ints[2] == 2:
+        return 'T%03d %s p%d worked city=%d plots %s' % (ints[0], name, ints[1], ints[4], ' '.join(str(v) for v in ints[5:]))
+    if kind == 10 and ints[2] == 3:
+        width = ints[4]
+        groups = [ints[i:i + 1 + len(MAP_FIELDS)] for i in range(5, len(ints), 1 + len(MAP_FIELDS))]
+        return 'T%03d %s map width %d changed %d: %s' % (ints[0], name, width, len(groups), ' '.join('%d:%d=%s' % ((g[0] % width, g[0] // width, ','.join(str(v) for v in g[1:]))) for g in groups))
+    if kind == 10 and ints[2] == 4:
+        units = [ints[i:i + 4] for i in range(4, len(ints), 4)]
+        return 'T%03d %s p%d units %d: %s' % (ints[0], name, ints[1], len(units), ' '.join('%d/%d@%d-%d' % tuple(u) for u in units))
     if kind == 10:
         fields = PLAYER_FIELDS if ints[2] == 0 else CITY_FIELDS
         text = (' "%s"' % blob.decode('utf-8', 'replace')) if blob else ''
@@ -126,6 +136,9 @@ def type_names(db_path):
             names[(order, row_id)] = row_type
     for row_id, row_type in db.execute('select ID, Type from Technologies'):
         names[('tech', row_id)] = row_type
+    for key, table in (('improvement', 'Improvements'), ('route', 'Routes'), ('feature', 'Features')):
+        for row_id, row_type in db.execute('select ID, Type from %s' % table):
+            names[(key, row_id)] = row_type
     return names
 
 
@@ -143,6 +156,8 @@ def write_tables(records, out_dir, db_path):
         for kind, ints, blob in records:
             if kind != 10:
                 continue
+            if ints[2] not in (0, 1):
+                continue
             if ints[2] == 0:
                 values = ints[4:4 + len(PLAYER_FIELDS)]
                 research = values[PLAYER_FIELDS.index('research')] if len(values) > PLAYER_FIELDS.index('research') else -1
@@ -153,6 +168,34 @@ def write_tables(records, out_dir, db_path):
                 item = names.get((values[CITY_FIELDS.index('order')], values[CITY_FIELDS.index('item')]), '')
                 wc.writerow(ints[:2] + values + [item, blob.decode('utf-8', 'replace')])
                 rows[1] += 1
+    width = next((ints[4] for kind, ints, _ in records if kind == 10 and ints[2] == 3), 0)
+    def xy(plot):
+        return (plot % width, plot // width) if width and plot >= 0 else ('', '')
+    with open(os.path.join(out_dir, 'worked.csv'), 'w', newline='', encoding='utf-8') as fw:
+        ww = csv.writer(fw)
+        ww.writerow(['turn', 'player', 'city', 'plot', 'x', 'y'])
+        for kind, ints, blob in records:
+            if kind == 10 and ints[2] == 2:
+                for plot in ints[5:]:
+                    ww.writerow([ints[0], ints[1], ints[4], plot] + list(xy(plot)))
+    with open(os.path.join(out_dir, 'map.csv'), 'w', newline='', encoding='utf-8') as fm:
+        wm = csv.writer(fm)
+        wm.writerow(['turn', 'plot', 'x', 'y'] + MAP_FIELDS + ['improvement_type', 'route_type', 'feature_type'])
+        for kind, ints, blob in records:
+            if kind == 10 and ints[2] == 3:
+                n = 1 + len(MAP_FIELDS)
+                for i in range(5, len(ints), n):
+                    g = ints[i:i + n]
+                    v = dict(zip(MAP_FIELDS, g[1:]))
+                    wm.writerow([ints[0], g[0]] + list(xy(g[0])) + g[1:] + [names.get(('improvement', v['improvement']), ''), names.get(('route', v['route']), ''), names.get(('feature', v['feature']), '')])
+    with open(os.path.join(out_dir, 'units.csv'), 'w', newline='', encoding='utf-8') as fu:
+        wu = csv.writer(fu)
+        wu.writerow(['turn', 'player', 'unit', 'unit_type', 'plot', 'x', 'y', 'damage', 'type_name'])
+        for kind, ints, blob in records:
+            if kind == 10 and ints[2] == 4:
+                for i in range(4, len(ints), 4):
+                    u = ints[i:i + 4]
+                    wu.writerow([ints[0], ints[1], u[0], u[1], u[2]] + list(xy(u[2])) + [u[3], names.get((1, u[1]), '')])
     with open(os.path.join(out_dir, 'combat.csv'), 'w', newline='', encoding='utf-8') as fb:
         wb = csv.writer(fb)
         wb.writerow(COMBAT_FIELDS)
