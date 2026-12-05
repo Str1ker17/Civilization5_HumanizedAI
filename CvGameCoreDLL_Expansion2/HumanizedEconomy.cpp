@@ -335,7 +335,9 @@ int SiteValue(CvPlayer& kPlayer, CvPlot* pPlot)
 	return iScore;
 }
 
-CvPlot* BestSettleSite(CvPlayer& kPlayer, CvUnit* pUnit, const CvPlot* pFrom, int& iBestScore, bool bReachable = false, bool bIgnoreDanger = false)
+bool PathSafe(CvPlayer& kPlayer, const CvUnit* pUnit);
+
+CvPlot* BestSettleSite(CvPlayer& kPlayer, CvUnit* pUnit, const CvPlot* pFrom, int& iBestScore, bool bReachable = false, bool bIgnoreDanger = false, bool bSafePath = false)
 {
 	CvCity* pCapital = kPlayer.getCapitalCity();
 	const CvPlot* pCenter = pCapital ? pCapital->plot() : pFrom;
@@ -363,7 +365,7 @@ CvPlot* BestSettleSite(CvPlayer& kPlayer, CvUnit* pUnit, const CvPlot* pFrom, in
 			if(iScore > iBestScore)
 			{
 				int iTurns = 0;
-				if(bReachable && pUnit && pPlot != pUnit->plot() && (!pUnit->GeneratePath(pPlot, 0, false, &iTurns) || iTurns > SETTLE_MAX_TURNS))
+				if(bReachable && pUnit && pPlot != pUnit->plot() && (!pUnit->GeneratePath(pPlot, 0, false, &iTurns) || iTurns > SETTLE_MAX_TURNS || (bSafePath && !PathSafe(kPlayer, pUnit))))
 				{
 					continue;
 				}
@@ -567,6 +569,11 @@ bool ExpansionAllowed(CvPlayer& kPlayer, int iSettlers)
 	return kPlayer.GetExcessHappiness() >= iNeed;
 }
 
+bool CitySettlerReady(CvCity* pCity)
+{
+	return pCity->getPopulation() >= (pCity->isCapital() ? 3 : 4) && pCity->foodDifference() >= 2;
+}
+
 bool SettlerWanted(CvPlayer& kPlayer, CvCity* pCity)
 {
 	int iSettlers = kPlayer.GetNumUnitsWithUnitAI(UNITAI_SETTLE, true);
@@ -577,7 +584,7 @@ bool SettlerWanted(CvPlayer& kPlayer, CvCity* pCity)
 	}
 	if(pCity)
 	{
-		if(pCity->getPopulation() < (pCity->isCapital() ? 3 : 4) || pCity->foodDifference() < 2)
+		if(!CitySettlerReady(pCity))
 		{
 			return false;
 		}
@@ -1558,6 +1565,26 @@ CvPlot* SafeStep(CvPlayer& kPlayer, CvUnit* pUnit, const CvPlot* pTarget)
 	}
 	return pBest;
 }
+
+bool PathSafe(CvPlayer& kPlayer, const CvUnit* pUnit)
+{
+	const CvPathNodeArray& kPath = pUnit->GetPathNodeArray();
+	for(uint i = 0; i + 1 < kPath.size(); i++)
+	{
+		if(i > 0 && kPath[i].m_iData2 == kPath[i - 1].m_iData2)
+			continue;
+		CvPlot* pPlot = GC.getMap().plotCheckInvalid(kPath[i].m_iX, kPath[i].m_iY);
+		if(pPlot && (BarbarianReaches(kPlayer, pPlot) || SettlerUnsafe(kPlayer, pPlot)))
+			return false;
+	}
+	return true;
+}
+
+CvPlot* SafeSettleSite(CvPlayer& kPlayer, CvUnit* pUnit, int& iScore)
+{
+	CvPlot* pSafe = BestSettleSite(kPlayer, pUnit, pUnit->plot(), iScore, true, false, true);
+	return pSafe && iScore >= SETTLE_MIN_SITE ? pSafe : NULL;
+}
 }
 
 bool HumanizedEconomy::IsSlotOption(const char* szOption, PlayerTypes ePlayer)
@@ -2041,8 +2068,11 @@ bool HumanizedEconomy::AddCitizen(CvCity* pCity)
 	}
 
 	int iFoodWeight = CitizenFoodWeight(pCity);
+	CvPlayer& kOwner = GET_PLAYER(pCity->getOwner());
+	const bool bGrowToSettler = !pCitizens->IsForcedAvoidGrowth() && !CitySettlerReady(pCity) && SettlerWanted(kOwner, NULL);
 	CvPlot* pBest = NULL;
 	int iBest = 0;
+	int iBestFood = -1;
 	for(int iI = 0; iI < NUM_CITY_PLOTS; iI++)
 	{
 		CvPlot* pPlot = pCitizens->GetCityPlotFromIndex(iI);
@@ -2051,9 +2081,11 @@ bool HumanizedEconomy::AddCitizen(CvCity* pCity)
 			continue;
 		}
 		int iScore = CitizenPlotScore(pPlot, iFoodWeight);
-		if(iScore > iBest)
+		const int iFood = pPlot->getYield(YIELD_FOOD);
+		if(bGrowToSettler ? (iFood > iBestFood || (iFood == iBestFood && iScore > iBest)) : iScore > iBest)
 		{
 			iBest = iScore;
+			iBestFood = iFood;
 			pBest = pPlot;
 		}
 	}
@@ -2081,7 +2113,6 @@ bool HumanizedEconomy::AddCitizen(CvCity* pCity)
 	{
 		iThreshold += 200;
 	}
-	CvPlayer& kOwner = GET_PLAYER(pCity->getOwner());
 	if(pBest && iBest >= iThreshold)
 	{
 		Log(kOwner, "citizen add", pCity->getNameKey(), PlotYields(pBest).c_str(), iBest);
@@ -2336,7 +2367,9 @@ bool HumanizedEconomy::MoveSettler(CvUnit* pUnit)
 	}
 
 	int iScore = 0;
-	CvPlot* pTarget = BestSettleSite(kPlayer, pUnit, pUnit->plot(), iScore, true);
+	CvPlot* pTarget = SafeSettleSite(kPlayer, pUnit, iScore);
+	if(pTarget == NULL)
+		pTarget = BestSettleSite(kPlayer, pUnit, pUnit->plot(), iScore, true);
 	CvPlot* pHere = pUnit->plot();
 	if(pTarget != pHere && pUnit->canMove() && pUnit->canFound(pHere))
 	{
