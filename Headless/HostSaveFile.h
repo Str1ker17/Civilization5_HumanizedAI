@@ -4,6 +4,7 @@ struct HostSaveLoadOptions
 {
 	bool bHumansToAI;
 	bool bForceSinglePlayer;
+	int iSeat;
 	std::string strResaveRaw;
 };
 
