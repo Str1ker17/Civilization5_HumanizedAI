@@ -163,6 +163,7 @@
     <ClCompile Include="HumanizedEconomy.cpp" />
     <ClCompile Include="HumanizedJournal.cpp" />
     <ClCompile Include="HumanizedTactics.cpp" />
+    <ClCompile Include="HumanizedPlan.cpp" />
     <ClCompile Include="HumanizedWar.cpp" />
     <ClCompile Include="CvTechClasses.cpp" />
     <ClCompile Include="CvTradeClasses.cpp" />
@@ -337,6 +338,7 @@
     <ClInclude Include="HumanizedEconomy.h" />
     <ClInclude Include="HumanizedJournal.h" />
     <ClInclude Include="HumanizedTactics.h" />
+    <ClInclude Include="HumanizedPlan.h" />
     <ClInclude Include="HumanizedWar.h" />
     <ClInclude Include="CvTechClasses.h" />
     <ClInclude Include="CvTradeClasses.h" />

@@ -34,6 +34,7 @@
 // Include this after all other headers.
 #include "HumanizedEconomy.h"
 #include "HumanizedTactics.h"
+#include "HumanizedPlan.h"
 #include "LintFree.h"
 
 #define DANGER_RANGE				(6)
@@ -100,6 +101,7 @@ void CvPlayerAI::AI_doTurnPre()
 	AI_updateFoundValues();
 
 	AI_doResearch();
+	HumanizedPlan::DoTurn(*this);
 	AI_considerAnnex();
 }
 

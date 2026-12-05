@@ -1,64 +1,55 @@
 #include "CvGameCoreDLLPCH.h"
 #include "CvGameCoreUtils.h"
 #include "CvAIOperation.h"
+#include "CvDiplomacyAI.h"
 #include "HumanizedEconomy.h"
 #include "HumanizedJournal.h"
+#include "HumanizedPlan.h"
+#include "HumanizedTactics.h"
 #include "HumanizedWar.h"
 #include "LintFree.h"
 
 namespace
 {
-const int WAR_STATE_VERSION = 4;
+const int WAR_STATE_VERSION = 8;
 const int THREAT_RANGE = 6;
 const int THREAT_MARGIN_PERCENT = 120;
 const int RANGED_SHARE_PERCENT = 50;
 const int UPKEEP_CAP = 15;
 const int UPKEEP_CAP_THREAT = 35;
+const int PARITY_PERCENT = 80;
+const int PARITY_PERCENT_WARLIKE = 120;
 const int UNIQUE_UNIT_PERCENT = 125;
 const int BORDER_CITY_RANGE = 8;
 const int CAMPAIGN_RANGE = 12;
 const int CAMPAIGN_UNIT_RANGE = 15;
 const int GATHER_RANGE = 3;
-const int GATHER_PERCENT = 70;
-const int GATHER_TURNS = 8;
 const int STAGE_RANGE = 4;
-const int STAGE_PERCENT = 70;
-const int STAGE_TURNS = 8;
-const int VOLLEY_TURNS = 4;
-const int MELEE_VOLLEY_PERCENT = 50;
-const int ASSAULT_TURNS = 12;
-const int MOBILIZE_TURNS = 15;
-const int MOBILIZE_CITIES = 2;
-const int MOBILIZE_COOLDOWN = 10;
+const int DEFENDER_RANGE = 2;
 const int NAVAL_RANGE = 15;
 const int NAVAL_UNIT_RANGE = 20;
 const int NAVY_BASE = 3;
-const int NAVY_MAX = 8;
 const int SEA_DISTANCE_PENALTY = 4;
-const int CAMPAIGN_MIN_SHIPS = 4;
-const int CAMPAIGN_MIN_RANGED_SHIPS = 2;
 const int SEA_SCOUT_MAX_COST = 150;
 const int SEA_SCOUT_INTERVAL = 25;
 const int SHIP_PATH_TURNS = 10;
-const int FAILED_TARGET_TURNS = 30;
 const int RETARGET_PERCENT = 50;
-const int RETARGET_TURNS = 4;
 const int LAND_PATH_TURNS = 10;
 const int LAND_UNIT_PATH_TURNS = 12;
 const int LAUNCH_CHECKS = 4;
 const int ANNEX_HAPPINESS_MARGIN = 5;
 const int RAZE_MAX_POPULATION = 6;
 const int RAZE_HAPPINESS = -6;
-const int ABORT_POWER_PERCENT = 40;
-
-const int COOLDOWN_WIN = 3;
-const int COOLDOWN_LOSS = 10;
 const int CITY_DEFENSE_FACTOR = 2;
-const int CAMPAIGN_MIN_UNITS = 6;
 const int SUPPORT_RANGE = 4;
-const int CAMPAIGN_MIN_RANGED = 3;
 const int CAMPAIGN_MAX_UNITS = 12;
 const int SIEGE_WANTED = 2;
+const int WEAK_MIGHT_PERCENT = 60;
+const int SCIENCE_LEAD_TECHS = 3;
+const int RUNAWAY_LEAD_TECHS = 5;
+const int WINDOW_PREP_TURNS = 10;
+const int WINDOW_BEELINE_TURNS = 20;
+const int WINDOW_UNIQUE_WANTED = 4;
 const int TECH_MELEE_VALUE = 400;
 const int TECH_RANGED_VALUE = 300;
 const int TECH_SIEGE_VALUE = 300;
@@ -121,6 +112,36 @@ bool IsUniqueUnit(UnitTypes eUnit)
 const char* const WARLIKE_CIVS[] = {"CIVILIZATION_HUNS", "CIVILIZATION_MONGOL", "CIVILIZATION_ASSYRIA", "CIVILIZATION_ZULU", "CIVILIZATION_AZTEC", "CIVILIZATION_JAPAN"};
 const char* const UU_WINDOW_CIVS[] = {"CIVILIZATION_ENGLAND", "CIVILIZATION_CHINA", "CIVILIZATION_ARABIA", "CIVILIZATION_ROME", "CIVILIZATION_OTTOMAN", "CIVILIZATION_FRANCE", "CIVILIZATION_POLAND", "CIVILIZATION_SWEDEN"};
 
+bool CivIn(const CvPlayer& kPlayer, const char* const* aszCivs, int iCount);
+
+TechTypes UniqueTech(CvPlayer& kPlayer, bool bKnown)
+{
+	if(!CivIn(kPlayer, UU_WINDOW_CIVS, sizeof(UU_WINDOW_CIVS) / sizeof(UU_WINDOW_CIVS[0])))
+		return NO_TECH;
+	const CvTeamTechs* pTeamTechs = GET_TEAM(kPlayer.getTeam()).GetTeamTechs();
+	const CvCivilizationInfo& kCiv = kPlayer.getCivilizationInfo();
+	TechTypes eBest = NO_TECH;
+	int iBestCost = 0;
+	for(int iClass = 0; iClass < GC.getNumUnitClassInfos(); iClass++)
+	{
+		const UnitTypes eUnit = (UnitTypes)kCiv.getCivilizationUnits(iClass);
+		const CvUnitEntry* pkUnit = eUnit != NO_UNIT ? GC.getUnitInfo(eUnit) : NULL;
+		if(!IsArmyUnit(pkUnit) || !IsUniqueUnit(eUnit))
+			continue;
+		const TechTypes eTech = (TechTypes)pkUnit->GetPrereqAndTech();
+		const TechTypes eObsolete = (TechTypes)pkUnit->GetObsoleteTech();
+		if(eTech == NO_TECH || pTeamTechs->HasTech(eTech) != bKnown || (eObsolete != NO_TECH && pTeamTechs->HasTech(eObsolete)))
+			continue;
+		const int iCost = kPlayer.GetPlayerTechs()->GetResearchCost(eTech);
+		if(eBest == NO_TECH || (bKnown ? iCost > iBestCost : iCost < iBestCost))
+		{
+			eBest = eTech;
+			iBestCost = iCost;
+		}
+	}
+	return eBest;
+}
+
 bool CivIn(const CvPlayer& kPlayer, const char* const* aszCivs, int iCount)
 {
 	const CvCivilizationInfo* pkCiv = GC.getCivilizationInfo(kPlayer.getCivilizationType());
@@ -132,6 +153,155 @@ bool CivIn(const CvPlayer& kPlayer, const char* const* aszCivs, int iCount)
 			return true;
 	}
 	return false;
+}
+
+int BestSeenDefender(const CvPlayer& kPlayer)
+{
+	int iBest = 0;
+	const TeamTypes eTeam = kPlayer.getTeam();
+	for(int iPlayer = 0; iPlayer < MAX_MAJOR_CIVS; iPlayer++)
+	{
+		const CvPlayer& kOther = GET_PLAYER((PlayerTypes)iPlayer);
+		if(!kOther.isAlive() || kOther.getTeam() == eTeam || !GET_TEAM(eTeam).isHasMet(kOther.getTeam()))
+			continue;
+		int iLoop = 0;
+		for(const CvUnit* pUnit = kOther.firstUnit(&iLoop); pUnit != NULL; pUnit = kOther.nextUnit(&iLoop))
+		{
+			if(pUnit->getDomainType() == DOMAIN_LAND && pUnit->IsCombatUnit() && pUnit->plot()->isVisible(eTeam) && !pUnit->isInvisible(eTeam, false))
+				iBest = std::max(iBest, pUnit->GetBaseCombatStrength());
+		}
+	}
+	return iBest;
+}
+
+int WindowRole(CvPlayer& kPlayer)
+{
+	if(GC.getGame().isOption(GAMEOPTION_ALWAYS_PEACE) || !CivIn(kPlayer, UU_WINDOW_CIVS, sizeof(UU_WINDOW_CIVS) / sizeof(UU_WINDOW_CIVS[0])))
+		return NUM_ARMY_ROLES;
+	const CvHumanizedWarState& kState = kPlayer.GetHumanizedWar();
+	CvCity* pCapital = kPlayer.getCapitalCity();
+	if(pCapital == NULL || kState.m_iWindowTech == NO_TECH)
+		return NUM_ARMY_ROLES;
+	const int iDefender = BestSeenDefender(kPlayer);
+	for(int iRole = 0; iRole < NUM_ARMY_ROLES; iRole++)
+	{
+		const UnitTypes eUnit = HumanizedWar::BestUnitForRole(pCapital, (HumanizedArmyRole)iRole);
+		if(eUnit != NO_UNIT && IsUniqueUnit(eUnit) && UnitStrength(GC.getUnitInfo(eUnit)) > iDefender)
+			return iRole;
+	}
+	return NUM_ARMY_ROLES;
+}
+
+int WindowState(CvPlayer& kPlayer)
+{
+	if(GC.getGame().isOption(GAMEOPTION_ALWAYS_PEACE))
+		return 0;
+	if(WindowRole(kPlayer) != NUM_ARMY_ROLES)
+		return 2;
+	const TechTypes eNext = UniqueTech(kPlayer, false);
+	return eNext != NO_TECH && HumanizedEconomy::ResearchLeft(kPlayer, eNext) <= (long long)std::max(1, kPlayer.GetScience()) * WINDOW_PREP_TURNS ? 1 : 0;
+}
+
+int ParityUnits(CvPlayer& kPlayer, UnitTypes eBest)
+{
+	if(GC.getGame().isOption(GAMEOPTION_ALWAYS_PEACE) || eBest == NO_UNIT)
+		return 0;
+	int iSum = 0;
+	int iCount = 0;
+	for(int iPlayer = 0; iPlayer < MAX_MAJOR_CIVS; iPlayer++)
+	{
+		const CvPlayer& kOther = GET_PLAYER((PlayerTypes)iPlayer);
+		if(!kOther.isAlive() || kOther.GetID() == kPlayer.GetID() || kOther.getNumCities() == 0)
+			continue;
+		iSum += HumanizedPlan::ArmyStrength(kPlayer, kOther);
+		iCount++;
+	}
+	if(iCount == 0)
+		return 0;
+	const int iWanted = iSum / iCount * (HumanizedWar::Aggression(kPlayer) >= 2 ? PARITY_PERCENT_WARLIKE : PARITY_PERCENT) / 100;
+	const int iGap = iWanted - HumanizedPlan::ArmyStrength(kPlayer, kPlayer);
+	const int iPower = std::max(1, GC.getUnitInfo(eBest)->GetPower());
+	return iGap > 0 ? (iGap + iPower - 1) / iPower : 0;
+}
+
+int CityVolley(const CvUnit* pUnit, const CvCity* pCity)
+{
+	if(pUnit->IsCanAttackRanged())
+		return pUnit->GetRangeCombatDamage(NULL, const_cast<CvCity*>(pCity), false);
+	if(!pUnit->IsCityAttackOnly())
+		return 0;
+	const int iAttack = pUnit->GetMaxAttackStrength(pUnit->plot(), pCity->plot(), NULL);
+	return pUnit->getCombatDamage(iAttack, pCity->getStrengthValue(), pUnit->getDamage(), false, false, true);
+}
+
+int StrengthRatio1000(int iAttack, int iDefense)
+{
+	const bool bWeaker = iDefense > iAttack;
+	const long long iHigh = std::max(1, bWeaker ? iDefense : iAttack);
+	const long long iLow = std::max(1, bWeaker ? iAttack : iDefense);
+	const long long iBase = (iHigh * 1000 / iLow + 3000) / 4;
+	const long long iPow = iBase * iBase / 1000 * iBase / 1000 * iBase / 1000;
+	const long long iRatio = (iPow + 1000) / 2;
+	return (int)(bWeaker ? 1000000 / iRatio : iRatio);
+}
+
+int DamageEstimate(int iAttack, int iDefense, bool bRanged, bool bAtCity)
+{
+	const int iMin = bRanged ? GC.getRANGE_ATTACK_SAME_STRENGTH_MIN_DAMAGE() : GC.getATTACK_SAME_STRENGTH_MIN_DAMAGE();
+	const int iExtra = bRanged ? GC.getRANGE_ATTACK_SAME_STRENGTH_POSSIBLE_EXTRA_DAMAGE() : GC.getATTACK_SAME_STRENGTH_POSSIBLE_EXTRA_DAMAGE();
+	int iDamage = (iMin + (iExtra - 1) / 2) * StrengthRatio1000(iAttack, iDefense) / 1000;
+	if(!bRanged && bAtCity)
+		iDamage = iDamage * GC.getATTACKING_CITY_MELEE_DAMAGE_MOD() / 100;
+	return std::max(1, iDamage / 100);
+}
+
+int CityCounterEstimate(int iCityStrength, int iAttack)
+{
+	const int iBase = GC.getATTACK_SAME_STRENGTH_MIN_DAMAGE() + (GC.getATTACK_SAME_STRENGTH_POSSIBLE_EXTRA_DAMAGE() - 1) / 2;
+	return std::max(1, iBase * StrengthRatio1000(iCityStrength, iAttack) / 1000 * GC.getCITY_ATTACKING_DAMAGE_MOD() / 100 / 100);
+}
+
+bool TypePromotion(const CvUnitEntry* pkUnit, bool bCityAttackOnly, bool bNoCapture, int& iCityAttack)
+{
+	bool bFound = false;
+	iCityAttack = 0;
+	for(int iP = 0; iP < GC.getNumPromotionInfos(); iP++)
+	{
+		const CvPromotionEntry* pkPromotion = GC.getPromotionInfo((PromotionTypes)iP);
+		if(pkPromotion == NULL || !pkUnit->GetFreePromotions(iP))
+			continue;
+		iCityAttack += pkPromotion->GetCityAttackPercent();
+		if((bCityAttackOnly && pkPromotion->IsCityAttackOnly()) || (bNoCapture && pkPromotion->IsNoCapture()))
+			bFound = true;
+	}
+	return bFound;
+}
+
+bool TypeCaptures(const CvUnitEntry* pkUnit)
+{
+	int iCityAttack = 0;
+	return pkUnit->GetRangedCombat() == 0 && !TypePromotion(pkUnit, false, true, iCityAttack);
+}
+
+int TypeVolley(const CvPlayer& kPlayer, UnitTypes eUnit, const CvCity* pCity)
+{
+	int iBest = 0;
+	int iLoop = 0;
+	for(const CvUnit* pUnit = kPlayer.firstUnit(&iLoop); pUnit != NULL; pUnit = kPlayer.nextUnit(&iLoop))
+	{
+		if(pUnit->getUnitType() == eUnit && !pUnit->isDelayedDeath())
+			iBest = std::max(iBest, CityVolley(pUnit, pCity));
+	}
+	if(iBest > 0)
+		return iBest;
+	const CvUnitEntry* pkUnit = GC.getUnitInfo(eUnit);
+	const bool bRanged = pkUnit->GetRangedCombat() > 0;
+	int iCityAttack = 0;
+	const bool bCityOnly = TypePromotion(pkUnit, true, false, iCityAttack);
+	if(!bRanged && !bCityOnly)
+		return 0;
+	const int iStrength = (bRanged ? pkUnit->GetRangedCombat() : pkUnit->GetCombat()) * (100 + iCityAttack);
+	return DamageEstimate(iStrength, pCity->getStrengthValue(), bRanged, true);
 }
 
 bool IsSiege(const CvUnitEntry* pkUnit)
@@ -257,6 +427,7 @@ bool HasSeaTarget(CvPlayer& kPlayer, const CvCity* pFrom)
 }
 
 CvCity* NearestOwnCity(CvPlayer& kPlayer, const CvPlot* pPlot, int& iDistance);
+bool LandPathShort(CvPlayer& kPlayer, CvCity* pFrom, const CvCity* pTarget);
 
 bool HasLandTarget(CvPlayer& kPlayer)
 {
@@ -268,8 +439,11 @@ bool HasLandTarget(CvPlayer& kPlayer)
 		int iLoop = 0;
 		for(const CvCity* pCity = kOther.firstCity(&iLoop); pCity != NULL; pCity = kOther.nextCity(&iLoop))
 		{
+			if(!pCity->plot()->isRevealed(kPlayer.getTeam()))
+				continue;
 			int iDistance = 0;
-			if(pCity->plot()->isRevealed(kPlayer.getTeam()) && NearestOwnCity(kPlayer, pCity->plot(), iDistance) != NULL && iDistance <= CAMPAIGN_RANGE)
+			CvCity* pRally = NearestOwnCity(kPlayer, pCity->plot(), iDistance);
+			if(pRally && LandPathShort(kPlayer, pRally, pCity))
 				return true;
 		}
 	}
@@ -286,6 +460,37 @@ int SeaScouts(CvPlayer& kPlayer)
 			iCount++;
 	}
 	return iCount;
+}
+
+bool EnemyUnknown(const CvPlayer& kPlayer)
+{
+	const CvTeam& kTeam = GET_TEAM(kPlayer.getTeam());
+	for(int iPlayer = 0; iPlayer < MAX_MAJOR_CIVS; iPlayer++)
+	{
+		const CvPlayer& kOther = GET_PLAYER((PlayerTypes)iPlayer);
+		if(!kOther.isAlive() || kOther.getTeam() == kPlayer.getTeam() || kOther.getNumCities() == 0)
+			continue;
+		if(!kTeam.isHasMet(kOther.getTeam()))
+			return true;
+		if(!IsEnemy(kPlayer, kOther.GetID()))
+			continue;
+		bool bRevealed = false;
+		int iLoop = 0;
+		for(const CvCity* pCity = kOther.firstCity(&iLoop); pCity != NULL && !bRevealed; pCity = kOther.nextCity(&iLoop))
+			bRevealed = pCity->plot()->isRevealed(kPlayer.getTeam());
+		if(!bRevealed)
+			return true;
+	}
+	return false;
+}
+
+bool NeedsSeaScout(CvPlayer& kPlayer)
+{
+	if(!HumanizedWar::HasCampaigns(kPlayer) || GC.getGame().isOption(GAMEOPTION_ALWAYS_PEACE) || SeaScouts(kPlayer) > 0)
+		return false;
+	if(GC.getGame().getGameTurn() - kPlayer.GetHumanizedWar().m_iScoutTurn < SEA_SCOUT_INTERVAL)
+		return false;
+	return EnemyUnknown(kPlayer);
 }
 
 int CityHeal(const CvCity* pCity)
@@ -316,25 +521,25 @@ void CvHumanizedWarState::Reset()
 	m_iRallyPlot = -1;
 	m_iStartTurn = 0;
 	m_iStageTurn = 0;
-	m_iStartPower = 0;
-	m_iCooldown = 0;
 	m_iWon = 0;
 	m_iLost = 0;
-	m_iMobilize = 0;
-	m_iMobilizePlot = -1;
-	m_iMobilizeTurn = 0;
-	m_iMobilizeDomain = DOMAIN_LAND;
 	m_iSeaRallyPlot = -1;
 	m_iScoutTurn = -SEA_SCOUT_INTERVAL;
-	m_iFailedPlot = -1;
-	m_iFailedTurn = 0;
+	m_iWindowTech = NO_TECH;
+	m_iWindowTurn = 0;
+	m_iLastDistance = MAX_INT;
 	m_aiUnits.clear();
+	m_iSeenPlot = -1;
+	m_iSeenOwner = -1;
+	m_aiSeenUnits.clear();
+	m_aiSeenAt.clear();
 }
 
 void CvHumanizedWarState::Read(FDataStream& kStream)
 {
 	Reset();
 	int iVersion = 0;
+	int iUnused = 0;
 	kStream >> iVersion;
 	kStream >> m_iTargetPlot;
 	kStream >> m_iEnemy;
@@ -342,24 +547,44 @@ void CvHumanizedWarState::Read(FDataStream& kStream)
 	kStream >> m_iRallyPlot;
 	kStream >> m_iStartTurn;
 	kStream >> m_iStageTurn;
-	kStream >> m_iStartPower;
-	kStream >> m_iCooldown;
-	kStream >> m_iWon;
-	kStream >> m_iLost;
-	kStream >> m_iMobilize;
-	if(iVersion >= 2)
+	if(iVersion >= 7)
 	{
-		kStream >> m_iMobilizePlot;
-		kStream >> m_iMobilizeTurn;
-		kStream >> m_iMobilizeDomain;
+		kStream >> m_iWon;
+		kStream >> m_iLost;
 		kStream >> m_iSeaRallyPlot;
-	}
-	if(iVersion >= 3)
 		kStream >> m_iScoutTurn;
-	if(iVersion >= 4)
+		kStream >> m_iWindowTech;
+		kStream >> m_iWindowTurn;
+		kStream >> m_iLastDistance;
+	}
+	else
 	{
-		kStream >> m_iFailedPlot;
-		kStream >> m_iFailedTurn;
+		kStream >> iUnused;
+		kStream >> iUnused;
+		kStream >> m_iWon;
+		kStream >> m_iLost;
+		kStream >> iUnused;
+		if(iVersion >= 2)
+		{
+			kStream >> iUnused;
+			kStream >> iUnused;
+			kStream >> iUnused;
+			kStream >> m_iSeaRallyPlot;
+		}
+		if(iVersion >= 3)
+			kStream >> m_iScoutTurn;
+		if(iVersion >= 4)
+		{
+			kStream >> iUnused;
+			kStream >> iUnused;
+		}
+		if(iVersion >= 5)
+		{
+			kStream >> m_iWindowTech;
+			kStream >> m_iWindowTurn;
+		}
+		if(iVersion >= 6)
+			kStream >> iUnused;
 	}
 	int iCount = 0;
 	kStream >> iCount;
@@ -368,6 +593,21 @@ void CvHumanizedWarState::Read(FDataStream& kStream)
 		int iID = 0;
 		kStream >> iID;
 		m_aiUnits.push_back(iID);
+	}
+	if(iVersion >= 8)
+	{
+		kStream >> m_iSeenPlot;
+		kStream >> m_iSeenOwner;
+		kStream >> iCount;
+		for(int i = 0; i < iCount; i++)
+		{
+			int iID = 0;
+			int iAt = 0;
+			kStream >> iID;
+			kStream >> iAt;
+			m_aiSeenUnits.push_back(iID);
+			m_aiSeenAt.push_back(iAt);
+		}
 	}
 }
 
@@ -380,21 +620,24 @@ void CvHumanizedWarState::Write(FDataStream& kStream) const
 	kStream << m_iRallyPlot;
 	kStream << m_iStartTurn;
 	kStream << m_iStageTurn;
-	kStream << m_iStartPower;
-	kStream << m_iCooldown;
 	kStream << m_iWon;
 	kStream << m_iLost;
-	kStream << m_iMobilize;
-	kStream << m_iMobilizePlot;
-	kStream << m_iMobilizeTurn;
-	kStream << m_iMobilizeDomain;
 	kStream << m_iSeaRallyPlot;
 	kStream << m_iScoutTurn;
-	kStream << m_iFailedPlot;
-	kStream << m_iFailedTurn;
+	kStream << m_iWindowTech;
+	kStream << m_iWindowTurn;
+	kStream << m_iLastDistance;
 	kStream << (int)m_aiUnits.size();
 	for(size_t i = 0; i < m_aiUnits.size(); i++)
 		kStream << m_aiUnits[i];
+	kStream << m_iSeenPlot;
+	kStream << m_iSeenOwner;
+	kStream << (int)m_aiSeenUnits.size();
+	for(size_t i = 0; i < m_aiSeenUnits.size(); i++)
+	{
+		kStream << m_aiSeenUnits[i];
+		kStream << m_aiSeenAt[i];
+	}
 }
 
 int HumanizedWar::LandDefenders(const CvPlot* pPlot, PlayerTypes ePlayer)
@@ -416,7 +659,20 @@ bool HumanizedWar::IsActive(const CvPlayer& kPlayer)
 
 bool HumanizedWar::HasCampaigns(const CvPlayer& kPlayer)
 {
-	return IsActive(kPlayer) && (CivIn(kPlayer, WARLIKE_CIVS, sizeof(WARLIKE_CIVS) / sizeof(WARLIKE_CIVS[0])) || HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_WAR_VARIANT", kPlayer.GetID()));
+	return IsActive(kPlayer);
+}
+
+bool HumanizedWar::NeedsLandScout(const CvPlayer& kPlayer)
+{
+	if(!HasCampaigns(kPlayer) || GC.getGame().isOption(GAMEOPTION_ALWAYS_PEACE))
+		return false;
+	bool bEnemy = false;
+	for(int iPlayer = 0; iPlayer < MAX_MAJOR_CIVS && !bEnemy; iPlayer++)
+	{
+		const CvPlayer& kOther = GET_PLAYER((PlayerTypes)iPlayer);
+		bEnemy = kOther.isAlive() && IsEnemy(kPlayer, kOther.GetID());
+	}
+	return bEnemy && !HasLandTarget(const_cast<CvPlayer&>(kPlayer));
 }
 
 int HumanizedWar::CityThreat(const CvPlayer& kPlayer, const CvCity* pCity, int iRange)
@@ -477,12 +733,15 @@ HumanizedArmyPlan HumanizedWar::GetArmyPlan(CvPlayer& kPlayer)
 	kPlan.iPower = 0;
 	int aiRoles[NUM_ARMY_ROLES] = {0, 0, 0};
 	int iArmyUnits = 0;
+	int iUnique = 0;
 	for(const CvUnit* pUnit = kPlayer.firstUnit(&iLoop); pUnit != NULL; pUnit = kPlayer.nextUnit(&iLoop))
 	{
 		if(pUnit->isDelayedDeath() || !IsArmyUnit(&pUnit->getUnitInfo()))
 			continue;
 		kPlan.iPower += std::max(pUnit->GetBaseCombatStrength(), pUnit->GetBaseRangedCombatStrength());
 		aiRoles[RoleOf(&pUnit->getUnitInfo())]++;
+		if(IsUniqueUnit(pUnit->getUnitType()))
+			iUnique++;
 		iArmyUnits++;
 	}
 	int iBestStrength = 8;
@@ -491,7 +750,11 @@ HumanizedArmyPlan HumanizedWar::GetArmyPlan(CvPlayer& kPlayer)
 		const UnitTypes eUnit = pCity->getProductionUnit();
 		const CvUnitEntry* pkUnit = eUnit != NO_UNIT ? GC.getUnitInfo(eUnit) : NULL;
 		if(IsArmyUnit(pkUnit))
+		{
 			aiRoles[RoleOf(pkUnit)]++;
+			if(IsUniqueUnit(eUnit))
+				iUnique++;
+		}
 	}
 	CvCity* pCapital = kPlayer.getCapitalCity();
 	const UnitTypes eBest = pCapital ? BestUnitForRole(pCapital, ARMY_ROLE_MELEE) : NO_UNIT;
@@ -499,11 +762,12 @@ HumanizedArmyPlan HumanizedWar::GetArmyPlan(CvPlayer& kPlayer)
 		iBestStrength = std::max(1, UnitStrength(GC.getUnitInfo(eBest)));
 	const int iGap = std::max(0, kPlan.iThreat * THREAT_MARGIN_PERCENT / 100 - kPlan.iPower);
 	const int iExtra = std::min((iGap + iBestStrength - 1) / iBestStrength, iCities * 2 + 2);
+	const int iParity = std::min(ParityUnits(kPlayer, eBest), iCities * 2 + 2);
 	const CvHumanizedWarState& kState = kPlayer.GetHumanizedWar();
-	const bool bOffense = kState.m_iMobilize > 0 || kState.m_iStage > 0;
-	kPlan.iTarget = iBase + iExtra;
-	if(kState.m_iMobilizeDomain == DOMAIN_LAND && kState.m_iMobilize > 0)
-		kPlan.iTarget = std::max(kPlan.iTarget, iArmyUnits + std::min(kState.m_iMobilize, iCities * 2 + 2));
+	const bool bOffense = HumanizedPlan::Target(kPlayer) != NULL || kState.m_iStage > 0;
+	kPlan.iTarget = iBase + std::max(iExtra, iParity);
+	if(bOffense)
+		kPlan.iTarget = std::max(kPlan.iTarget, iArmyUnits);
 	const int iGross = kPlayer.GetTreasury()->CalculateGrossGold();
 	int iFreeUnits = 0;
 	int iPaidUnits = 0;
@@ -515,10 +779,13 @@ HumanizedArmyPlan HumanizedWar::GetArmyPlan(CvPlayer& kPlayer)
 	kPlan.eRole = aiRoles[ARMY_ROLE_RANGED] * 100 < (iArmy + 1) * RANGED_SHARE_PERCENT ? ARMY_ROLE_RANGED : ARMY_ROLE_MELEE;
 	if(bOffense && aiRoles[ARMY_ROLE_SIEGE] < SIEGE_WANTED && pCapital && BestUnitForRole(pCapital, ARMY_ROLE_SIEGE) != NO_UNIT)
 		kPlan.eRole = ARMY_ROLE_SIEGE;
+	const int iWindowRole = WindowRole(kPlayer);
+	if(iWindowRole != NUM_ARMY_ROLES && iUnique < WINDOW_UNIQUE_WANTED)
+		kPlan.eRole = (HumanizedArmyRole)iWindowRole;
 	kPlan.iNavy = 0;
 	kPlan.iNavyRanged = 0;
 	kPlan.iNavyTarget = 0;
-	if(!HasCampaigns(kPlayer))
+	if(!HasCampaigns(kPlayer) || (kState.m_iStage == 0 && Aggression(kPlayer) < 2))
 		return kPlan;
 	for(const CvUnit* pUnit = kPlayer.firstUnit(&iLoop); pUnit != NULL; pUnit = kPlayer.nextUnit(&iLoop))
 	{
@@ -538,9 +805,8 @@ HumanizedArmyPlan HumanizedWar::GetArmyPlan(CvPlayer& kPlayer)
 		if(pkUnit->GetRangedCombat() > 0)
 			kPlan.iNavyRanged++;
 	}
-	const bool bSeaMobilize = kState.m_iMobilizeDomain == DOMAIN_SEA && kState.m_iMobilize > 0;
-	if(HasSeaTarget(kPlayer, NULL) && (bSeaMobilize || CanBuildShips(kPlayer, true) || !HasLandTarget(kPlayer)))
-		kPlan.iNavyTarget = NAVY_BASE + (kState.m_iMobilizeDomain == DOMAIN_SEA ? std::min(kState.m_iMobilize, NAVY_MAX) : 0);
+	if(HasSeaTarget(kPlayer, NULL) && (CanBuildShips(kPlayer, true) || !HasLandTarget(kPlayer)))
+		kPlan.iNavyTarget = NAVY_BASE;
 	return kPlan;
 }
 
@@ -689,7 +955,7 @@ int CampaignPower(const CvPlayer& kPlayer, const CvHumanizedWarState& kState)
 	return iPower;
 }
 
-void EndCampaign(CvPlayer& kPlayer, CvHumanizedWarState& kState, const char* szWhy, bool bWon, int iCooldown)
+void EndCampaign(CvPlayer& kPlayer, CvHumanizedWarState& kState, const char* szWhy, bool bWon)
 {
 	const CvPlot* pTarget = PlotAt(kState.m_iTargetPlot);
 	Log(kPlayer, bWon ? "campaign won" : "campaign ended", CvString::format("%s target %d:%d turns %d", szWhy, pTarget ? pTarget->getX() : -1, pTarget ? pTarget->getY() : -1, GC.getGame().getGameTurn() - kState.m_iStartTurn), (int)kState.m_aiUnits.size());
@@ -700,15 +966,48 @@ void EndCampaign(CvPlayer& kPlayer, CvHumanizedWarState& kState, const char* szW
 	const int iWon = kState.m_iWon;
 	const int iLost = kState.m_iLost;
 	const int iScoutTurn = kState.m_iScoutTurn;
-	const int iFailedPlot = bWon ? kState.m_iFailedPlot : kState.m_iTargetPlot;
-	const int iFailedTurn = bWon ? kState.m_iFailedTurn : GC.getGame().getGameTurn();
+	const int iWindowTech = kState.m_iWindowTech;
+	const int iWindowTurn = kState.m_iWindowTurn;
 	kState.Reset();
+	kState.m_iWindowTech = iWindowTech;
+	kState.m_iWindowTurn = iWindowTurn;
 	kState.m_iWon = iWon;
 	kState.m_iLost = iLost;
 	kState.m_iScoutTurn = iScoutTurn;
-	kState.m_iFailedPlot = iFailedPlot;
-	kState.m_iFailedTurn = iFailedTurn;
-	kState.m_iCooldown = GC.getGame().getGameTurn() + iCooldown;
+	HumanizedPlan::NoteCampaignEnd(kPlayer, pTarget, bWon);
+}
+
+int Motive(const CvPlayer& kPlayer, const CvPlayer& kOther)
+{
+	const PlayerTypes eOther = kOther.GetID();
+	int iMotive = 0;
+	if(kPlayer.GetDiplomacyAI()->GetLandDisputeLevel(eOther) >= DISPUTE_LEVEL_STRONG || kOther.GetDiplomacyAI()->IsDenouncedPlayer(kPlayer.GetID()))
+		iMotive |= 1;
+	int iLoop = 0;
+	bool bNeighbor = false;
+	for(const CvCity* pCity = kOther.firstCity(&iLoop); pCity != NULL; pCity = kOther.nextCity(&iLoop))
+	{
+		if(pCity->getOriginalOwner() == kPlayer.GetID())
+			iMotive |= 1;
+		int iOwnLoop = 0;
+		for(const CvCity* pOwn = kPlayer.firstCity(&iOwnLoop); pOwn != NULL && !bNeighbor; pOwn = kPlayer.nextCity(&iOwnLoop))
+			bNeighbor = plotDistance(pOwn->getX(), pOwn->getY(), pCity->getX(), pCity->getY()) <= CAMPAIGN_RANGE;
+	}
+	if(bNeighbor && kOther.GetMilitaryMight() * 100 <= kPlayer.GetMilitaryMight() * WEAK_MIGHT_PERCENT)
+		iMotive |= 2;
+	const int iTechs = GET_TEAM(kOther.getTeam()).GetTeamTechs()->GetNumTechsKnown();
+	bool bLeader = iTechs >= GET_TEAM(kPlayer.getTeam()).GetTeamTechs()->GetNumTechsKnown() + SCIENCE_LEAD_TECHS;
+	for(int iPlayer = 0; iPlayer < MAX_MAJOR_CIVS && bLeader; iPlayer++)
+	{
+		const CvPlayer& kThird = GET_PLAYER((PlayerTypes)iPlayer);
+		if(kThird.isAlive() && kThird.getTeam() != kOther.getTeam() && GET_TEAM(kThird.getTeam()).GetTeamTechs()->GetNumTechsKnown() > iTechs)
+			bLeader = false;
+	}
+	if(bLeader)
+		iMotive |= 4;
+	if(bLeader && iTechs >= GET_TEAM(kPlayer.getTeam()).GetTeamTechs()->GetNumTechsKnown() + RUNAWAY_LEAD_TECHS)
+		iMotive |= 8;
+	return iMotive;
 }
 
 struct LaunchOption
@@ -726,23 +1025,18 @@ bool BetterOption(const LaunchOption& kA, const LaunchOption& kB)
 	return kA.iScore != kB.iScore ? kA.iScore > kB.iScore : kA.iPlot < kB.iPlot;
 }
 
-CvUnit* NearestFreeLandUnit(CvPlayer& kPlayer, const CvPlot* pPlot)
+bool LandPathShort(CvPlayer& kPlayer, CvCity* pFrom, const CvCity* pTarget)
 {
-	CvUnit* pBest = NULL;
-	int iBest = MAX_INT;
-	int iLoop = 0;
-	for(CvUnit* pUnit = kPlayer.firstUnit(&iLoop); pUnit != NULL; pUnit = kPlayer.nextUnit(&iLoop))
-	{
-		if(pUnit->getDomainType() != DOMAIN_LAND || !IsFreeArmyUnit(kPlayer, pUnit) || pUnit->getArea() != pPlot->getArea())
-			continue;
-		const int iDistance = plotDistance(pUnit->getX(), pUnit->getY(), pPlot->getX(), pPlot->getY());
-		if(iDistance < iBest)
-		{
-			iBest = iDistance;
-			pBest = pUnit;
-		}
-	}
-	return pBest;
+	CvStepPathFinder& kFinder = GC.getStepFinder();
+	if(!kFinder.DoesPathExist(kPlayer.GetID(), pTarget->getOwner(), pFrom->plot(), pTarget->plot()))
+		return false;
+	int iSteps = -1;
+	for(const CvAStarNode* pNode = kFinder.GetLastNode(); pNode != NULL; pNode = pNode->m_pParent)
+		iSteps++;
+	const UnitTypes eUnit = HumanizedWar::BestUnitForRole(pFrom, ARMY_ROLE_MELEE);
+	const CvUnitEntry* pkUnit = eUnit != NO_UNIT ? GC.getUnitInfo(eUnit) : NULL;
+	const int iMoves = std::max(1, pkUnit ? pkUnit->GetMoves() : 1);
+	return (iSteps + iMoves - 1) / iMoves <= LAND_PATH_TURNS;
 }
 
 const CvPlot* RallyFor(const CvHumanizedWarState& kState, const CvUnit* pUnit)
@@ -752,42 +1046,575 @@ const CvPlot* RallyFor(const CvHumanizedWarState& kState, const CvUnit* pUnit)
 	return PlotAt(kState.m_iRallyPlot);
 }
 
-void TryLaunch(CvPlayer& kPlayer, CvHumanizedWarState& kState)
+void AssignSeaScout(CvPlayer& kPlayer, CvHumanizedWarState& kState)
 {
-	const int iAggression = HumanizedWar::Aggression(kPlayer);
-	const int iRatio = iAggression >= 2 ? 250 : 350;
-	const bool bRangedShips = CanBuildShips(kPlayer, true);
-	const bool bShips = bRangedShips || CanBuildShips(kPlayer, false);
-	CvCity* pBestTarget = NULL;
-	CvCity* pBestRally = NULL;
-	CvCity* pBestSeaRally = NULL;
-	int iBestDefense = 0;
-	std::vector<LaunchOption> aOptions;
-	int aiSeen[5] = {0, 0, 0, 0, 0};
+	if(!NeedsSeaScout(kPlayer))
+		return;
+	CvUnit* pBest = NULL;
+	int iLoop = 0;
+	for(CvUnit* pUnit = kPlayer.firstUnit(&iLoop); pUnit != NULL; pUnit = kPlayer.nextUnit(&iLoop))
+	{
+		if(pUnit->isDelayedDeath() || !IsShip(&pUnit->getUnitInfo()) || !pUnit->getUnitInfo().GetUnitAIType(UNITAI_EXPLORE_SEA))
+			continue;
+		if(std::find(kState.m_aiUnits.begin(), kState.m_aiUnits.end(), pUnit->GetID()) != kState.m_aiUnits.end())
+			continue;
+		if(pBest == NULL || (pBest->isTerrainImpassable(TERRAIN_OCEAN) && !pUnit->isTerrainImpassable(TERRAIN_OCEAN)))
+			pBest = pUnit;
+	}
+	if(pBest == NULL)
+		return;
+	pBest->AI_setUnitAIType(UNITAI_EXPLORE_SEA);
+	kState.m_iScoutTurn = GC.getGame().getGameTurn();
+	Log(kPlayer, "sea scout assigned", CvString::format("%s at %d:%d", pBest->getUnitInfo().GetType(), pBest->getX(), pBest->getY()), pBest->GetID());
+}
+
+void ReleaseSeaScouts(CvPlayer& kPlayer)
+{
+	int iLoop = 0;
+	for(CvUnit* pUnit = kPlayer.firstUnit(&iLoop); pUnit != NULL; pUnit = kPlayer.nextUnit(&iLoop))
+	{
+		if(pUnit->isDelayedDeath() || pUnit->AI_getUnitAIType() != UNITAI_EXPLORE_SEA || !IsShip(&pUnit->getUnitInfo()))
+			continue;
+		const UnitAITypes eAI = pUnit->getUnitInfo().GetRangedCombat() > 0 ? UNITAI_ASSAULT_SEA : UNITAI_ATTACK_SEA;
+		pUnit->AI_setUnitAIType(eAI);
+		Log(kPlayer, "sea scout released", CvString::format("%s at %d:%d", pUnit->getUnitInfo().GetType(), pUnit->getX(), pUnit->getY()), pUnit->GetID());
+	}
+}
+
+bool ServesSiege(const CvCity* pCity, const HumanizedSiege& kSiege, const CvUnitEntry* pkUnit)
+{
+	if(pkUnit == NULL)
+		return false;
+	if(IsShip(pkUnit))
+		return kSiege.pSeaRally != NULL && pCity->isCoastal(GC.getMIN_WATER_SIZE_FOR_OCEAN()) && ShareWater(pCity->plot(), kSiege.pTarget->plot());
+	return IsArmyUnit(pkUnit) && !kSiege.bSea && pCity->getArea() == kSiege.pTarget->getArea();
+}
+
+void FallAndHold(HumanizedSiege& kSiege)
+{
+	kSiege.iFallTurns = MAX_INT;
+	kSiege.iHoldTurns = MAX_INT;
+	kSiege.iIncoming = kSiege.iStrike;
+	for(size_t i = 0; i < kSiege.aiGuardHit.size(); i++)
+		kSiege.iIncoming += kSiege.aiGuardHit[i];
+	std::vector<int> aiHP = kSiege.aiGuardHP;
+	const int iMaxHP = kSiege.pTarget->GetMaxHitPoints();
+	int iCityHP = kSiege.iCityHP;
+	int iPool = kSiege.iPool;
+	for(int iTurn = 1; ; iTurn++)
+	{
+		const bool bShoot = iTurn > kSiege.iApproach;
+		int iField = bShoot ? std::min(kSiege.iFieldVolley, kSiege.iVolley) : 0;
+		int iCity = bShoot ? kSiege.iVolley - iField : 0;
+		for(size_t i = 0; i < aiHP.size() && iField > 0; i++)
+		{
+			const int iHit = std::min(iField, aiHP[i]);
+			aiHP[i] -= iHit;
+			iField -= iHit;
+		}
+		iCity += iField;
+		if(kSiege.iFallTurns == MAX_INT)
+		{
+			iCityHP -= iCity;
+			if(iCityHP <= 0)
+				kSiege.iFallTurns = iTurn;
+			else
+				iCityHP = std::min(iMaxHP, iCityHP + kSiege.iHeal);
+		}
+		bool bGuards = false;
+		int iIncoming = kSiege.iStrike;
+		for(size_t i = 0; i < aiHP.size(); i++)
+		{
+			if(aiHP[i] > 0)
+			{
+				bGuards = true;
+				iIncoming += kSiege.aiGuardHit[i];
+			}
+		}
+		if(kSiege.iHoldTurns == MAX_INT)
+		{
+			iPool -= iIncoming;
+			if(iPool < 0)
+				kSiege.iHoldTurns = iTurn - 1;
+		}
+		const bool bFallKnown = kSiege.iFallTurns != MAX_INT || (bShoot && (!bGuards || std::min(kSiege.iFieldVolley, kSiege.iVolley) == 0) && kSiege.iVolley <= kSiege.iHeal);
+		const bool bHoldKnown = kSiege.iHoldTurns != MAX_INT || iIncoming == 0;
+		if(bFallKnown && bHoldKnown)
+			break;
+	}
+}
+
+bool SiegeWins(HumanizedSiege& kSiege)
+{
+	FallAndHold(kSiege);
+	return kSiege.iCapture > 0 && kSiege.iFallTurns != MAX_INT && kSiege.iFallTurns <= kSiege.iHoldTurns;
+}
+
+bool SeenNow(const CvUnit* pEnemy, TeamTypes eTeam)
+{
+	return pEnemy->plot()->isVisible(eTeam) && !pEnemy->isInvisible(eTeam, false);
+}
+
+bool IsFieldDefender(const CvUnit* pEnemy)
+{
+	return !pEnemy->isDelayedDeath() && pEnemy->IsCombatUnit() && pEnemy->getDomainType() == DOMAIN_LAND;
+}
+
+bool NearTarget(const CvUnit* pEnemy, const CvCity* pTarget)
+{
+	return plotDistance(pEnemy->getX(), pEnemy->getY(), pTarget->getX(), pTarget->getY()) <= DEFENDER_RANGE;
+}
+
+void TargetDefenders(const CvPlayer& kPlayer, const CvCity* pTarget, std::vector<const CvUnit*>& apDefenders)
+{
+	apDefenders.clear();
+	const CvPlayer& kOwner = GET_PLAYER(pTarget->getOwner());
+	const TeamTypes eTeam = kPlayer.getTeam();
+	int iLoop = 0;
+	for(const CvUnit* pEnemy = kOwner.firstUnit(&iLoop); pEnemy != NULL; pEnemy = kOwner.nextUnit(&iLoop))
+	{
+		if(IsFieldDefender(pEnemy) && SeenNow(pEnemy, eTeam) && NearTarget(pEnemy, pTarget))
+			apDefenders.push_back(pEnemy);
+	}
+	const CvHumanizedWarState& kState = const_cast<CvPlayer&>(kPlayer).GetHumanizedWar();
+	if(kState.m_iSeenPlot != pTarget->plot()->GetPlotIndex() || kState.m_iSeenOwner != pTarget->getOwner())
+		return;
+	for(size_t i = 0; i < kState.m_aiSeenUnits.size(); i++)
+	{
+		const CvUnit* pEnemy = kOwner.getUnit(kState.m_aiSeenUnits[i]);
+		if(pEnemy && IsFieldDefender(pEnemy) && !SeenNow(pEnemy, eTeam))
+			apDefenders.push_back(pEnemy);
+	}
+}
+
+void UpdateSeen(const CvPlayer& kPlayer, CvHumanizedWarState& kState, const CvCity* pTarget)
+{
+	if(kState.m_iSeenPlot != pTarget->plot()->GetPlotIndex() || kState.m_iSeenOwner != pTarget->getOwner())
+	{
+		kState.m_iSeenPlot = pTarget->plot()->GetPlotIndex();
+		kState.m_iSeenOwner = pTarget->getOwner();
+		kState.m_aiSeenUnits.clear();
+		kState.m_aiSeenAt.clear();
+	}
+	const CvPlayer& kOwner = GET_PLAYER(pTarget->getOwner());
+	const TeamTypes eTeam = kPlayer.getTeam();
+	std::vector<int> aiUnits;
+	std::vector<int> aiAt;
+	for(size_t i = 0; i < kState.m_aiSeenUnits.size(); i++)
+	{
+		const CvUnit* pEnemy = kOwner.getUnit(kState.m_aiSeenUnits[i]);
+		const CvPlot* pAt = PlotAt(kState.m_aiSeenAt[i]);
+		if(pEnemy == NULL || !IsFieldDefender(pEnemy) || SeenNow(pEnemy, eTeam) || pAt == NULL || pAt->isVisible(eTeam))
+			continue;
+		aiUnits.push_back(kState.m_aiSeenUnits[i]);
+		aiAt.push_back(kState.m_aiSeenAt[i]);
+	}
+	int iLoop = 0;
+	for(const CvUnit* pEnemy = kOwner.firstUnit(&iLoop); pEnemy != NULL; pEnemy = kOwner.nextUnit(&iLoop))
+	{
+		if(!IsFieldDefender(pEnemy) || !SeenNow(pEnemy, eTeam) || !NearTarget(pEnemy, pTarget))
+			continue;
+		aiUnits.push_back(pEnemy->GetID());
+		aiAt.push_back(pEnemy->plot()->GetPlotIndex());
+	}
+	kState.m_aiSeenUnits = aiUnits;
+	kState.m_aiSeenAt = aiAt;
+}
+
+void AddGuard(HumanizedSiege& kSiege, const CvUnit* pEnemy, int iHit)
+{
+	if(iHit <= 0)
+		return;
+	if(pEnemy->plot() == kSiege.pTarget->plot())
+	{
+		kSiege.iStrike += iHit;
+		return;
+	}
+	const int iHP = pEnemy->GetCurrHitPoints();
+	size_t iAt = 0;
+	while(iAt < kSiege.aiGuardHit.size() && kSiege.aiGuardHit[iAt] * iHP >= iHit * kSiege.aiGuardHP[iAt])
+		iAt++;
+	kSiege.aiGuardHP.insert(kSiege.aiGuardHP.begin() + iAt, iHP);
+	kSiege.aiGuardHit.insert(kSiege.aiGuardHit.begin() + iAt, iHit);
+}
+
+void UnitIncoming(const CvPlayer& kPlayer, HumanizedSiege& kSiege, const CvUnit* pSample)
+{
+	kSiege.iStrike += kSiege.pTarget->rangeCombatDamage(pSample, NULL, false);
+	std::vector<const CvUnit*> apDefenders;
+	TargetDefenders(kPlayer, kSiege.pTarget, apDefenders);
+	for(size_t i = 0; i < apDefenders.size(); i++)
+	{
+		const CvUnit* pEnemy = apDefenders[i];
+		if(pEnemy->IsCanAttackRanged())
+			AddGuard(kSiege, pEnemy, pEnemy->GetRangeCombatDamage(pSample, NULL, false));
+		else if(pEnemy->IsCanAttack() && !pEnemy->isOnlyDefensive() && !pEnemy->IsCityAttackOnly())
+			AddGuard(kSiege, pEnemy, pEnemy->getCombatDamage(pEnemy->GetMaxAttackStrength(pEnemy->plot(), pSample->plot(), pSample), pSample->GetMaxDefenseStrength(pSample->plot(), pEnemy), pEnemy->getDamage(), false, false, false));
+	}
+}
+
+void EstimatedIncoming(const CvPlayer& kPlayer, HumanizedSiege& kSiege, UnitTypes eSample)
+{
+	const int iDefense = std::max(1, GC.getUnitInfo(eSample)->GetCombat()) * 100;
+	kSiege.iStrike += DamageEstimate(kSiege.pTarget->getStrengthValue(true), iDefense, true, false);
+	std::vector<const CvUnit*> apDefenders;
+	TargetDefenders(kPlayer, kSiege.pTarget, apDefenders);
+	for(size_t i = 0; i < apDefenders.size(); i++)
+	{
+		const CvUnit* pEnemy = apDefenders[i];
+		if(pEnemy->IsCanAttackRanged())
+			AddGuard(kSiege, pEnemy, DamageEstimate(pEnemy->GetBaseRangedCombatStrength() * 100, iDefense, true, false));
+		else if(pEnemy->IsCanAttack() && !pEnemy->isOnlyDefensive() && !pEnemy->IsCityAttackOnly())
+			AddGuard(kSiege, pEnemy, DamageEstimate(pEnemy->GetBaseCombatStrength() * 100, iDefense, false, false));
+	}
+}
+
+bool CloseVolley(const CvUnitEntry* pkUnit)
+{
+	int iCityAttack = 0;
+	return pkUnit->GetRangedCombat() == 0 && TypePromotion(pkUnit, true, false, iCityAttack);
+}
+
+void AddUnitType(HumanizedSiege& kSiege, UnitTypes eUnit, int iVolley)
+{
+	const CvUnitEntry* pkUnit = GC.getUnitInfo(eUnit);
+	const int iMaxHP = GC.getMAX_HIT_POINTS();
+	kSiege.iVolley += iVolley;
+	kSiege.iPool += iMaxHP - iMaxHP * HumanizedTactics::WoundedPercent() / 100;
+	if(TypeCaptures(pkUnit))
+		kSiege.iCapture++;
+	if(iVolley > 0 && CloseVolley(pkUnit))
+	{
+		int iCityAttack = 0;
+		TypePromotion(pkUnit, true, false, iCityAttack);
+		kSiege.iApproach = 1;
+		kSiege.iStrike += CityCounterEstimate(kSiege.pTarget->getStrengthValue(), pkUnit->GetCombat() * (100 + iCityAttack));
+	}
+	else if(pkUnit->GetRangedCombat() > 0)
+		kSiege.iFieldVolley += iVolley;
+}
+
+void SiegeFacts(CvPlayer& kPlayer, HumanizedSiege& kSiege, bool bVirtual)
+{
+	CvCity* pTarget = kSiege.pTarget;
+	const int iReserve = GC.getMAX_HIT_POINTS() * HumanizedTactics::WoundedPercent() / 100;
+	kSiege.iVolley = 0;
+	kSiege.iFieldVolley = 0;
+	kSiege.iPool = 0;
+	kSiege.iCapture = 0;
+	kSiege.iIncoming = 0;
+	kSiege.iStrike = 0;
+	kSiege.aiGuardHP.clear();
+	kSiege.aiGuardHit.clear();
+	kSiege.iApproach = 0;
+	kSiege.aeMissing.clear();
+	kSiege.iHeal = CityHeal(pTarget);
+	kSiege.iCityHP = pTarget->GetMaxHitPoints() - pTarget->getDamage();
+	CvCity* pBuild = kSiege.bSea ? kSiege.pSeaRally : kSiege.pRally;
+	UnitTypes eCapture = NO_UNIT;
+	std::vector<UnitTypes> aeVolley;
+	if(pBuild && kSiege.bSea)
+	{
+		eCapture = BestShip(pBuild, false);
+		aeVolley.push_back(BestShip(pBuild, true));
+	}
+	else if(pBuild)
+	{
+		eCapture = HumanizedWar::BestUnitForRole(pBuild, ARMY_ROLE_MELEE);
+		aeVolley.push_back(HumanizedWar::BestUnitForRole(pBuild, ARMY_ROLE_RANGED));
+		aeVolley.push_back(HumanizedWar::BestUnitForRole(pBuild, ARMY_ROLE_SIEGE));
+		aeVolley.push_back(eCapture);
+	}
+	UnitTypes eBest = NO_UNIT;
+	int iBestVolley = 0;
+	int iBestScore = 0;
+	for(size_t i = 0; i < aeVolley.size(); i++)
+	{
+		if(aeVolley[i] == NO_UNIT)
+			continue;
+		const int iVolley = TypeVolley(kPlayer, aeVolley[i], pTarget);
+		const int iScore = iVolley * 1000 / std::max(1, GC.getUnitInfo(aeVolley[i])->GetProductionCost());
+		if(iVolley > 0 && iScore > iBestScore)
+		{
+			iBestScore = iScore;
+			iBestVolley = iVolley;
+			eBest = aeVolley[i];
+		}
+	}
+	const CvUnit* pSample = NULL;
+	int iUnits = 0;
+	int iCounter = 0;
+	for(size_t i = 0; i < kSiege.aiUnits.size(); i++)
+	{
+		const CvUnit* pUnit = kPlayer.getUnit(kSiege.aiUnits[i]);
+		if(pUnit == NULL || pUnit->isDelayedDeath())
+			continue;
+		iUnits++;
+		const int iVolley = CityVolley(pUnit, pTarget);
+		kSiege.iVolley += iVolley;
+		if(pUnit->IsCanAttackRanged())
+			kSiege.iFieldVolley += iVolley;
+		kSiege.iPool += std::max(0, pUnit->GetCurrHitPoints() - iReserve);
+		if(!pUnit->IsCanAttackRanged() && !pUnit->isNoCapture())
+			kSiege.iCapture++;
+		if(iVolley > 0 && pUnit->IsCityAttackOnly())
+		{
+			kSiege.iApproach = 1;
+			iCounter += pUnit->getCombatDamage(pTarget->getStrengthValue(), pUnit->GetMaxAttackStrength(pUnit->plot(), pTarget->plot(), NULL), pTarget->getDamage(), false, true, false);
+		}
+		if(pSample == NULL || (pUnit->IsCanAttackRanged() && !pSample->IsCanAttackRanged()))
+			pSample = pUnit;
+	}
+	if(pSample)
+	{
+		UnitIncoming(kPlayer, kSiege, pSample);
+		kSiege.iStrike += iCounter;
+	}
+	else
+	{
+		const UnitTypes eFirst = eBest != NO_UNIT ? eBest : eCapture;
+		if(eFirst != NO_UNIT)
+			EstimatedIncoming(kPlayer, kSiege, eFirst);
+	}
+	kSiege.bReadyNow = SiegeWins(kSiege);
+	if(bVirtual)
+	{
+		int iLoop = 0;
+		for(const CvCity* pCity = kPlayer.firstCity(&iLoop); pCity != NULL; pCity = kPlayer.nextCity(&iLoop))
+		{
+			if(!HumanizedWar::SuppliesNow(pCity, kSiege))
+				continue;
+			const UnitTypes eUnit = pCity->getProductionUnit();
+			iUnits++;
+			AddUnitType(kSiege, eUnit, TypeVolley(kPlayer, eUnit, pTarget));
+		}
+	}
+	while(!SiegeWins(kSiege) && iUnits < CAMPAIGN_MAX_UNITS)
+	{
+		const UnitTypes eAdd = kSiege.iCapture == 0 ? eCapture : eBest;
+		if(eAdd == NO_UNIT)
+			break;
+		kSiege.aeMissing.push_back(eAdd);
+		iUnits++;
+		AddUnitType(kSiege, eAdd, eAdd == eBest ? iBestVolley : TypeVolley(kPlayer, eAdd, pTarget));
+	}
+	kSiege.bFeasible = SiegeWins(kSiege);
+}
+
+struct ForceUnit
+{
+	int iDistance;
+	int iID;
+	int iTurns;
+};
+
+bool CloserUnit(const ForceUnit& kA, const ForceUnit& kB)
+{
+	return kA.iDistance != kB.iDistance ? kA.iDistance < kB.iDistance : kA.iID < kB.iID;
+}
+
+void FreeForce(CvPlayer& kPlayer, HumanizedSiege& kSiege)
+{
+	const CvPlot* pTarget = kSiege.pTarget->plot();
+	std::vector<ForceUnit> aCandidates;
+	int iLoop = 0;
+	for(CvUnit* pUnit = kPlayer.firstUnit(&iLoop); pUnit != NULL; pUnit = kPlayer.nextUnit(&iLoop))
+	{
+		if(!IsFreeArmyUnit(kPlayer, pUnit))
+			continue;
+		const int iDistance = plotDistance(pUnit->getX(), pUnit->getY(), pTarget->getX(), pTarget->getY());
+		int iTurns = MAX_INT;
+		if(pUnit->getDomainType() == DOMAIN_SEA)
+		{
+			if(kSiege.pSeaRally && iDistance <= NAVAL_UNIT_RANGE && ShareWater(pUnit->plot(), pTarget))
+				iTurns = HumanizedWar::PathTurns(pUnit, pTarget, NULL);
+			if(iTurns > SHIP_PATH_TURNS)
+				continue;
+		}
+		else
+		{
+			if(!kSiege.bSea && pUnit->getArea() == pTarget->getArea() && iDistance <= CAMPAIGN_UNIT_RANGE)
+				iTurns = HumanizedWar::PathTurns(pUnit, pTarget, NULL);
+			if(iTurns > LAND_UNIT_PATH_TURNS)
+				continue;
+		}
+		const ForceUnit kUnit = {iDistance, pUnit->GetID(), iTurns};
+		aCandidates.push_back(kUnit);
+	}
+	std::sort(aCandidates.begin(), aCandidates.end(), CloserUnit);
+	kSiege.aiUnits.clear();
+	kSiege.iTravel = 0;
+	std::vector<int> aiTakenFrom;
+	for(size_t i = 0; i < aCandidates.size() && (int)kSiege.aiUnits.size() < CAMPAIGN_MAX_UNITS; i++)
+	{
+		const CvUnit* pUnit = kPlayer.getUnit(aCandidates[i].iID);
+		const CvPlot* pFrom = pUnit->plot();
+		if(pUnit->getDomainType() == DOMAIN_LAND && pFrom->isCity() && pFrom->getOwner() == kPlayer.GetID())
+		{
+			const int iTaken = (int)std::count(aiTakenFrom.begin(), aiTakenFrom.end(), pFrom->GetPlotIndex());
+			if(iTaken + 1 >= HumanizedWar::LandDefenders(pFrom, kPlayer.GetID()))
+				continue;
+			aiTakenFrom.push_back(pFrom->GetPlotIndex());
+		}
+		kSiege.aiUnits.push_back(aCandidates[i].iID);
+		kSiege.iTravel = std::max(kSiege.iTravel, aCandidates[i].iTurns);
+	}
+}
+
+void CampaignForce(CvPlayer& kPlayer, const CvHumanizedWarState& kState, HumanizedSiege& kSiege)
+{
+	const CvPlot* pTarget = kSiege.pTarget->plot();
+	const int iRange = kState.m_iStage == 1 ? GATHER_RANGE : STAGE_RANGE;
+	int iDistance = 0;
+	int iNear = 0;
+	for(size_t i = 0; i < kState.m_aiUnits.size(); i++)
+	{
+		const CvUnit* pUnit = kPlayer.getUnit(kState.m_aiUnits[i]);
+		const CvPlot* pGoal = pUnit ? (kState.m_iStage == 1 ? RallyFor(kState, pUnit) : pTarget) : NULL;
+		const int iThis = pGoal ? plotDistance(pUnit->getX(), pUnit->getY(), pGoal->getX(), pGoal->getY()) : 0;
+		iDistance += iThis;
+		if(pGoal && iThis <= iRange)
+			iNear++;
+	}
+	const bool bStuck = iNear > 0 && iDistance >= kState.m_iLastDistance;
+	kSiege.aiUnits.clear();
+	kSiege.iTravel = 0;
+	for(size_t i = 0; i < kState.m_aiUnits.size(); i++)
+	{
+		const CvUnit* pUnit = kPlayer.getUnit(kState.m_aiUnits[i]);
+		if(pUnit == NULL || pUnit->isDelayedDeath())
+			continue;
+		const CvPlot* pGoal = kState.m_iStage == 1 ? RallyFor(kState, pUnit) : pTarget;
+		if(bStuck && pGoal && plotDistance(pUnit->getX(), pUnit->getY(), pGoal->getX(), pGoal->getY()) > iRange)
+			continue;
+		kSiege.aiUnits.push_back(kState.m_aiUnits[i]);
+		const int iMoves = std::max(1, pUnit->baseMoves());
+		kSiege.iTravel = std::max(kSiege.iTravel, (plotDistance(pUnit->getX(), pUnit->getY(), pTarget->getX(), pTarget->getY()) + iMoves - 1) / iMoves);
+	}
+}
+
+void JoinCampaign(CvPlayer& kPlayer, CvHumanizedWarState& kState, const CvCity* pTarget)
+{
+	const CvPlot* pSeaRally = PlotAt(kState.m_iSeaRallyPlot);
+	const bool bSeaOnly = pSeaRally != NULL && kState.m_iRallyPlot == kState.m_iSeaRallyPlot;
+	int iLoop = 0;
+	for(CvUnit* pUnit = kPlayer.firstUnit(&iLoop); pUnit != NULL && (int)kState.m_aiUnits.size() < CAMPAIGN_MAX_UNITS; pUnit = kPlayer.nextUnit(&iLoop))
+	{
+		if(!IsFreeArmyUnit(kPlayer, pUnit) || std::find(kState.m_aiUnits.begin(), kState.m_aiUnits.end(), pUnit->GetID()) != kState.m_aiUnits.end())
+			continue;
+		const int iDistance = plotDistance(pUnit->getX(), pUnit->getY(), pTarget->getX(), pTarget->getY());
+		bool bJoin = false;
+		if(pUnit->getDomainType() == DOMAIN_SEA)
+			bJoin = pSeaRally != NULL && iDistance <= NAVAL_UNIT_RANGE && ShareWater(pUnit->plot(), pTarget->plot());
+		else
+			bJoin = !bSeaOnly && pUnit->getArea() == pTarget->getArea() && iDistance <= CAMPAIGN_UNIT_RANGE;
+		if(!bJoin)
+			continue;
+		kState.m_aiUnits.push_back(pUnit->GetID());
+		Log(kPlayer, "campaign join", CvString::format("%s at %d:%d", pUnit->getUnitInfo().GetType(), pUnit->getX(), pUnit->getY()), (int)kState.m_aiUnits.size());
+	}
+}
+
+CvCity* BlockingCity(CvPlayer& kPlayer, const CvHumanizedWarState& kState, int& iUnits)
+{
+	CvCity* pBlocker = NULL;
+	iUnits = 0;
 	for(int iPlayer = 0; iPlayer < MAX_MAJOR_CIVS; iPlayer++)
 	{
 		CvPlayer& kOther = GET_PLAYER((PlayerTypes)iPlayer);
 		if(!kOther.isAlive() || !IsEnemy(kPlayer, kOther.GetID()))
 			continue;
+		int iCityLoop = 0;
+		for(CvCity* pOther = kOther.firstCity(&iCityLoop); pOther != NULL; pOther = kOther.nextCity(&iCityLoop))
+		{
+			int iNear = 0;
+			for(size_t i = 0; i < kState.m_aiUnits.size(); i++)
+			{
+				const CvUnit* pUnit = kPlayer.getUnit(kState.m_aiUnits[i]);
+				if(pUnit && plotDistance(pUnit->getX(), pUnit->getY(), pOther->getX(), pOther->getY()) <= STAGE_RANGE)
+					iNear++;
+			}
+			if(iNear > iUnits)
+			{
+				iUnits = iNear;
+				pBlocker = pOther;
+			}
+		}
+	}
+	return pBlocker;
+}
+
+CvCity* CityAt(int iPlot)
+{
+	const CvPlot* pPlot = PlotAt(iPlot);
+	return pPlot ? pPlot->getPlotCity() : NULL;
+}
+
+CvCity* CoveringCity(const CvPlayer& kPlayer, const CvPlot* pPlot, int iRange, const CvCity* pPrefer)
+{
+	CvCity* pFound = NULL;
+	for(int iDX = -iRange; iDX <= iRange; iDX++)
+	{
+		for(int iDY = -iRange; iDY <= iRange; iDY++)
+		{
+			CvPlot* pNear = plotXYWithRangeCheck(pPlot->getX(), pPlot->getY(), iDX, iDY, iRange);
+			CvCity* pCity = pNear ? pNear->getPlotCity() : NULL;
+			if(pCity == NULL || !pNear->isRevealed(kPlayer.getTeam()) || !IsEnemy(kPlayer, pCity->getOwner()))
+				continue;
+			if(pCity == pPrefer)
+				return pCity;
+			if(pFound == NULL)
+				pFound = pCity;
+		}
+	}
+	return pFound;
+}
+
+CvCity* FirstCityMet(CvPlayer& kPlayer, CvCity* pFrom, CvCity* pTarget)
+{
+	CvStepPathFinder& kFinder = GC.getStepFinder();
+	if(!kFinder.DoesPathExist(kPlayer.GetID(), pTarget->getOwner(), pFrom->plot(), pTarget->plot()))
+		return pTarget;
+	const int iRange = GC.getCITY_ATTACK_RANGE();
+	CvCity* pFirst = pTarget;
+	for(const CvAStarNode* pNode = kFinder.GetLastNode(); pNode != NULL; pNode = pNode->m_pParent)
+	{
+		CvCity* pCover = CoveringCity(kPlayer, GC.getMap().plotUnchecked(pNode->m_iX, pNode->m_iY), iRange, pTarget);
+		if(pCover)
+			pFirst = pCover;
+	}
+	return pFirst;
+}
+
+CvString SiegeText(const HumanizedSiege& kSiege)
+{
+	return CvString::format("volley %d heal %d hp %d incoming %d guards %d pool %d fall %d hold %d capture %d units %d missing %d", kSiege.iVolley, kSiege.iHeal, kSiege.iCityHP, kSiege.iIncoming, (int)kSiege.aiGuardHP.size(), kSiege.iPool, kSiege.iFallTurns == MAX_INT ? -1 : kSiege.iFallTurns, kSiege.iHoldTurns == MAX_INT ? -1 : kSiege.iHoldTurns, kSiege.iCapture, (int)kSiege.aiUnits.size(), (int)kSiege.aeMissing.size());
+}
+}
+
+void HumanizedWar::SiegeTargets(CvPlayer& kPlayer, bool bMotiveOnly, std::vector<CvCity*>& apTargets)
+{
+	apTargets.clear();
+	const bool bShips = CanBuildShips(kPlayer, false);
+	std::vector<LaunchOption> aOptions;
+	for(int iPlayer = 0; iPlayer < MAX_MAJOR_CIVS; iPlayer++)
+	{
+		CvPlayer& kOther = GET_PLAYER((PlayerTypes)iPlayer);
+		if(!kOther.isAlive() || !IsEnemy(kPlayer, kOther.GetID()))
+			continue;
+		if(bMotiveOnly && Motive(kPlayer, kOther) == 0)
+			continue;
 		int iLoop = 0;
 		for(CvCity* pCity = kOther.firstCity(&iLoop); pCity != NULL; pCity = kOther.nextCity(&iLoop))
 		{
-			aiSeen[0]++;
 			if(!pCity->plot()->isRevealed(kPlayer.getTeam()))
 				continue;
-			if(pCity->plot()->GetPlotIndex() == kState.m_iFailedPlot && GC.getGame().getGameTurn() - kState.m_iFailedTurn < FAILED_TARGET_TURNS)
-				continue;
-			aiSeen[1]++;
 			int iLandDistance = 0;
 			CvCity* pRally = NearestOwnCity(kPlayer, pCity->plot(), iLandDistance);
-			if(pRally && iLandDistance > CAMPAIGN_RANGE)
+			if(pRally && !LandPathShort(kPlayer, pRally, pCity))
 				pRally = NULL;
-			const bool bSeaTarget = IsSeaTarget(kPlayer, pCity, NULL);
 			int iSeaDistance = 0;
-			CvCity* pSeaRally = bShips && bSeaTarget ? NearestSeaCity(kPlayer, pCity->plot(), iSeaDistance) : NULL;
-			aiSeen[2] += pRally ? 1 : 0;
-			aiSeen[3] += bSeaTarget ? 1 : 0;
-			aiSeen[4] += pSeaRally ? 1 : 0;
+			CvCity* pSeaRally = bShips && IsSeaTarget(kPlayer, pCity, NULL) ? NearestSeaCity(kPlayer, pCity->plot(), iSeaDistance) : NULL;
 			if(pRally == NULL && pSeaRally == NULL)
 				continue;
 			int iDefense = std::max(1, CityDefense(kPlayer, pCity));
@@ -803,138 +1630,150 @@ void TryLaunch(CvPlayer& kPlayer, CvHumanizedWarState& kState)
 		}
 	}
 	std::sort(aOptions.begin(), aOptions.end(), BetterOption);
-	for(size_t i = 0; i < aOptions.size() && (int)i < LAUNCH_CHECKS && pBestTarget == NULL; i++)
+	for(size_t i = 0; i < aOptions.size() && (int)apTargets.size() < LAUNCH_CHECKS; i++)
 	{
-		LaunchOption& kOption = aOptions[i];
-		if(kOption.pRally)
-		{
-			CvUnit* pProbe = NearestFreeLandUnit(kPlayer, kOption.pCity->plot());
-			const int iTurns = pProbe ? HumanizedWar::PathTurns(pProbe, kOption.pCity->plot(), NULL) : 0;
-			if(iTurns > LAND_PATH_TURNS)
-			{
-				if(GC.getGame().getGameTurn() % 10 == 0)
-					Log(kPlayer, "campaign check", CvString::format("%s at %d:%d land path %d turns", kOption.pCity->getNameKey(), kOption.pCity->getX(), kOption.pCity->getY(), iTurns), iAggression);
-				kOption.pRally = NULL;
-			}
-		}
-		if(kOption.pRally == NULL && kOption.pSeaRally == NULL)
-			continue;
-		pBestTarget = kOption.pCity;
-		pBestRally = kOption.pRally;
-		pBestSeaRally = kOption.pSeaRally;
-		iBestDefense = kOption.iDefense;
+		CvCity* pCity = aOptions[i].pRally ? FirstCityMet(kPlayer, aOptions[i].pRally, aOptions[i].pCity) : aOptions[i].pCity;
+		if(std::find(apTargets.begin(), apTargets.end(), pCity) == apTargets.end())
+			apTargets.push_back(pCity);
 	}
-	if(pBestTarget == NULL)
-	{
-		kState.m_iMobilize = 0;
-		if(GC.getGame().getGameTurn() % 10 == 0)
-			Log(kPlayer, "campaign check", CvString::format("no target enemy cities %d revealed %d land %d coastal %d sea %d ships %d", aiSeen[0], aiSeen[1], aiSeen[2], aiSeen[3], aiSeen[4], bShips ? 1 : 0), iAggression);
-		return;
-	}
-	const bool bSeaOnly = pBestRally == NULL;
-	std::vector< std::pair<int, int> > aCandidates;
-	int iLoop = 0;
-	for(const CvUnit* pUnit = kPlayer.firstUnit(&iLoop); pUnit != NULL; pUnit = kPlayer.nextUnit(&iLoop))
-	{
-		if(!IsFreeArmyUnit(kPlayer, pUnit))
-			continue;
-		const int iDistance = plotDistance(pUnit->getX(), pUnit->getY(), pBestTarget->getX(), pBestTarget->getY());
-		if(pUnit->getDomainType() == DOMAIN_SEA)
-		{
-			if(pBestSeaRally && iDistance <= NAVAL_UNIT_RANGE && ShareWater(pUnit->plot(), pBestTarget->plot()) && HumanizedWar::PathTurns(const_cast<CvUnit*>(pUnit), pBestTarget->plot(), NULL) <= SHIP_PATH_TURNS)
-				aCandidates.push_back(std::make_pair(iDistance, pUnit->GetID()));
-		}
-		else if(pBestRally && pUnit->getArea() == pBestTarget->getArea() && iDistance <= CAMPAIGN_UNIT_RANGE && HumanizedWar::PathTurns(const_cast<CvUnit*>(pUnit), pBestTarget->plot(), NULL) <= LAND_UNIT_PATH_TURNS)
-			aCandidates.push_back(std::make_pair(iDistance, pUnit->GetID()));
-	}
-	std::sort(aCandidates.begin(), aCandidates.end());
-	const int iNeed = iBestDefense * iRatio / 100;
-	int iPower = 0;
-	int iRanged = 0;
-	int iCapture = 0;
-	std::vector<int> aiUnits;
-	std::vector<int> aiTakenFrom;
-	for(size_t i = 0; i < aCandidates.size() && (int)aiUnits.size() < CAMPAIGN_MAX_UNITS; i++)
-	{
-		const CvUnit* pUnit = kPlayer.getUnit(aCandidates[i].second);
-		const CvPlot* pFrom = pUnit->plot();
-		if(pUnit->getDomainType() == DOMAIN_LAND && pFrom->isCity() && pFrom->getOwner() == kPlayer.GetID())
-		{
-			const int iTaken = (int)std::count(aiTakenFrom.begin(), aiTakenFrom.end(), pFrom->GetPlotIndex());
-			if(iTaken + 1 >= HumanizedWar::LandDefenders(pFrom, kPlayer.GetID()))
-				continue;
-			aiTakenFrom.push_back(pFrom->GetPlotIndex());
-		}
-		iPower += Strength(pUnit);
-		if(pUnit->IsCanAttackRanged())
-			iRanged++;
-		else if(!pUnit->isNoCapture())
-			iCapture++;
-		aiUnits.push_back(pUnit->GetID());
-	}
-	const int iMinUnits = bSeaOnly ? CAMPAIGN_MIN_SHIPS : CAMPAIGN_MIN_UNITS;
-	const int iMinRanged = bSeaOnly ? (bRangedShips ? CAMPAIGN_MIN_RANGED_SHIPS : 0) : CAMPAIGN_MIN_RANGED;
-	if(iPower < iNeed || (int)aiUnits.size() < iMinUnits || iRanged < iMinRanged || iCapture == 0)
-	{
-		int iBestStrength = 8;
-		CvCity* pCapital = kPlayer.getCapitalCity();
-		const UnitTypes eBestShip = pBestSeaRally ? BestShip(pBestSeaRally, true) : NO_UNIT;
-		const UnitTypes eBest = bSeaOnly ? (eBestShip != NO_UNIT ? eBestShip : (pBestSeaRally ? BestShip(pBestSeaRally, false) : NO_UNIT)) : (pCapital ? HumanizedWar::BestUnitForRole(pCapital, ARMY_ROLE_MELEE) : NO_UNIT);
-		if(eBest != NO_UNIT)
-			iBestStrength = std::max(1, UnitStrength(GC.getUnitInfo(eBest)));
-		const int iMobilize = iAggression >= 2 ? std::max((std::max(0, iNeed - iPower) + iBestStrength - 1) / iBestStrength, std::max(std::max(iMinUnits - (int)aiUnits.size(), iMinRanged - iRanged), 1 - iCapture)) : 0;
-		const int iTurn = GC.getGame().getGameTurn();
-		if(iMobilize > 0 && kState.m_iMobilize == 0)
-			kState.m_iMobilizeTurn = iTurn;
-		if(iMobilize > 0 && iTurn - kState.m_iMobilizeTurn >= MOBILIZE_TURNS)
-		{
-			Log(kPlayer, "mobilization expired", CvString::format("%s at %d:%d power %d need %d sea %d", pBestTarget->getNameKey(), pBestTarget->getX(), pBestTarget->getY(), iPower, iNeed, bSeaOnly ? 1 : 0), iMobilize);
-			kState.m_iMobilize = 0;
-			kState.m_iMobilizePlot = -1;
-			kState.m_iCooldown = iTurn + MOBILIZE_COOLDOWN;
-			kState.m_iFailedPlot = pBestTarget->plot()->GetPlotIndex();
-			kState.m_iFailedTurn = iTurn;
-			return;
-		}
-		kState.m_iMobilize = iMobilize;
-		kState.m_iMobilizePlot = iMobilize > 0 ? pBestTarget->plot()->GetPlotIndex() : -1;
-		kState.m_iMobilizeDomain = bSeaOnly ? DOMAIN_SEA : DOMAIN_LAND;
-		if(GC.getGame().getGameTurn() % 10 == 0)
-			Log(kPlayer, "campaign check", CvString::format("%s at %d:%d defense %d need %d power %d units %d ranged %d capture %d candidates %d mobilize %d sea %d", pBestTarget->getNameKey(), pBestTarget->getX(), pBestTarget->getY(), iBestDefense, iNeed, iPower, (int)aiUnits.size(), iRanged, iCapture, (int)aCandidates.size(), kState.m_iMobilize, bSeaOnly ? 1 : 0), iAggression);
-		return;
-	}
-	kState.m_iTargetPlot = pBestTarget->plot()->GetPlotIndex();
-	kState.m_iEnemy = pBestTarget->getOwner();
-	kState.m_iStage = 1;
-	kState.m_iRallyPlot = (bSeaOnly ? pBestSeaRally : pBestRally)->plot()->GetPlotIndex();
-	kState.m_iSeaRallyPlot = pBestSeaRally ? pBestSeaRally->plot()->GetPlotIndex() : -1;
-	kState.m_iStartTurn = GC.getGame().getGameTurn();
-	kState.m_iStageTurn = kState.m_iStartTurn;
-	kState.m_iMobilize = 0;
-	kState.m_aiUnits = aiUnits;
-	kState.m_iStartPower = CampaignPower(kPlayer, kState);
-	int iShips = 0;
-	for(size_t i = 0; i < aiUnits.size(); i++)
-		iShips += kPlayer.getUnit(aiUnits[i])->getDomainType() == DOMAIN_SEA ? 1 : 0;
-	Log(kPlayer, "campaign launched", CvString::format("%s at %d:%d rally %s defense %d power %d aggression %d ships %d sea %d", pBestTarget->getNameKey(), pBestTarget->getX(), pBestTarget->getY(), (bSeaOnly ? pBestSeaRally : pBestRally)->getNameKey(), iBestDefense, iPower, iAggression, iShips, bSeaOnly ? 1 : 0), (int)aiUnits.size());
 }
+
+CvString HumanizedWar::TargetGaps(CvPlayer& kPlayer)
+{
+	CvString strGaps;
+	for(int iPlayer = 0; iPlayer < MAX_MAJOR_CIVS; iPlayer++)
+	{
+		CvPlayer& kOther = GET_PLAYER((PlayerTypes)iPlayer);
+		if(!kOther.isAlive() || iPlayer == kPlayer.GetID())
+			continue;
+		int iCities = 0;
+		int iSeen = 0;
+		int iNear = 0;
+		int iLoop = 0;
+		for(CvCity* pCity = kOther.firstCity(&iLoop); pCity != NULL; pCity = kOther.nextCity(&iLoop))
+		{
+			iCities++;
+			if(!pCity->plot()->isRevealed(kPlayer.getTeam()))
+				continue;
+			iSeen++;
+			int iDistance = 0;
+			CvCity* pRally = NearestOwnCity(kPlayer, pCity->plot(), iDistance);
+			if(pRally && LandPathShort(kPlayer, pRally, pCity))
+				iNear++;
+		}
+		strGaps += CvString::format(" p%d war %d cities %d seen %d near %d", iPlayer, IsEnemy(kPlayer, kOther.GetID()) ? 1 : 0, iCities, iSeen, iNear);
+	}
+	return strGaps;
+}
+
+bool HumanizedWar::PrepareSiege(CvPlayer& kPlayer, CvCity* pTarget, HumanizedSiege& kSiege)
+{
+	kSiege.pTarget = pTarget;
+	kSiege.pRally = NULL;
+	kSiege.pSeaRally = NULL;
+	kSiege.bSea = false;
+	kSiege.bFeasible = false;
+	kSiege.bReadyNow = false;
+	kSiege.iApproach = 0;
+	kSiege.iVolley = 0;
+	kSiege.iHeal = 0;
+	kSiege.iCityHP = 0;
+	kSiege.iIncoming = 0;
+	kSiege.iStrike = 0;
+	kSiege.iFieldVolley = 0;
+	kSiege.aiGuardHP.clear();
+	kSiege.aiGuardHit.clear();
+	kSiege.iPool = 0;
+	kSiege.iCapture = 0;
+	kSiege.iFallTurns = MAX_INT;
+	kSiege.iHoldTurns = MAX_INT;
+	kSiege.iTravel = 0;
+	kSiege.aiUnits.clear();
+	kSiege.aeMissing.clear();
+	const CvHumanizedWarState& kState = kPlayer.GetHumanizedWar();
+	const bool bCampaign = kState.m_iStage > 0 && kState.m_iTargetPlot == pTarget->plot()->GetPlotIndex();
+	int iLandDistance = 0;
+	CvCity* pRally = NearestOwnCity(kPlayer, pTarget->plot(), iLandDistance);
+	if(pRally && !bCampaign && !LandPathShort(kPlayer, pRally, pTarget))
+		pRally = NULL;
+	int iSeaDistance = 0;
+	CvCity* pSeaRally = CanBuildShips(kPlayer, false) && IsSeaTarget(kPlayer, pTarget, NULL) ? NearestSeaCity(kPlayer, pTarget->plot(), iSeaDistance) : NULL;
+	if(pRally == NULL && pSeaRally == NULL)
+		return false;
+	kSiege.pRally = pRally;
+	kSiege.pSeaRally = pSeaRally;
+	kSiege.bSea = pRally == NULL;
+	if(bCampaign)
+		CampaignForce(kPlayer, kState, kSiege);
+	else
+		FreeForce(kPlayer, kSiege);
+	SiegeFacts(kPlayer, kSiege, true);
+	return true;
+}
+
+bool HumanizedWar::SuppliesNow(const CvCity* pCity, const HumanizedSiege& kSiege)
+{
+	const UnitTypes eUnit = pCity->getProductionUnit();
+	return eUnit != NO_UNIT && ServesSiege(pCity, kSiege, GC.getUnitInfo(eUnit));
+}
+
+int HumanizedWar::SupplyTurns(CvCity* pCity, const HumanizedSiege& kSiege, UnitTypes eUnit, int& iTravel)
+{
+	const CvUnitEntry* pkUnit = GC.getUnitInfo(eUnit);
+	iTravel = 0;
+	if(!ServesSiege(pCity, kSiege, pkUnit) || !pCity->canTrain(eUnit))
+		return -1;
+	const CvCity* pRally = IsShip(pkUnit) ? kSiege.pSeaRally : kSiege.pRally;
+	const int iMoves = std::max(1, pkUnit->GetMoves());
+	if(pRally)
+		iTravel = (plotDistance(pCity->getX(), pCity->getY(), pRally->getX(), pRally->getY()) + plotDistance(pRally->getX(), pRally->getY(), kSiege.pTarget->getX(), kSiege.pTarget->getY()) + iMoves - 1) / iMoves;
+	return std::max(1, pCity->getProductionTurnsLeft(eUnit, 0));
+}
+
+int HumanizedWar::TargetValue(const CvCity* pCity)
+{
+	return CityValue(pCity);
+}
+
+void HumanizedWar::Launch(CvPlayer& kPlayer, const HumanizedSiege& kSiege)
+{
+	CvHumanizedWarState& kState = kPlayer.GetHumanizedWar();
+	const CvCity* pRally = kSiege.bSea ? kSiege.pSeaRally : kSiege.pRally;
+	const int iTurn = GC.getGame().getGameTurn();
+	kState.m_iTargetPlot = kSiege.pTarget->plot()->GetPlotIndex();
+	kState.m_iEnemy = kSiege.pTarget->getOwner();
+	kState.m_iStage = 1;
+	kState.m_iRallyPlot = pRally->plot()->GetPlotIndex();
+	kState.m_iSeaRallyPlot = kSiege.pSeaRally ? kSiege.pSeaRally->plot()->GetPlotIndex() : -1;
+	kState.m_iStartTurn = iTurn;
+	kState.m_iStageTurn = iTurn;
+	kState.m_iLastDistance = MAX_INT;
+	kState.m_aiUnits = kSiege.aiUnits;
+	Log(kPlayer, "campaign launched", CvString::format("%s at %d:%d rally %s aggression %d sea %d motive %d, %s", kSiege.pTarget->getNameKey(), kSiege.pTarget->getX(), kSiege.pTarget->getY(), pRally->getNameKey(), Aggression(kPlayer), kSiege.bSea ? 1 : 0, Motive(kPlayer, GET_PLAYER(kSiege.pTarget->getOwner())), SiegeText(kSiege).c_str()), (int)kSiege.aiUnits.size());
+}
+
+void HumanizedWar::AbortCampaign(CvPlayer& kPlayer, const char* szWhy)
+{
+	CvHumanizedWarState& kState = kPlayer.GetHumanizedWar();
+	if(kState.m_iStage > 0)
+		EndCampaign(kPlayer, kState, szWhy, false);
 }
 
 int HumanizedWar::Aggression(CvPlayer& kPlayer)
 {
 	if(CivIn(kPlayer, WARLIKE_CIVS, sizeof(WARLIKE_CIVS) / sizeof(WARLIKE_CIVS[0])))
 		return 2;
-	if(CivIn(kPlayer, UU_WINDOW_CIVS, sizeof(UU_WINDOW_CIVS) / sizeof(UU_WINDOW_CIVS[0])))
-	{
-		CvCity* pCapital = kPlayer.getCapitalCity();
-		for(int iRole = 0; pCapital && iRole < NUM_ARMY_ROLES; iRole++)
-		{
-			const UnitTypes eUnit = BestUnitForRole(pCapital, (HumanizedArmyRole)iRole);
-			if(eUnit != NO_UNIT && IsUniqueUnit(eUnit))
-				return 2;
-		}
-	}
-	return 1;
+	return WindowState(kPlayer) > 0 ? 2 : 1;
+}
+
+TechTypes HumanizedWar::BeelineTech(CvPlayer& kPlayer)
+{
+	if(GC.getGame().isOption(GAMEOPTION_ALWAYS_PEACE))
+		return NO_TECH;
+	const TechTypes eNext = UniqueTech(kPlayer, false);
+	if(eNext == NO_TECH || HumanizedEconomy::ResearchLeft(kPlayer, eNext) > (long long)std::max(1, kPlayer.GetScience()) * WINDOW_BEELINE_TURNS)
+		return NO_TECH;
+	return eNext;
 }
 
 void HumanizedWar::DoTurn(CvPlayer& kPlayer)
@@ -942,8 +1781,22 @@ void HumanizedWar::DoTurn(CvPlayer& kPlayer)
 	KillStockOperations(kPlayer);
 	CvHumanizedWarState& kState = kPlayer.GetHumanizedWar();
 	const int iTurn = GC.getGame().getGameTurn();
+	const TechTypes eWindow = UniqueTech(kPlayer, true);
+	if(eWindow != NO_TECH && eWindow != kState.m_iWindowTech)
+	{
+		kState.m_iWindowTech = eWindow;
+		kState.m_iWindowTurn = iTurn;
+		Log(kPlayer, "unique unit window", GC.getTechInfo(eWindow)->GetType(), iTurn);
+	}
 	if(SeaScouts(kPlayer) > 0)
 		kState.m_iScoutTurn = iTurn;
+	if(!GC.getGame().isOption(GAMEOPTION_ALWAYS_PEACE))
+	{
+		if(EnemyUnknown(kPlayer))
+			AssignSeaScout(kPlayer, kState);
+		else
+			ReleaseSeaScouts(kPlayer);
+	}
 	std::vector<int> aiAlive;
 	for(size_t i = 0; i < kState.m_aiUnits.size(); i++)
 	{
@@ -952,107 +1805,83 @@ void HumanizedWar::DoTurn(CvPlayer& kPlayer)
 			aiAlive.push_back(kState.m_aiUnits[i]);
 	}
 	kState.m_aiUnits = aiAlive;
-	if(kState.m_iStage > 0)
+	if(kState.m_iStage == 0)
+		return;
+	const CvPlot* pTarget = PlotAt(kState.m_iTargetPlot);
+	CvCity* pCity = pTarget ? pTarget->getPlotCity() : NULL;
+	if(pCity == NULL || pCity->getOwner() == kPlayer.GetID())
 	{
-		const CvPlot* pTarget = PlotAt(kState.m_iTargetPlot);
-		const CvCity* pCity = pTarget ? pTarget->getPlotCity() : NULL;
-		if(pCity == NULL || pCity->getOwner() == kPlayer.GetID())
-			EndCampaign(kPlayer, kState, pCity ? "captured" : "target gone", pCity != NULL, COOLDOWN_WIN);
-		else if(pCity->getOwner() != kState.m_iEnemy || !IsEnemy(kPlayer, pCity->getOwner()))
-			EndCampaign(kPlayer, kState, "owner changed", false, COOLDOWN_WIN);
-		else if(CampaignPower(kPlayer, kState) * 100 < kState.m_iStartPower * ABORT_POWER_PERCENT)
-			EndCampaign(kPlayer, kState, "too weak", false, COOLDOWN_LOSS);
-		else if(kState.m_iStage == 3 && iTurn - kState.m_iStageTurn > ASSAULT_TURNS)
-			EndCampaign(kPlayer, kState, "stalled", false, COOLDOWN_LOSS);
-		else if(kState.m_iStage == 2)
+		EndCampaign(kPlayer, kState, pCity ? "captured" : "target gone", pCity != NULL);
+		return;
+	}
+	if(pCity->getOwner() != kState.m_iEnemy || !IsEnemy(kPlayer, pCity->getOwner()))
+	{
+		EndCampaign(kPlayer, kState, "owner changed", false);
+		return;
+	}
+	UpdateSeen(kPlayer, kState, pCity);
+	JoinCampaign(kPlayer, kState, pCity);
+	HumanizedSiege kNear;
+	kNear.pTarget = pCity;
+	kNear.pSeaRally = CityAt(kState.m_iSeaRallyPlot);
+	kNear.bSea = kNear.pSeaRally != NULL && kState.m_iRallyPlot == kState.m_iSeaRallyPlot;
+	kNear.pRally = kNear.bSea ? NULL : CityAt(kState.m_iRallyPlot);
+	kNear.iTravel = 0;
+	const int iRange = kState.m_iStage == 1 ? GATHER_RANGE : STAGE_RANGE;
+	int iDistance = 0;
+	for(size_t i = 0; i < kState.m_aiUnits.size(); i++)
+	{
+		const CvUnit* pUnit = kPlayer.getUnit(kState.m_aiUnits[i]);
+		const CvPlot* pGoal = kState.m_iStage == 1 ? RallyFor(kState, pUnit) : pTarget;
+		const int iThis = pGoal ? plotDistance(pUnit->getX(), pUnit->getY(), pGoal->getX(), pGoal->getY()) : 0;
+		iDistance += iThis;
+		if(iThis <= iRange)
+			kNear.aiUnits.push_back(kState.m_aiUnits[i]);
+	}
+	SiegeFacts(kPlayer, kNear, false);
+	bool bReady = kNear.bReadyNow;
+	if(kState.m_iStage == 3)
+	{
+		HumanizedSiege kAll = kNear;
+		kAll.aiUnits = kState.m_aiUnits;
+		SiegeFacts(kPlayer, kAll, false);
+		bReady = kAll.bReadyNow;
+		kNear = kAll;
+	}
+	const bool bStuck = iDistance >= kState.m_iLastDistance;
+	kState.m_iLastDistance = iDistance;
+	if(kState.m_iStage == 1 && bReady)
+	{
+		kState.m_iStage = 2;
+		kState.m_iStageTurn = iTurn;
+		kState.m_iLastDistance = MAX_INT;
+		Log(kPlayer, "campaign stage", CvString::format("gathered %d of %d, %s", (int)kNear.aiUnits.size(), (int)kState.m_aiUnits.size(), SiegeText(kNear).c_str()), CampaignPower(kPlayer, kState));
+	}
+	else if(kState.m_iStage == 2 && bReady)
+	{
+		kState.m_iStage = 3;
+		kState.m_iStageTurn = iTurn;
+		Log(kPlayer, "campaign assault", CvString::format("staged %d of %d, %s", (int)kNear.aiUnits.size(), (int)kState.m_aiUnits.size(), SiegeText(kNear).c_str()), CampaignPower(kPlayer, kState));
+	}
+	else if(kState.m_iStage == 2 && bStuck)
+	{
+		int iBlockerUnits = 0;
+		CvCity* pBlocker = BlockingCity(kPlayer, kState, iBlockerUnits);
+		if(pBlocker && pBlocker != pCity && iBlockerUnits * 100 >= (int)kState.m_aiUnits.size() * RETARGET_PERCENT)
 		{
-			int iStaged = 0;
-			int iVolley = 0;
-			int iMelee = 0;
-			for(size_t i = 0; i < kState.m_aiUnits.size(); i++)
-			{
-				const CvUnit* pUnit = kPlayer.getUnit(kState.m_aiUnits[i]);
-				if(plotDistance(pUnit->getX(), pUnit->getY(), pTarget->getX(), pTarget->getY()) > STAGE_RANGE)
-					continue;
-				iStaged++;
-				if(pUnit->IsCanAttackRanged())
-					iVolley += pUnit->GetRangeCombatDamage(NULL, const_cast<CvCity*>(pCity), false);
-				else
-				{
-					if(!pUnit->isNoCapture())
-						iMelee++;
-					const int iAttack = pUnit->GetMaxAttackStrength(pUnit->plot(), pCity->plot(), NULL);
-					iVolley += pUnit->getCombatDamage(iAttack, pCity->getStrengthValue(), pUnit->getDamage(), false, false, true) * MELEE_VOLLEY_PERCENT / 100;
-				}
-			}
-			if(iStaged == 0 && iTurn - kState.m_iStageTurn >= RETARGET_TURNS)
-			{
-				CvCity* pBlocker = NULL;
-				int iBlockerUnits = 0;
-				for(int iPlayer = 0; iPlayer < MAX_MAJOR_CIVS; iPlayer++)
-				{
-					CvPlayer& kOther = GET_PLAYER((PlayerTypes)iPlayer);
-					if(!kOther.isAlive() || !IsEnemy(kPlayer, kOther.GetID()))
-						continue;
-					int iCityLoop = 0;
-					for(CvCity* pOther = kOther.firstCity(&iCityLoop); pOther != NULL; pOther = kOther.nextCity(&iCityLoop))
-					{
-						int iNear = 0;
-						for(size_t i = 0; i < kState.m_aiUnits.size(); i++)
-						{
-							const CvUnit* pUnit = kPlayer.getUnit(kState.m_aiUnits[i]);
-							if(plotDistance(pUnit->getX(), pUnit->getY(), pOther->getX(), pOther->getY()) <= STAGE_RANGE)
-								iNear++;
-						}
-						if(iNear > iBlockerUnits)
-						{
-							iBlockerUnits = iNear;
-							pBlocker = pOther;
-						}
-					}
-				}
-				const bool bFailed = pBlocker && pBlocker->plot()->GetPlotIndex() == kState.m_iFailedPlot && iTurn - kState.m_iFailedTurn < FAILED_TARGET_TURNS;
-				if(pBlocker && !bFailed && iBlockerUnits * 100 >= (int)kState.m_aiUnits.size() * RETARGET_PERCENT)
-				{
-					Log(kPlayer, "campaign retarget", CvString::format("%s at %d:%d blocks %d:%d, units near %d of %d", pBlocker->getNameKey(), pBlocker->getX(), pBlocker->getY(), pTarget->getX(), pTarget->getY(), iBlockerUnits, (int)kState.m_aiUnits.size()), CampaignPower(kPlayer, kState));
-					kState.m_iTargetPlot = pBlocker->plot()->GetPlotIndex();
-					kState.m_iEnemy = pBlocker->getOwner();
-					kState.m_iStageTurn = iTurn;
-					return;
-				}
-			}
-			const int iNeed = pCity->GetMaxHitPoints() - pCity->getDamage() + CityHeal(pCity) * VOLLEY_TURNS;
-			const bool bReady = iMelee > 0 && iVolley * VOLLEY_TURNS >= iNeed;
-			const bool bLate = iTurn - kState.m_iStageTurn >= (iStaged > 0 ? STAGE_TURNS : STAGE_TURNS * 2);
-			if(bReady && (iStaged * 100 >= (int)kState.m_aiUnits.size() * STAGE_PERCENT || bLate))
-			{
-				kState.m_iStage = 3;
-				kState.m_iStageTurn = iTurn;
-				Log(kPlayer, "campaign assault", CvString::format("staged %d of %d volley %d need %d melee %d", iStaged, (int)kState.m_aiUnits.size(), iVolley, iNeed, iMelee), CampaignPower(kPlayer, kState));
-			}
-			else if(bLate)
-				EndCampaign(kPlayer, kState, CvString::format("outgunned volley %d need %d melee %d", iVolley, iNeed, iMelee).c_str(), false, COOLDOWN_LOSS);
-		}
-		else if(kState.m_iStage == 1)
-		{
-			int iNear = 0;
-			for(size_t i = 0; i < kState.m_aiUnits.size(); i++)
-			{
-				const CvUnit* pUnit = kPlayer.getUnit(kState.m_aiUnits[i]);
-				const CvPlot* pRally = RallyFor(kState, pUnit);
-				if(pRally && plotDistance(pUnit->getX(), pUnit->getY(), pRally->getX(), pRally->getY()) <= GATHER_RANGE)
-					iNear++;
-			}
-			if(iNear * 100 >= (int)kState.m_aiUnits.size() * GATHER_PERCENT || iTurn - kState.m_iStageTurn >= GATHER_TURNS)
-			{
-				kState.m_iStage = 2;
-				kState.m_iStageTurn = iTurn;
-				Log(kPlayer, "campaign stage", CvString::format("gathered %d of %d", iNear, (int)kState.m_aiUnits.size()), CampaignPower(kPlayer, kState));
-			}
+			Log(kPlayer, "campaign retarget", CvString::format("%s at %d:%d blocks %d:%d, units near %d of %d", pBlocker->getNameKey(), pBlocker->getX(), pBlocker->getY(), pTarget->getX(), pTarget->getY(), iBlockerUnits, (int)kState.m_aiUnits.size()), CampaignPower(kPlayer, kState));
+			kState.m_iTargetPlot = pBlocker->plot()->GetPlotIndex();
+			kState.m_iEnemy = pBlocker->getOwner();
+			kState.m_iStageTurn = iTurn;
+			kState.m_iLastDistance = MAX_INT;
 		}
 	}
-	if(kState.m_iStage == 0 && iTurn >= kState.m_iCooldown)
-		TryLaunch(kPlayer, kState);
+	else if(kState.m_iStage == 3 && !bReady)
+	{
+		kState.m_iStage = 2;
+		kState.m_iStageTurn = iTurn;
+		Log(kPlayer, "campaign regroup", SiegeText(kNear), CampaignPower(kPlayer, kState));
+	}
 }
 
 const CvPlot* HumanizedWar::CampaignGoal(const CvPlayer& kPlayer, const CvUnit* pUnit)
@@ -1102,28 +1931,6 @@ bool HumanizedWar::IsAssault(const CvPlayer& kPlayer)
 	return const_cast<CvPlayer&>(kPlayer).GetHumanizedWar().m_iStage == 3;
 }
 
-bool HumanizedWar::IsMobilizing(CvPlayer& kPlayer, const CvCity* pCity, bool bSea)
-{
-	const CvHumanizedWarState& kState = kPlayer.GetHumanizedWar();
-	const CvPlot* pTarget = PlotAt(kState.m_iMobilizePlot);
-	if(kState.m_iMobilize <= 0 || pTarget == NULL || (kState.m_iMobilizeDomain == DOMAIN_SEA) != bSea)
-		return false;
-	const int iMinWater = GC.getMIN_WATER_SIZE_FOR_OCEAN();
-	if(bSea ? !(pCity->isCoastal(iMinWater) && ShareWater(pCity->plot(), pTarget)) : pCity->getArea() != pTarget->getArea())
-		return false;
-	const int iDistance = plotDistance(pCity->getX(), pCity->getY(), pTarget->getX(), pTarget->getY());
-	int iCloser = 0;
-	int iLoop = 0;
-	for(const CvCity* pLoop = kPlayer.firstCity(&iLoop); pLoop != NULL; pLoop = kPlayer.nextCity(&iLoop))
-	{
-		if(pLoop == pCity || plotDistance(pLoop->getX(), pLoop->getY(), pTarget->getX(), pTarget->getY()) >= iDistance)
-			continue;
-		if(bSea ? (pLoop->isCoastal(iMinWater) && ShareWater(pLoop->plot(), pTarget)) : pLoop->getArea() == pTarget->getArea())
-			iCloser++;
-	}
-	return iCloser < MOBILIZE_CITIES && kPlayer.GetTreasury()->CalculateBaseNetGold() >= 0;
-}
-
 void HumanizedWar::ChooseConquest(CvPlayer& kPlayer, CvCity* pCity)
 {
 	const bool bValuable = pCity->IsOriginalMajorCapital() || pCity->getNumWorldWonders() > 0;
@@ -1143,9 +1950,7 @@ void HumanizedWar::ChooseConquest(CvPlayer& kPlayer, CvCity* pCity)
 
 UnitTypes HumanizedWar::SeaScoutToBuild(CvPlayer& kPlayer, CvCity* pCity)
 {
-	if(!HasCampaigns(kPlayer) || GC.getGame().isOption(GAMEOPTION_ALWAYS_PEACE) || !pCity->isCoastal(GC.getMIN_WATER_SIZE_FOR_OCEAN()) || SeaScouts(kPlayer) > 0)
-		return NO_UNIT;
-	if(GC.getGame().getGameTurn() - kPlayer.GetHumanizedWar().m_iScoutTurn < SEA_SCOUT_INTERVAL)
+	if(!pCity->isCoastal(GC.getMIN_WATER_SIZE_FOR_OCEAN()) || !NeedsSeaScout(kPlayer))
 		return NO_UNIT;
 	int iLoop = 0;
 	for(const CvUnit* pUnit = kPlayer.firstUnit(&iLoop); pUnit != NULL; pUnit = kPlayer.nextUnit(&iLoop))
@@ -1153,27 +1958,6 @@ UnitTypes HumanizedWar::SeaScoutToBuild(CvPlayer& kPlayer, CvCity* pCity)
 		if(IsShip(&pUnit->getUnitInfo()))
 			return NO_UNIT;
 	}
-	const CvTeam& kTeam = GET_TEAM(kPlayer.getTeam());
-	bool bUnknown = false;
-	for(int iPlayer = 0; iPlayer < MAX_MAJOR_CIVS && !bUnknown; iPlayer++)
-	{
-		const CvPlayer& kOther = GET_PLAYER((PlayerTypes)iPlayer);
-		if(!kOther.isAlive() || kOther.getTeam() == kPlayer.getTeam() || kOther.getNumCities() == 0)
-			continue;
-		if(!kTeam.isHasMet(kOther.getTeam()))
-		{
-			bUnknown = true;
-			continue;
-		}
-		if(!IsEnemy(kPlayer, kOther.GetID()))
-			continue;
-		bUnknown = true;
-		int iLoop = 0;
-		for(const CvCity* pCity = kOther.firstCity(&iLoop); pCity != NULL && bUnknown; pCity = kOther.nextCity(&iLoop))
-			bUnknown = !pCity->plot()->isRevealed(kPlayer.getTeam());
-	}
-	if(!bUnknown)
-		return NO_UNIT;
 	UnitTypes eBest = NO_UNIT;
 	int iBestCost = 0;
 	for(int iI = 0; iI < GC.getNumUnitInfos(); iI++)

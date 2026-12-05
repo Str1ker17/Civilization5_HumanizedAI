@@ -25,6 +25,7 @@ const int IN_RANGE_VALUE = 40;
 const int ASSAULT_VALUE = 120;
 const int STAGE_STAND = 3;
 const int STAGE_PULL = 40;
+const int DETOUR_RANGE = 5;
 const int CAMP_HUNT_RANGE = 8;
 const int CAMP_HUNT_UNIT_RANGE = 10;
 const int CAMP_HUNT_TURNS = 6;
@@ -474,6 +475,8 @@ int DamageValue(const Target& kTarget, int iDealt, bool bMelee, bool& bKill, con
 			iValue = 0;
 		else if(!bMelee && Killable(kTarget) && iLeft > 0)
 			iValue += iBonus * iHit / iLeft * FOCUS_PERCENT / 100;
+		else if(!kTarget.bSiege)
+			iValue = 0;
 		return iValue;
 	}
 	const int iValue = UnitValue(kTarget.pUnit);
@@ -852,19 +855,29 @@ int NearestTarget(const CvPlot* pPlot, const Battlefield& kField)
 	return iBest;
 }
 
-int ApproachCost(const CvPlayer& kPlayer, const CvUnit* pUnit, const CvPlot* pPlot, const Battlefield& kField)
+const CvPlot* CampaignStep(const CvPlayer& kPlayer, CvUnit* pUnit)
+{
+	const CvPlot* pGoal = HumanizedWar::CampaignGoal(kPlayer, pUnit);
+	const CvPlot* pStep = NULL;
+	if(pGoal && Distance(pUnit->plot(), pGoal) > DETOUR_RANGE)
+		HumanizedWar::PathTurns(pUnit, pGoal, &pStep);
+	return pStep;
+}
+
+int ApproachCost(const CvPlayer& kPlayer, const CvUnit* pUnit, const CvPlot* pPlot, const Battlefield& kField, const CvPlot* pStep)
 {
 	const CvPlot* pGoal = HumanizedWar::CampaignGoal(kPlayer, pUnit);
 	if(pGoal)
 	{
+		const int iDistance = pStep ? Distance(pPlot, pStep) + Distance(pStep, pGoal) : Distance(pPlot, pGoal);
 		if(!HumanizedWar::IsCampaignTarget(kPlayer, pGoal))
-			return GATHER_PULL * std::max(0, Distance(pPlot, pGoal) - GATHER_STAND);
+			return GATHER_PULL * std::max(0, iDistance - GATHER_STAND);
 		if(!kField.bAssault)
-			return STAGE_PULL * abs(Distance(pPlot, pGoal) - (pGoal->getPlotCity() ? CityRange(pGoal->getPlotCity()) + 1 : STAGE_STAND));
+			return STAGE_PULL * abs(iDistance - (pGoal->getPlotCity() ? CityRange(pGoal->getPlotCity()) + 1 : STAGE_STAND));
 		const CvCity* pCity = pGoal->getPlotCity();
 		const bool bLow = pCity && pCity->getDamage() * 2 >= pCity->GetMaxHitPoints();
 		const int iStand = pUnit->IsCanAttackRanged() ? std::max(1, pUnit->GetRange()) : ((bLow || pUnit->IsCityAttackOnly()) ? 1 : 2);
-		return CAMPAIGN_PULL * std::max(0, Distance(pPlot, pGoal) - iStand);
+		return CAMPAIGN_PULL * std::max(0, iDistance - iStand);
 	}
 	return APPROACH_COST * NearestTarget(pPlot, kField);
 }
@@ -926,12 +939,13 @@ void Retreat(CvPlayerAI& kPlayer, ReachCache& kCache, CvUnit* pUnit, const std::
 
 void PlaceMelee(CvPlayerAI& kPlayer, ReachCache& kCache, CvUnit* pUnit, const std::vector<Spot>& aSpots, const Battlefield& kField)
 {
+	const CvPlot* pStep = CampaignStep(kPlayer, pUnit);
 	const Spot* pBest = NULL;
 	int iBestScore = MIN_INT;
 	for(size_t i = 0; i < aSpots.size(); i++)
 	{
 		const Spot& kSpot = aSpots[i];
-		const int iScore = -Exposure(kField, pUnit, kSpot.pPlot, pUnit->GetCurrHitPoints(), NULL) - ApproachCost(kPlayer, pUnit, kSpot.pPlot, kField) + SCREEN_VALUE * RangedNear(kPlayer, kSpot.pPlot);
+		const int iScore = -Exposure(kField, pUnit, kSpot.pPlot, pUnit->GetCurrHitPoints(), NULL) - ApproachCost(kPlayer, pUnit, kSpot.pPlot, kField, pStep) + SCREEN_VALUE * RangedNear(kPlayer, kSpot.pPlot);
 		if(iScore > iBestScore)
 		{
 			iBestScore = iScore;
@@ -950,6 +964,7 @@ void PlaceRanged(CvPlayerAI& kPlayer, ReachCache& kCache, CvUnit* pUnit, const s
 	const int iDenominator = GC.getMOVE_DENOMINATOR();
 	const CvPlot* pGoal = HumanizedWar::CampaignGoal(kPlayer, pUnit);
 	const bool bAssault = pGoal && kField.bAssault && HumanizedWar::IsCampaignTarget(kPlayer, pGoal);
+	const CvPlot* pStep = CampaignStep(kPlayer, pUnit);
 	const Spot* pBest = NULL;
 	int iBestScore = MIN_INT;
 	for(size_t i = 0; i < aSpots.size(); i++)
@@ -959,7 +974,7 @@ void PlaceRanged(CvPlayerAI& kPlayer, ReachCache& kCache, CvUnit* pUnit, const s
 		if(bAssault ? CanStrikeFrom(pUnit, kSpot.pPlot, pGoal) : InRangeOfTarget(pUnit, kSpot.pPlot, kField))
 			iScore += (bAssault ? ASSAULT_VALUE : 0) + ((bSiege && kSpot.iMoves >= iDenominator) ? SIEGE_READY_VALUE : IN_RANGE_VALUE);
 		else
-			iScore -= ApproachCost(kPlayer, pUnit, kSpot.pPlot, kField);
+			iScore -= ApproachCost(kPlayer, pUnit, kSpot.pPlot, kField, pStep);
 		if(iScore > iBestScore)
 		{
 			iBestScore = iScore;
@@ -1109,6 +1124,11 @@ void Position(CvPlayerAI& kPlayer, ReachCache& kCache, Battlefield& kField)
 		}
 	}
 }
+}
+
+int HumanizedTactics::WoundedPercent()
+{
+	return WOUNDED_PERCENT;
 }
 
 bool HumanizedTactics::Update(CvPlayerAI& kPlayer)

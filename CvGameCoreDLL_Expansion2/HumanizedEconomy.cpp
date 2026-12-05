@@ -17,6 +17,7 @@
 #include "CvDiplomacyAI.h"
 #include "HumanizedEconomy.h"
 #include "HumanizedJournal.h"
+#include "HumanizedPlan.h"
 #include "LintFree.h"
 
 namespace
@@ -24,7 +25,9 @@ namespace
 const int SETTLE_RANGE = 10;
 const int SETTLE_MAX_TURNS = 10;
 const int SETTLE_MIN_SITE = 40;
+const int SETTLE_HERE_PERCENT = 80;
 const int WORKER_RANGE_TURNS = 8;
+const int PROPHET_LIMIT = 3;
 const int SEA_WORKER_RANGE_TURNS = 30;
 const int SCORE_DEFENSE = 150000;
 const int SCORE_SETTLER = 100000;
@@ -32,7 +35,6 @@ const int SCORE_WORKER = 60000;
 const int SCORE_WORKER_EXTRA = 15000;
 const int SCORE_WORK_BOAT = 25000;
 const int SCORE_ARMY = 20000;
-const int SCORE_MOBILIZE = 80000;
 const int SCORE_TRADE = 30000;
 const int SCORE_SPACE = 120000;
 
@@ -313,7 +315,27 @@ int SiteScore(CvPlayer& kPlayer, CvPlot* pSite)
 	return iScore / 10;
 }
 
-CvPlot* BestSettleSite(CvPlayer& kPlayer, CvUnit* pUnit, const CvPlot* pFrom, int& iBestScore, bool bReachable = false)
+int SiteValue(CvPlayer& kPlayer, CvPlot* pPlot)
+{
+	int iScore = SiteScore(kPlayer, pPlot);
+	int iNearest = MAX_INT;
+	int iCityLoop = 0;
+	for(CvCity* pLoopCity = kPlayer.firstCity(&iCityLoop); pLoopCity != NULL; pLoopCity = kPlayer.nextCity(&iCityLoop))
+	{
+		iNearest = std::min(iNearest, plotDistance(pLoopCity->getX(), pLoopCity->getY(), pPlot->getX(), pPlot->getY()));
+	}
+	if(iNearest != MAX_INT && iNearest < 5)
+	{
+		iScore -= (5 - iNearest) * 25;
+	}
+	if(iNearest != MAX_INT && iNearest > 7)
+	{
+		iScore -= (iNearest - 7) * 10;
+	}
+	return iScore;
+}
+
+CvPlot* BestSettleSite(CvPlayer& kPlayer, CvUnit* pUnit, const CvPlot* pFrom, int& iBestScore, bool bReachable = false, bool bIgnoreDanger = false)
 {
 	CvCity* pCapital = kPlayer.getCapitalCity();
 	const CvPlot* pCenter = pCapital ? pCapital->plot() : pFrom;
@@ -332,25 +354,11 @@ CvPlot* BestSettleSite(CvPlayer& kPlayer, CvUnit* pUnit, const CvPlot* pFrom, in
 			{
 				continue;
 			}
-			if(pPlot->getArea() != pFrom->getArea() || kPlayer.GetPlotDanger(*pPlot) > 0 || EnemyNear(kPlayer, pPlot, 2))
+			if(pPlot->getArea() != pFrom->getArea() || (!bIgnoreDanger && (kPlayer.GetPlotDanger(*pPlot) > 0 || EnemyNear(kPlayer, pPlot, 2))))
 			{
 				continue;
 			}
-			int iScore = SiteScore(kPlayer, pPlot);
-			int iNearest = MAX_INT;
-			int iCityLoop = 0;
-			for(CvCity* pLoopCity = kPlayer.firstCity(&iCityLoop); pLoopCity != NULL; pLoopCity = kPlayer.nextCity(&iCityLoop))
-			{
-				iNearest = std::min(iNearest, plotDistance(pLoopCity->getX(), pLoopCity->getY(), pPlot->getX(), pPlot->getY()));
-			}
-			if(iNearest != MAX_INT && iNearest < 5)
-			{
-				iScore -= (5 - iNearest) * 25;
-			}
-			if(iNearest != MAX_INT && iNearest > 7)
-			{
-				iScore -= (iNearest - 7) * 10;
-			}
+			int iScore = SiteValue(kPlayer, pPlot);
 			iScore -= plotDistance(pFrom->getX(), pFrom->getY(), pPlot->getX(), pPlot->getY()) * 3;
 			if(iScore > iBestScore)
 			{
@@ -498,6 +506,49 @@ int BuildingValue(CvCity* pCity, CvBuildingEntry* pkBuilding)
 	return iValue;
 }
 
+int UnlockValue(CvCity* pCity, CvBuildingEntry* pkBuilding)
+{
+	CvPlayer& kPlayer = GET_PLAYER(pCity->getOwner());
+	CvCity* pCapital = kPlayer.getCapitalCity();
+	if(pCapital == NULL)
+	{
+		return 0;
+	}
+	const BuildingClassTypes eClass = (BuildingClassTypes)pkBuilding->GetBuildingClassType();
+	const CvCivilizationInfo& kCiv = kPlayer.getCivilizationInfo();
+	CvTeamTechs* pTechs = GET_TEAM(kPlayer.getTeam()).GetTeamTechs();
+	int iBest = 0;
+	for(int iI = 0; iI < GC.getNumBuildingClassInfos(); iI++)
+	{
+		CvBuildingClassInfo* pkClass = GC.getBuildingClassInfo((BuildingClassTypes)iI);
+		const BuildingTypes eWonder = (BuildingTypes)kCiv.getCivilizationBuildings(iI);
+		CvBuildingEntry* pkWonder = eWonder != NO_BUILDING ? GC.getBuildingInfo(eWonder) : NULL;
+		if(pkClass == NULL || pkWonder == NULL || !isNationalWonderClass(*pkClass) || pkWonder->GetPrereqNumOfBuildingClass(eClass) != -1 || kPlayer.getBuildingClassCount((BuildingClassTypes)iI) > 0)
+		{
+			continue;
+		}
+		if(pkWonder->GetPrereqAndTech() != NO_TECH && !pTechs->HasTech((TechTypes)pkWonder->GetPrereqAndTech()))
+		{
+			continue;
+		}
+		iBest = std::max(iBest, BuildingValue(pCapital, pkWonder));
+	}
+	if(iBest <= 0)
+	{
+		return 0;
+	}
+	int iCities = 0;
+	int iLoop = 0;
+	for(CvCity* pLoopCity = kPlayer.firstCity(&iLoop); pLoopCity != NULL; pLoopCity = kPlayer.nextCity(&iLoop))
+	{
+		if(!pLoopCity->IsPuppet())
+		{
+			iCities++;
+		}
+	}
+	return iBest / std::max(1, iCities - kPlayer.getBuildingClassCount(eClass));
+}
+
 bool IsGrowthWonder(CvBuildingEntry* pkBuilding)
 {
 	if(pkBuilding->GetYieldChange(YIELD_FOOD) > 0 || pkBuilding->GetYieldModifier(YIELD_FOOD) > 0 || pkBuilding->GetGlobalYieldModifier(YIELD_FOOD) > 0)
@@ -507,17 +558,20 @@ bool IsGrowthWonder(CvBuildingEntry* pkBuilding)
 	return pkBuilding->GetHappiness() + pkBuilding->GetUnmoddedHappiness() > 0;
 }
 
+bool ExpansionAllowed(CvPlayer& kPlayer, int iSettlers)
+{
+	const int iTarget = std::max(4, GC.getMap().getWorldInfo().getTargetNumCities());
+	if(kPlayer.getNumCities() + iSettlers >= iTarget)
+		return false;
+	const int iNeed = kPlayer.getNumCities() < 2 ? 2 : std::max(4, GC.getUNHAPPINESS_PER_CITY() + GC.getUNHAPPINESS_PER_POPULATION());
+	return kPlayer.GetExcessHappiness() >= iNeed;
+}
+
 bool SettlerWanted(CvPlayer& kPlayer, CvCity* pCity)
 {
 	int iSettlers = kPlayer.GetNumUnitsWithUnitAI(UNITAI_SETTLE, true);
 	int iTraining = iSettlers - kPlayer.GetNumUnitsWithUnitAI(UNITAI_SETTLE, false);
-	int iTarget = std::max(4, GC.getMap().getWorldInfo().getTargetNumCities());
-	if(iTraining > 0 || kPlayer.getNumCities() + iSettlers >= iTarget)
-	{
-		return false;
-	}
-	int iNeed = kPlayer.getNumCities() < 2 ? 2 : std::max(4, GC.getUNHAPPINESS_PER_CITY() + GC.getUNHAPPINESS_PER_POPULATION());
-	if(kPlayer.GetExcessHappiness() < iNeed)
+	if(iTraining > 0 || !ExpansionAllowed(kPlayer, iSettlers))
 	{
 		return false;
 	}
@@ -821,6 +875,39 @@ struct Choice
 	UnitAITypes m_eUnitAI;
 };
 
+const char* BuildableName(const CvCityBuildable& kBuildable)
+{
+	const char* szName = NULL;
+	switch(kBuildable.m_eBuildableType)
+	{
+	case CITY_BUILDABLE_UNIT:
+		szName = GC.getUnitInfo((UnitTypes)kBuildable.m_iIndex) ? GC.getUnitInfo((UnitTypes)kBuildable.m_iIndex)->GetType() : NULL;
+		break;
+	case CITY_BUILDABLE_BUILDING:
+		szName = GC.getBuildingInfo((BuildingTypes)kBuildable.m_iIndex) ? GC.getBuildingInfo((BuildingTypes)kBuildable.m_iIndex)->GetType() : NULL;
+		break;
+	case CITY_BUILDABLE_PROCESS:
+		szName = GC.getProcessInfo((ProcessTypes)kBuildable.m_iIndex) ? GC.getProcessInfo((ProcessTypes)kBuildable.m_iIndex)->GetType() : NULL;
+		break;
+	case CITY_BUILDABLE_PROJECT:
+		szName = GC.getProjectInfo((ProjectTypes)kBuildable.m_iIndex) ? GC.getProjectInfo((ProjectTypes)kBuildable.m_iIndex)->GetType() : NULL;
+		break;
+	default:
+		break;
+	}
+	return szName ? szName : "?";
+}
+
+CvString CityState(CvCity* pCity)
+{
+	return CvString::format("%s pop %d food %d stored %d/%d prod %d sci %d gold %d specialists %d excess %d", pCity->getNameKey(), pCity->getPopulation(), pCity->foodDifference(), pCity->getFood(), pCity->growthThreshold(), pCity->getYieldRate(YIELD_PRODUCTION, false), pCity->getYieldRate(YIELD_SCIENCE, false), pCity->getYieldRate(YIELD_GOLD, false), pCity->GetCityCitizens()->GetTotalSpecialistCount(), GET_PLAYER(pCity->getOwner()).GetExcessHappiness());
+}
+
+CvString PlotYields(const CvPlot* pPlot)
+{
+	return CvString::format("%d:%d f%d p%d g%d s%d c%d", pPlot->getX(), pPlot->getY(), pPlot->getYield(YIELD_FOOD), pPlot->getYield(YIELD_PRODUCTION), pPlot->getYield(YIELD_GOLD), pPlot->getYield(YIELD_SCIENCE), pPlot->getYield(YIELD_CULTURE));
+}
+
 void Consider(Choice& kBest, CityBuildableType eType, int iIndex, int iScore, UnitAITypes eUnitAI = NO_UNITAI)
 {
 	if(iIndex >= 0 && iScore > kBest.m_iScore)
@@ -892,7 +979,7 @@ int CitizenPlotScore(const CvPlot* pPlot, int iFoodWeight)
 int BuildScore(CvUnit* pUnit, CvPlot* pPlot, BuildTypes eBuild)
 {
 	CvBuildInfo* pkBuild = GC.getBuildInfo(eBuild);
-	if(pkBuild == NULL || pkBuild->getRoute() != NO_ROUTE || pkBuild->isRepair() || (pkBuild->isKill() && pUnit->getDomainType() != DOMAIN_SEA))
+	if(pkBuild == NULL || pkBuild->getRoute() != NO_ROUTE || (pkBuild->isRepair() && !pPlot->IsImprovementPillaged()) || (pkBuild->isKill() && pUnit->getDomainType() != DOMAIN_SEA))
 	{
 		return 0;
 	}
@@ -903,7 +990,8 @@ int BuildScore(CvUnit* pUnit, CvPlot* pPlot, BuildTypes eBuild)
 		iScore += (pPlot->getYieldWithBuild(eBuild, (YieldTypes)iYield, false, eOwner) - pPlot->getYield((YieldTypes)iYield)) * YieldWeight(iYield);
 	}
 	ResourceTypes eResource = pPlot->getResourceType(GET_PLAYER(eOwner).getTeam());
-	CvImprovementEntry* pkMade = pkBuild->getImprovement() != NO_IMPROVEMENT ? GC.getImprovementInfo((ImprovementTypes)pkBuild->getImprovement()) : NULL;
+	const ImprovementTypes eMade = pkBuild->isRepair() ? pPlot->getImprovementType() : (ImprovementTypes)pkBuild->getImprovement();
+	CvImprovementEntry* pkMade = eMade != NO_IMPROVEMENT ? GC.getImprovementInfo(eMade) : NULL;
 	bool bConnects = pkMade && eResource != NO_RESOURCE && pkMade->IsImprovementResourceTrade(eResource);
 	if(bConnects && IsLuxury(eResource))
 	{
@@ -1415,6 +1503,61 @@ CvCity* NearestCity(CvPlayer& kPlayer, const CvPlot* pFrom)
 	}
 	return pBest;
 }
+
+bool BarbarianReaches(const CvPlayer& kPlayer, const CvPlot* pPlot)
+{
+	if(pPlot->isCity() || pPlot->getNumDefenders(kPlayer.GetID()) > 0)
+		return false;
+	const int iRange = 4;
+	for(int iDX = -iRange; iDX <= iRange; iDX++)
+	{
+		for(int iDY = -iRange; iDY <= iRange; iDY++)
+		{
+			const CvPlot* pLoop = plotXYWithRangeCheck(pPlot->getX(), pPlot->getY(), iDX, iDY, iRange);
+			if(pLoop == NULL || !pLoop->isVisible(kPlayer.getTeam()))
+				continue;
+			for(int iUnit = 0; iUnit < pLoop->getNumUnits(); iUnit++)
+			{
+				const CvUnit* pEnemy = pLoop->getUnitByIndex(iUnit);
+				if(pEnemy == NULL || !pEnemy->isBarbarian() || !pEnemy->IsCombatUnit() || pEnemy->getDomainType() != DOMAIN_LAND || pEnemy->getArea() != pPlot->getArea() || pEnemy->isInvisible(kPlayer.getTeam(), false))
+					continue;
+				if(plotDistance(pLoop->getX(), pLoop->getY(), pPlot->getX(), pPlot->getY()) <= pEnemy->baseMoves())
+					return true;
+			}
+		}
+	}
+	return false;
+}
+
+bool SettlerUnsafe(CvPlayer& kPlayer, CvPlot* pPlot)
+{
+	const bool bHostile = GET_TEAM(kPlayer.getTeam()).getAtWarCount(false) > 0 || !GC.getGame().isOption(GAMEOPTION_NO_BARBARIANS);
+	return !pPlot->isCity() && pPlot->getNumDefenders(kPlayer.GetID()) == 0 && ((bHostile && kPlayer.GetPlotDanger(*pPlot) > 0) || EnemyNear(kPlayer, pPlot, 1));
+}
+
+CvPlot* SafeStep(CvPlayer& kPlayer, CvUnit* pUnit, const CvPlot* pTarget)
+{
+	CvPlot* pBest = NULL;
+	int iBest = MAX_INT;
+	const int iRange = std::max(1, pUnit->baseMoves());
+	for(int iDX = -iRange; iDX <= iRange; iDX++)
+	{
+		for(int iDY = -iRange; iDY <= iRange; iDY++)
+		{
+			CvPlot* pLoop = plotXYWithRangeCheck(pUnit->getX(), pUnit->getY(), iDX, iDY, iRange);
+			if(pLoop == NULL || pLoop->isWater() || pLoop->getArea() != pUnit->getArea())
+				continue;
+			const int iDistance = plotDistance(pLoop->getX(), pLoop->getY(), pTarget->getX(), pTarget->getY());
+			if(iDistance >= iBest || BarbarianReaches(kPlayer, pLoop) || SettlerUnsafe(kPlayer, pLoop))
+				continue;
+			if(pLoop != pUnit->plot() && (!pUnit->canMoveInto(*pLoop) || !pUnit->GeneratePath(pLoop) || pUnit->GetPathEndTurnPlot() != pLoop))
+				continue;
+			iBest = iDistance;
+			pBest = pLoop;
+		}
+	}
+	return pBest;
+}
 }
 
 bool HumanizedEconomy::IsSlotOption(const char* szOption, PlayerTypes ePlayer)
@@ -1422,6 +1565,36 @@ bool HumanizedEconomy::IsSlotOption(const char* szOption, PlayerTypes ePlayer)
 	int iMask = 0;
 	CvPreGame::GetGameOption((GameOptionTypes)FString::Hash(szOption), iMask);
 	return ePlayer >= 0 && ePlayer < 32 && ((iMask >> ePlayer) & 1) != 0;
+}
+
+bool HumanizedEconomy::HasSettleSite(CvPlayer& kPlayer)
+{
+	CvCity* pCapital = kPlayer.getCapitalCity();
+	if(pCapital == NULL || !ExpansionAllowed(kPlayer, kPlayer.GetNumUnitsWithUnitAI(UNITAI_SETTLE, true)))
+	{
+		return false;
+	}
+	int iScore = 0;
+	return BestSettleSite(kPlayer, NULL, pCapital->plot(), iScore) != NULL && iScore >= SETTLE_MIN_SITE;
+}
+
+bool HumanizedEconomy::InSpaceRace(CvPlayer& kPlayer)
+{
+	CvCity* pCapital = kPlayer.getCapitalCity();
+	if(pCapital == NULL)
+	{
+		return false;
+	}
+	for(int iI = 0; iI < GC.getNumUnitInfos(); iI++)
+	{
+		const UnitTypes eUnit = (UnitTypes)iI;
+		CvUnitEntry* pkUnit = GC.getUnitInfo(eUnit);
+		if(pkUnit && pkUnit->GetSpaceshipProject() != NO_PROJECT && SpacePartsNeeded(kPlayer, eUnit) > 0 && pCapital->canTrain(eUnit, false, true))
+		{
+			return true;
+		}
+	}
+	return false;
 }
 
 bool HumanizedEconomy::IsActive(const CvPlayer& kPlayer)
@@ -1439,7 +1612,18 @@ void HumanizedEconomy::ChooseProduction(CvCity* pCity)
 	kBest.m_eUnitAI = NO_UNITAI;
 
 	bool bEnemyNear = EnemyNear(kPlayer, pCity->plot(), 4);
-	if(pCity->isCapital() && GC.getGame().getElapsedGameTurns() < 10 && kPlayer.GetNumUnitsWithUnitAI(UNITAI_EXPLORE, true) == 0)
+	const bool bEmergency = bEnemyNear && HumanizedWar::LandDefenders(pCity->plot(), kPlayer.GetID()) == 0;
+	const UnitTypes ePlanUnit = HumanizedPlan::IsActive(kPlayer) && !bEmergency && !kPlayer.IsEmpireUnhappy() ? HumanizedPlan::CityOrder(kPlayer, pCity) : NO_UNIT;
+	if(pCity->isProduction() && !pCity->isProductionProcess() && !bEmergency && ePlanUnit == NO_UNIT)
+	{
+		return;
+	}
+	if(ePlanUnit != NO_UNIT)
+	{
+		const CvUnitEntry* pkPlanUnit = GC.getUnitInfo(ePlanUnit);
+		Consider(kBest, CITY_BUILDABLE_UNIT, ePlanUnit, MAX_INT, pkPlanUnit->GetDomainType() == DOMAIN_SEA ? (pkPlanUnit->GetRangedCombat() > 0 ? UNITAI_ASSAULT_SEA : UNITAI_ATTACK_SEA) : NO_UNITAI);
+	}
+	if(pCity->isCapital() && (GC.getGame().getElapsedGameTurns() < 10 || HumanizedWar::NeedsLandScout(kPlayer)) && kPlayer.GetNumUnitsWithUnitAI(UNITAI_EXPLORE, true) == 0)
 	{
 		Consider(kBest, CITY_BUILDABLE_UNIT, UnitWithAI(pCity, UNITAI_EXPLORE, DOMAIN_LAND), SCORE_DEFENSE);
 	}
@@ -1489,12 +1673,12 @@ void HumanizedEconomy::ChooseProduction(CvCity* pCity)
 		if(CombatUnitCount(kPlayer, true) + CombatUnitsInProduction(kPlayer, true) < iArmyTarget && (bEnemyNear || kPlan.iUpkeepPercent < kPlan.iUpkeepCap))
 		{
 			UnitTypes eUnit = HumanizedWar::BestUnitForRole(pCity, kPlan.eRole);
-			Consider(kBest, CITY_BUILDABLE_UNIT, eUnit != NO_UNIT ? eUnit : BestCombatUnit(pCity), bEnemyNear ? SCORE_ARMY * 3 : (HumanizedWar::IsMobilizing(kPlayer, pCity, false) ? SCORE_MOBILIZE : (kPlan.iThreat > kPlan.iPower ? SCORE_ARMY * 2 : SCORE_ARMY)));
+			Consider(kBest, CITY_BUILDABLE_UNIT, eUnit != NO_UNIT ? eUnit : BestCombatUnit(pCity), bEnemyNear ? SCORE_ARMY * 3 : (kPlan.iThreat > kPlan.iPower ? SCORE_ARMY * 2 : SCORE_ARMY));
 		}
 		const UnitTypes eShip = kPlan.iUpkeepPercent < kPlan.iUpkeepCap ? HumanizedWar::ShipToBuild(kPlayer, pCity, kPlan) : NO_UNIT;
 		if(eShip != NO_UNIT)
 		{
-			Consider(kBest, CITY_BUILDABLE_UNIT, eShip, HumanizedWar::IsMobilizing(kPlayer, pCity, true) ? SCORE_MOBILIZE : SCORE_ARMY, GC.getUnitInfo(eShip)->GetRangedCombat() > 0 ? UNITAI_ASSAULT_SEA : UNITAI_ATTACK_SEA);
+			Consider(kBest, CITY_BUILDABLE_UNIT, eShip, SCORE_ARMY, GC.getUnitInfo(eShip)->GetRangedCombat() > 0 ? UNITAI_ASSAULT_SEA : UNITAI_ATTACK_SEA);
 		}
 		Consider(kBest, CITY_BUILDABLE_UNIT, HumanizedWar::SeaScoutToBuild(kPlayer, pCity), SCORE_ARMY * 2, UNITAI_EXPLORE_SEA);
 	}
@@ -1559,7 +1743,7 @@ void HumanizedEconomy::ChooseProduction(CvCity* pCity)
 	{
 		BuildingTypes eBuilding = (BuildingTypes)iI;
 		CvBuildingEntry* pkBuilding = GC.getBuildingInfo(eBuilding);
-		if(pkBuilding == NULL || !pCity->canConstruct(eBuilding))
+		if(pkBuilding == NULL || !pCity->canConstruct(eBuilding, eBuilding == pCity->getProductionBuilding()))
 		{
 			continue;
 		}
@@ -1576,6 +1760,10 @@ void HumanizedEconomy::ChooseProduction(CvCity* pCity)
 			continue;
 		}
 		int iValue = BuildingValue(pCity, pkBuilding);
+		if(!bWonder)
+		{
+			iValue += UnlockValue(pCity, pkBuilding);
+		}
 		if(HumanizedWar::IsActive(kPlayer))
 		{
 			iValue += HumanizedWar::BuildingWarValue(pCity, pkBuilding);
@@ -1596,7 +1784,7 @@ void HumanizedEconomy::ChooseProduction(CvCity* pCity)
 		{
 			BuildingTypes eBuilding = (BuildingTypes)iI;
 			CvBuildingEntry* pkBuilding = GC.getBuildingInfo(eBuilding);
-			if(pkBuilding == NULL || !pCity->canConstruct(eBuilding))
+			if(pkBuilding == NULL || !pCity->canConstruct(eBuilding, eBuilding == pCity->getProductionBuilding()))
 			{
 				continue;
 			}
@@ -1626,6 +1814,7 @@ void HumanizedEconomy::ChooseProduction(CvCity* pCity)
 	}
 
 	pCity->GetCityStrategyAI()->LogCityProduction(kBest.m_kBuildable, false);
+	Log(kPlayer, "production", BuildableName(kBest.m_kBuildable), CityState(pCity).c_str(), kBest.m_iScore);
 	switch(kBest.m_kBuildable.m_eBuildableType)
 	{
 	case CITY_BUILDABLE_UNIT:
@@ -1649,6 +1838,22 @@ void HumanizedEconomy::ChooseProduction(CvCity* pCity)
 	default:
 		break;
 	}
+}
+
+long long HumanizedEconomy::ResearchLeft(CvPlayer& kPlayer, TechTypes eTech)
+{
+	CvTeamTechs* pTeamTechs = GET_TEAM(kPlayer.getTeam()).GetTeamTechs();
+	std::vector<bool> abPath(GC.getNumTechInfos(), false);
+	AddTechWithPrereqs(eTech, abPath);
+	long long iLeft = 0;
+	for(int iI = 0; iI < GC.getNumTechInfos(); iI++)
+	{
+		if(abPath[iI] && !pTeamTechs->HasTech((TechTypes)iI))
+		{
+			iLeft += std::max(0, kPlayer.GetPlayerTechs()->GetResearchCost((TechTypes)iI) - pTeamTechs->GetResearchProgress((TechTypes)iI));
+		}
+	}
+	return iLeft;
 }
 
 TechTypes HumanizedEconomy::ChooseResearch(CvPlayer& kPlayer, bool bFreeTech)
@@ -1687,6 +1892,32 @@ TechTypes HumanizedEconomy::ChooseResearch(CvPlayer& kPlayer, bool bFreeTech)
 		if(eBest != NO_TECH)
 		{
 			Log(kPlayer, bFreeTech ? "free tech" : "tech", GC.getTechInfo(eBest)->GetType(), eTarget != NO_TECH ? GC.getTechInfo(eTarget)->GetType() : "space", iCheapest);
+			return eBest;
+		}
+	}
+	const TechTypes eUnique = HumanizedWar::IsActive(kPlayer) ? HumanizedWar::BeelineTech(kPlayer) : NO_TECH;
+	if(eUnique != NO_TECH)
+	{
+		std::vector<bool> abPath(GC.getNumTechInfos(), false);
+		AddTechWithPrereqs(eUnique, abPath);
+		int iCheapest = MAX_INT;
+		for(int iI = 0; iI < GC.getNumTechInfos(); iI++)
+		{
+			TechTypes eTech = (TechTypes)iI;
+			if(!abPath[iI] || !(bFreeTech ? kPlayer.GetPlayerTechs()->CanResearchForFree(eTech) : kPlayer.GetPlayerTechs()->CanResearch(eTech)))
+			{
+				continue;
+			}
+			int iCost = kPlayer.GetPlayerTechs()->GetResearchCost(eTech);
+			if(iCost < iCheapest)
+			{
+				iCheapest = iCost;
+				eBest = eTech;
+			}
+		}
+		if(eBest != NO_TECH)
+		{
+			Log(kPlayer, bFreeTech ? "free tech" : "tech", GC.getTechInfo(eBest)->GetType(), GC.getTechInfo(eUnique)->GetType(), iCheapest);
 			return eBest;
 		}
 	}
@@ -1798,6 +2029,7 @@ void HumanizedEconomy::DoCityTurn(CvCity* pCity)
 	}
 	pCity->GetCityCitizens()->SetForcedAvoidGrowth(bAvoid);
 	pCity->GetCityCitizens()->DoReallocateCitizens();
+	Log(kPlayer, "city", pCity->getProductionNameKey() ? pCity->getProductionNameKey() : "", CvString::format("%s avoid %d", CityState(pCity).c_str(), bAvoid ? 1 : 0).c_str(), pCity->GetCityCitizens()->GetNumDefaultSpecialists());
 }
 
 bool HumanizedEconomy::AddCitizen(CvCity* pCity)
@@ -1849,21 +2081,26 @@ bool HumanizedEconomy::AddCitizen(CvCity* pCity)
 	{
 		iThreshold += 200;
 	}
+	CvPlayer& kOwner = GET_PLAYER(pCity->getOwner());
 	if(pBest && iBest >= iThreshold)
 	{
+		Log(kOwner, "citizen add", pCity->getNameKey(), PlotYields(pBest).c_str(), iBest);
 		pCitizens->SetWorkingPlot(pBest, true);
 		return true;
 	}
 	if(eSlot != NO_BUILDING)
 	{
+		Log(kOwner, "citizen add", pCity->getNameKey(), CvString::format("specialist %s plot %s", GC.getBuildingInfo(eSlot)->GetType(), pBest ? PlotYields(pBest).c_str() : "-").c_str(), iBest);
 		pCitizens->DoAddSpecialistToBuilding(eSlot, false);
 		return true;
 	}
 	if(pBest)
 	{
+		Log(kOwner, "citizen add", pCity->getNameKey(), PlotYields(pBest).c_str(), iBest);
 		pCitizens->SetWorkingPlot(pBest, true);
 		return true;
 	}
+	Log(kOwner, "citizen add", pCity->getNameKey(), "default specialist", 0);
 	pCitizens->ChangeNumDefaultSpecialists(1);
 	return false;
 }
@@ -1914,6 +2151,7 @@ bool HumanizedEconomy::RemoveCitizen(CvCity* pCity, bool bRemoveForcedStatus, Sp
 	}
 	if(pWorst)
 	{
+		Log(GET_PLAYER(pCity->getOwner()), "citizen remove", pCity->getNameKey(), PlotYields(pWorst).c_str(), iWorst);
 		pCitizens->SetWorkingPlot(pWorst, false);
 		if(bRemoveForcedStatus && pCitizens->IsForcedWorkingPlot(pWorst))
 		{
@@ -1929,9 +2167,10 @@ bool HumanizedEconomy::MoveWorker(CvUnit* pUnit)
 {
 	CvPlayer& kPlayer = GET_PLAYER(pUnit->getOwner());
 	CvPlot* pHere = pUnit->plot();
-	if(kPlayer.GetPlotDanger(*pHere) > 0 || EnemyNear(kPlayer, pHere, 1))
+	if(kPlayer.GetPlotDanger(*pHere) > 0 || EnemyNear(kPlayer, pHere, 1) || BarbarianReaches(kPlayer, pHere))
 	{
 		CvCity* pSafe = pUnit->getDomainType() == DOMAIN_SEA && pHere->isWater() ? BoatCity(kPlayer, pHere) : NearestCity(kPlayer, pHere);
+		Log(kPlayer, "worker flees", pUnit->getUnitInfo().GetType(), CvString::format("%d at %d:%d to %s", pUnit->GetID(), pHere->getX(), pHere->getY(), pSafe ? pSafe->getNameKey() : "-").c_str(), kPlayer.GetPlotDanger(*pHere));
 		if(pSafe && pSafe->plot() != pHere)
 		{
 			MoveToward(pUnit, pSafe->plot(), NO_MISSIONAI);
@@ -1945,6 +2184,7 @@ bool HumanizedEconomy::MoveWorker(CvUnit* pUnit)
 	BuildTypes eDoing = pUnit->getBuildType();
 	if(eDoing != NO_BUILD && pHere->getBuildProgress(eDoing) > 0 && pUnit->canBuild(pHere, eDoing) && BuildScore(pUnit, pHere, eDoing) > 0)
 	{
+		Log(kPlayer, "worker continues", GC.getBuildInfo(eDoing)->GetType(), CvString::format("%d at %d:%d progress %d", pUnit->GetID(), pHere->getX(), pHere->getY(), pHere->getBuildProgress(eDoing)).c_str(), 0);
 		pUnit->PushMission(CvTypes::getMISSION_BUILD(), eDoing, -1, 0, false, false, MISSIONAI_BUILD, pHere);
 		return true;
 	}
@@ -1997,7 +2237,7 @@ bool HumanizedEconomy::MoveWorker(CvUnit* pUnit)
 		{
 			continue;
 		}
-		if(kPlayer.GetPlotDanger(*pPlot) > 0)
+		if(kPlayer.GetPlotDanger(*pPlot) > 0 || BarbarianReaches(kPlayer, pPlot))
 		{
 			continue;
 		}
@@ -2046,6 +2286,7 @@ bool HumanizedEconomy::MoveWorker(CvUnit* pUnit)
 		}
 	}
 
+	Log(kPlayer, pBest ? "worker target" : "worker idle", pBest && eBestBuild != NO_BUILD ? GC.getBuildInfo(eBestBuild)->GetType() : "-", CvString::format("%d at %d:%d target %d:%d candidates %d", pUnit->GetID(), pHere->getX(), pHere->getY(), pBest ? pBest->getX() : -1, pBest ? pBest->getY() : -1, (int)aScored.size()).c_str(), iBest);
 	if(pBest == NULL)
 	{
 		if(pUnit->getDomainType() == DOMAIN_SEA && pUnit->canScrap() && !BoatHasWork(kPlayer, pUnit))
@@ -2096,19 +2337,51 @@ bool HumanizedEconomy::MoveSettler(CvUnit* pUnit)
 
 	int iScore = 0;
 	CvPlot* pTarget = BestSettleSite(kPlayer, pUnit, pUnit->plot(), iScore, true);
+	CvPlot* pHere = pUnit->plot();
+	if(pTarget != pHere && pUnit->canMove() && pUnit->canFound(pHere))
+	{
+		const int iHere = SiteValue(kPlayer, pHere);
+		if(iHere >= SETTLE_MIN_SITE && (pTarget == NULL || iHere * 100 >= iScore * SETTLE_HERE_PERCENT))
+		{
+			Log(kPlayer, "found", "here", CvString::format("%d:%d best %d", pHere->getX(), pHere->getY(), iScore).c_str(), iHere);
+			pUnit->PushMission(CvTypes::getMISSION_FOUND());
+			return true;
+		}
+	}
 	if(pTarget == NULL)
 	{
-		Log(kPlayer, "disband", pUnit->getUnitInfo().GetType(), CvString::format("%d:%d", pUnit->getX(), pUnit->getY()).c_str(), 0);
-		pUnit->kill(true);
+		int iAny = 0;
+		CvCity* pWait = NearestCity(kPlayer, pHere);
+		if(pWait == NULL || BestSettleSite(kPlayer, pUnit, pHere, iAny, true, true) == NULL)
+		{
+			Log(kPlayer, "disband", pUnit->getUnitInfo().GetType(), CvString::format("%d:%d", pUnit->getX(), pUnit->getY()).c_str(), 0);
+			pUnit->kill(true);
+			return true;
+		}
+		Log(kPlayer, "settler no safe site", pUnit->getUnitInfo().GetType(), CvString::format("%d:%d to %s", pHere->getX(), pHere->getY(), pWait->getNameKey()).c_str(), iAny);
+		if(pWait->plot() != pHere)
+		{
+			MoveToward(pUnit, pWait->plot(), NO_MISSIONAI);
+			return true;
+		}
+		pUnit->PushMission(CvTypes::getMISSION_SKIP());
+		pUnit->finishMoves();
 		return true;
 	}
 	CvPlot* pStop = pTarget != pUnit->plot() && pUnit->GeneratePath(pTarget) ? pUnit->GetPathEndTurnPlot() : NULL;
-	if(pStop && !pStop->isCity() && pStop->getNumDefenders(kPlayer.GetID()) == 0 && (kPlayer.GetPlotDanger(*pStop) > 0 || EnemyNear(kPlayer, pStop, 1)))
+	Log(kPlayer, "settler target", pUnit->getUnitInfo().GetType(), CvString::format("%d at %d:%d target %d:%d stop %d:%d", pUnit->GetID(), pUnit->getX(), pUnit->getY(), pTarget->getX(), pTarget->getY(), pStop ? pStop->getX() : -1, pStop ? pStop->getY() : -1).c_str(), iScore);
+	const bool bBarbarian = pStop && BarbarianReaches(kPlayer, pStop);
+	if(pStop && (bBarbarian || SettlerUnsafe(kPlayer, pStop)))
 	{
-		CvPlot* pHere = pUnit->plot();
-		const bool bHereSafe = pHere->isCity() || pHere->getNumDefenders(kPlayer.GetID()) > 0 || (kPlayer.GetPlotDanger(*pHere) == 0 && !EnemyNear(kPlayer, pHere, 1));
+		CvPlot* pStep = bBarbarian || BarbarianReaches(kPlayer, pHere) ? SafeStep(kPlayer, pUnit, pTarget) : NULL;
+		const bool bHereSafe = pStep != NULL || (!SettlerUnsafe(kPlayer, pHere) && !BarbarianReaches(kPlayer, pHere));
 		CvCity* pSafe = bHereSafe ? NULL : NearestCity(kPlayer, pHere);
 		Log(kPlayer, "settler waits", pUnit->getUnitInfo().GetType(), CvString::format("%d:%d stop %d:%d", pUnit->getX(), pUnit->getY(), pStop->getX(), pStop->getY()).c_str(), bHereSafe ? 1 : 0);
+		if(pStep && pStep != pHere)
+		{
+			MoveToward(pUnit, pStep, NO_MISSIONAI);
+			return true;
+		}
 		if(pSafe && pSafe->plot() != pHere)
 		{
 			MoveToward(pUnit, pSafe->plot(), NO_MISSIONAI);
@@ -2298,10 +2571,51 @@ PlayerTypes GiftTarget(CvPlayer& kPlayer, CvUnit* pUnit)
 	return eBest;
 }
 
+void DisbandObsolete(CvPlayer& kPlayer)
+{
+	CvCity* pCapital = kPlayer.getCapitalCity();
+	if(pCapital == NULL || kPlayer.GetTreasury()->CalculateBaseNetGold() >= 0)
+	{
+		return;
+	}
+	const UnitTypes eBest = BestCombatUnit(pCapital);
+	const int iBestPower = eBest != NO_UNIT ? GC.getUnitInfo(eBest)->GetPower() : 0;
+	CvUnit* pWorst = NULL;
+	int iLoop = 0;
+	for(CvUnit* pUnit = kPlayer.firstUnit(&iLoop); pUnit != NULL; pUnit = kPlayer.nextUnit(&iLoop))
+	{
+		if(!pUnit->IsCombatUnit() || pUnit->isDelayedDeath() || pUnit->getDomainType() != DOMAIN_LAND || !pUnit->canScrap() || pUnit->GetPower() * 2 >= iBestPower)
+		{
+			continue;
+		}
+		if(HumanizedWar::CampaignGoal(kPlayer, pUnit) != NULL || EnemyNear(kPlayer, pUnit->plot(), 2))
+		{
+			continue;
+		}
+		if(pUnit->plot()->isCity() && HumanizedWar::LandDefenders(pUnit->plot(), kPlayer.GetID()) <= 1)
+		{
+			continue;
+		}
+		if(pWorst == NULL || pUnit->GetPower() < pWorst->GetPower())
+		{
+			pWorst = pUnit;
+		}
+	}
+	if(pWorst)
+	{
+		Log(kPlayer, "disband", pWorst->getUnitInfo().GetType(), CvString::format("obsolete, net gold %d", kPlayer.GetTreasury()->CalculateBaseNetGold()).c_str(), pWorst->GetPower());
+		pWorst->scrap();
+	}
+}
+
 void TrimArmy(CvPlayer& kPlayer)
 {
 	if(GET_TEAM(kPlayer.getTeam()).getAtWarCount(true) > 0)
 	{
+		if(HumanizedWar::IsActive(kPlayer))
+		{
+			DisbandObsolete(kPlayer);
+		}
 		return;
 	}
 	const bool bPeace = GC.getGame().isOption(GAMEOPTION_ALWAYS_PEACE);
@@ -2580,7 +2894,6 @@ bool DoBully(CvPlayer& kPlayer)
 	PlayerTypes eBest = NO_PLAYER;
 	bool bBestUnit = false;
 	int iBestScore = 0;
-	const bool bStatus = GC.getGame().getElapsedGameTurns() % 10 == 0;
 	PlayerTypes eClosest = NO_PLAYER;
 	int iClosest = -MAX_INT;
 	bool bClosestQuest = false;
@@ -2599,7 +2912,6 @@ bool DoBully(CvPlayer& kPlayer)
 			continue;
 		}
 		const int iScore = (bQuest ? 1000 : 0) + (8 - iRank) * 10;
-		if(bStatus)
 		{
 			const int iMetric = pMinorAI->CalculateBullyMetric(eMe, false);
 			if(iMetric > iClosest)
@@ -2655,6 +2967,7 @@ void HumanizedEconomy::DoPurchases(CvPlayer& kPlayer)
 	{
 		HumanizedWar::DoPurchases(kPlayer);
 	}
+	HumanizedPlan::DoPurchases(kPlayer);
 	TrimArmy(kPlayer);
 	DoBully(kPlayer);
 	const ImprovementTypes eAcademyImp = (ImprovementTypes)GC.getInfoTypeForString("IMPROVEMENT_ACADEMY", true);
@@ -3233,6 +3546,21 @@ bool HumanizedEconomy::DoFaithPurchases(CvPlayer& kPlayer)
 	if(!GC.getGame().GetGameReligions()->HasCreatedReligion(kPlayer.GetID()))
 	{
 		return false;
+	}
+	const ReligionTypes eReligion = kPlayer.GetReligions()->GetReligionCreatedByPlayer();
+	const CvReligion* pReligion = GC.getGame().GetGameReligions()->GetReligion(eReligion, kPlayer.GetID());
+	const CvCity* pConvert = pReligion != NULL && pReligion->m_bEnhanced ? kPlayer.GetReligionAI()->ChooseProphetConversionCity(false) : NULL;
+	const bool bOwnTarget = pConvert != NULL && pConvert->getOwner() == kPlayer.GetID();
+	if(pReligion != NULL && (!pReligion->m_bEnhanced || (bOwnTarget && kPlayer.GetReligions()->GetNumProphetsSpawned() < PROPHET_LIMIT)) && kPlayer.GetNumUnitsWithUnitAI(UNITAI_PROPHET) == 0)
+	{
+		const UnitTypes eProphet = (UnitTypes)GC.getInfoTypeForString("UNIT_PROPHET", true);
+		CvCity* pCapital = kPlayer.getCapitalCity();
+		if(eProphet != NO_UNIT && pCapital != NULL && pCapital->IsCanPurchase(true, true, eProphet, NO_BUILDING, NO_PROJECT, YIELD_FAITH))
+		{
+			Log(kPlayer, "faith buy", GC.getUnitInfo(eProphet)->GetType(), pCapital->getName().c_str(), kPlayer.GetReligions()->GetNumProphetsSpawned());
+			pCapital->Purchase(eProphet, NO_BUILDING, NO_PROJECT, YIELD_FAITH);
+		}
+		return true;
 	}
 	const bool bIndustrial = kPlayer.GetCurrentEra() >= EraIndex("ERA_INDUSTRIAL");
 	CvCity* pBestCity = NULL;

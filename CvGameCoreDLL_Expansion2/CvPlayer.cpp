@@ -1676,6 +1676,7 @@ void CvPlayer::reset(PlayerTypes eID, bool bConstructorCall)
 	// Uninit class
 	uninit();
 	m_kHumanizedWar.Reset();
+	m_kHumanizedPlan.Reset();
 
 	m_eID = eID;
 	if(m_eID != NO_PLAYER)
@@ -29905,6 +29906,8 @@ void CvPlayer::Read(FDataStream& kStream)
 	m_kPlayerAchievements.Read(kStream);
 	if(uiVersion >= 1019)
 		m_kHumanizedWar.Read(kStream);
+	if(uiVersion >= 1020)
+		m_kHumanizedPlan.Read(kStream);
 
 	if(GetID() < MAX_MAJOR_CIVS)
 	{
@@ -30695,6 +30698,7 @@ void CvPlayer::Write(FDataStream& kStream) const
 
 	m_kPlayerAchievements.Write(kStream);
 	m_kHumanizedWar.Write(kStream);
+	m_kHumanizedPlan.Write(kStream);
 }
 
 //	--------------------------------------------------------------------------------
