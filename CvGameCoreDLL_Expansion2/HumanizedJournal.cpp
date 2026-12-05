@@ -20,6 +20,7 @@
 
 namespace
 {
+const int MAP_FIELDS = 5;
 const unsigned char JOURNAL_MAGIC[8] = {'H', 'J', 'R', 'N', 'L', '0', '0', '1'};
 const int JOURNAL_FORMAT = 1;
 const int NUM_KEYS = MAX_PLAYERS + 1;
@@ -130,6 +131,7 @@ int s_iSaveOrdinal = 0;
 int s_iAutoSaveCalls = 0;
 int s_iAutoSaveCall = -1;
 std::vector<unsigned char> s_data;
+std::vector<int> s_map;
 int s_aiLast[HumanizedJournal::NUM_HJQ][NUM_KEYS];
 int s_aiOrdinal[HumanizedJournal::NUM_HJQ][NUM_KEYS];
 
@@ -598,6 +600,7 @@ void Reset()
 	s_ulLastRngCalls = 0;
 	s_aiLastFlow[0] = s_aiLastFlow[1] = -1;
 	s_data.clear();
+	s_map.clear();
 	for(int q = 0; q < HumanizedJournal::NUM_HJQ; q++)
 	{
 		for(int k = 0; k < NUM_KEYS; k++)
@@ -640,6 +643,7 @@ void Read(FDataStream& kStream)
 		kStream.ReadIt(uiSize, &data[0]);
 	JournalGuard kGuard;
 	s_data.swap(data);
+	s_map.clear();
 	s_bEnabled = uiEnabled != 0 && memcmp(aucMagic, JOURNAL_MAGIC, 8) == 0;
 	s_uiUpdate = uiUpdate;
 	s_uiStep = uiStep;
@@ -759,6 +763,80 @@ void AppendStats()
 	}
 }
 
+void AppendMap()
+{
+	const int iTurn = GC.getGame().getGameTurn();
+	CvMap& kMap = GC.getMap();
+	const int iPlots = kMap.numPlots();
+	const bool bFull = (int)s_map.size() != iPlots * MAP_FIELDS;
+	s_map.resize(iPlots * MAP_FIELDS, 0);
+	std::vector<int> changes;
+	changes.push_back(iTurn);
+	changes.push_back(-1);
+	changes.push_back(3);
+	changes.push_back(1);
+	changes.push_back(kMap.getGridWidth());
+	for(int iP = 0; iP < iPlots; iP++)
+	{
+		const CvPlot* pPlot = kMap.plotByIndexUnchecked(iP);
+		const int aiNow[MAP_FIELDS] = {(int)pPlot->getOwner(), (int)pPlot->getImprovementType(), (pPlot->IsImprovementPillaged() ? 1 : 0) | (pPlot->IsRoutePillaged() ? 2 : 0), (int)pPlot->getRouteType(), (int)pPlot->getFeatureType()};
+		int* piPrev = &s_map[iP * MAP_FIELDS];
+		bool bChanged = bFull;
+		for(int f = 0; f < MAP_FIELDS; f++)
+		{
+			bChanged = bChanged || piPrev[f] != aiNow[f];
+			piPrev[f] = aiNow[f];
+		}
+		if(!bChanged)
+			continue;
+		changes.push_back(iP);
+		changes.insert(changes.end(), aiNow, aiNow + MAP_FIELDS);
+	}
+	if(changes.size() > 5)
+		Append(HJR_STATS, &changes[0], (int)changes.size(), NULL, 0);
+	for(int i = 0; i < MAX_PLAYERS; i++)
+	{
+		CvPlayer& kPlayer = GET_PLAYER((PlayerTypes)i);
+		if(!kPlayer.isAlive())
+			continue;
+		int iLoop = 0;
+		std::vector<int> units;
+		units.push_back(iTurn);
+		units.push_back(i);
+		units.push_back(4);
+		units.push_back(1);
+		for(const CvUnit* pUnit = kPlayer.firstUnit(&iLoop); pUnit != NULL; pUnit = kPlayer.nextUnit(&iLoop))
+		{
+			const CvPlot* pPlot = pUnit->plot();
+			units.push_back(pUnit->GetID());
+			units.push_back((int)pUnit->getUnitType());
+			units.push_back(pPlot ? pPlot->GetPlotIndex() : -1);
+			units.push_back(pUnit->getDamage());
+		}
+		if(units.size() > 4)
+			Append(HJR_STATS, &units[0], (int)units.size(), NULL, 0);
+		if(i >= MAX_MAJOR_CIVS)
+			continue;
+		for(CvCity* pCity = kPlayer.firstCity(&iLoop); pCity != NULL; pCity = kPlayer.nextCity(&iLoop))
+		{
+			CvCityCitizens* pCitizens = pCity->GetCityCitizens();
+			std::vector<int> worked;
+			worked.push_back(iTurn);
+			worked.push_back(i);
+			worked.push_back(2);
+			worked.push_back(1);
+			worked.push_back(pCity->GetID());
+			for(int iI = 1; iI < NUM_CITY_PLOTS; iI++)
+			{
+				CvPlot* pPlot = pCitizens->GetCityPlotFromIndex(iI);
+				if(pPlot && pCitizens->IsWorkingPlot(pPlot))
+					worked.push_back(pPlot->GetPlotIndex());
+			}
+			Append(HJR_STATS, &worked[0], (int)worked.size(), NULL, 0);
+		}
+	}
+}
+
 void TurnStart()
 {
 	if(!s_bEnabled)
@@ -786,6 +864,7 @@ void TurnStart()
 		JournalGuard kGuard;
 		Append(HJR_TURN, &ints[0], (int)ints.size(), NULL, 0);
 		AppendStats();
+		AppendMap();
 	}
 	if(!s_bReplay)
 		return;
