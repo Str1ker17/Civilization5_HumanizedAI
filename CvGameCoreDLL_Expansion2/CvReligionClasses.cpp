@@ -5644,7 +5644,11 @@ CvCity *CvReligionAI::ChooseProphetConversionCity(bool bOnlyBetterThanEnhancingR
 
 		// Otherwise score this city
 		int iScore = (iHeretics * 100) / (iDistanceToHolyCity + 1);
-		if (eMajorityReligion != eReligion && eMajorityReligion > RELIGION_PANTHEON)
+		if (HumanizedEconomy::IsActive(*m_pPlayer) && !bOnlyBetterThanEnhancingReligion && eMajorityReligion != eReligion)
+		{
+			iScore *= 6;
+		}
+		else if (eMajorityReligion != eReligion && eMajorityReligion > RELIGION_PANTHEON)
 		{
 			iScore *= 3;
 		}
