@@ -475,6 +475,8 @@ int DamageValue(const Target& kTarget, int iDealt, bool bMelee, bool& bKill, con
 			iValue = 0;
 		else if(!bMelee && Killable(kTarget) && iLeft > 0)
 			iValue += iBonus * iHit / iLeft * FOCUS_PERCENT / 100;
+		else if(!kTarget.bSiege)
+			iValue = 0;
 		return iValue;
 	}
 	const int iValue = UnitValue(kTarget.pUnit);
@@ -1122,6 +1124,11 @@ void Position(CvPlayerAI& kPlayer, ReachCache& kCache, Battlefield& kField)
 		}
 	}
 }
+}
+
+int HumanizedTactics::WoundedPercent()
+{
+	return WOUNDED_PERCENT;
 }
 
 bool HumanizedTactics::Update(CvPlayerAI& kPlayer)

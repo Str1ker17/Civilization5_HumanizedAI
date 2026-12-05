@@ -13,6 +13,7 @@ bool IsSlotOption(const char* szOption, PlayerTypes ePlayer);
 bool IsActive(const CvPlayer& kPlayer);
 void ChooseProduction(CvCity* pCity);
 TechTypes ChooseResearch(CvPlayer& kPlayer, bool bFreeTech);
+long long ResearchLeft(CvPlayer& kPlayer, TechTypes eTech);
 int ChoosePolicy(CvPlayer& kPlayer);
 void ChooseIdeology(CvPlayer& kPlayer);
 void DoCityTurn(CvCity* pCity);
@@ -27,6 +28,8 @@ BeliefTypes ChooseBelief(CvPlayer& kPlayer, const std::vector<BeliefTypes>& aeAv
 bool DoFaithPurchases(CvPlayer& kPlayer);
 bool ChooseTradeRoute(CvUnit* pUnit, int& iOriginPlotIndex, int& iDestPlotIndex, TradeConnectionType& eConnectionType);
 void DoPurchases(CvPlayer& kPlayer);
+bool HasSettleSite(CvPlayer& kPlayer);
+bool InSpaceRace(CvPlayer& kPlayer);
 }
 
 #endif

@@ -24,19 +24,18 @@ public:
 	int m_iRallyPlot;
 	int m_iStartTurn;
 	int m_iStageTurn;
-	int m_iStartPower;
-	int m_iCooldown;
 	int m_iWon;
 	int m_iLost;
-	int m_iMobilize;
-	int m_iMobilizePlot;
-	int m_iMobilizeTurn;
-	int m_iMobilizeDomain;
 	int m_iSeaRallyPlot;
 	int m_iScoutTurn;
-	int m_iFailedPlot;
-	int m_iFailedTurn;
+	int m_iWindowTech;
+	int m_iWindowTurn;
+	int m_iLastDistance;
 	std::vector<int> m_aiUnits;
+	int m_iSeenPlot;
+	int m_iSeenOwner;
+	std::vector<int> m_aiSeenUnits;
+	std::vector<int> m_aiSeenAt;
 };
 
 enum HumanizedArmyRole
@@ -45,6 +44,32 @@ enum HumanizedArmyRole
 	ARMY_ROLE_RANGED,
 	ARMY_ROLE_SIEGE,
 	NUM_ARMY_ROLES,
+};
+
+struct HumanizedSiege
+{
+	CvCity* pTarget;
+	CvCity* pRally;
+	CvCity* pSeaRally;
+	bool bSea;
+	bool bFeasible;
+	bool bReadyNow;
+	int iApproach;
+	int iVolley;
+	int iFieldVolley;
+	int iHeal;
+	int iCityHP;
+	int iIncoming;
+	int iStrike;
+	std::vector<int> aiGuardHP;
+	std::vector<int> aiGuardHit;
+	int iPool;
+	int iCapture;
+	int iFallTurns;
+	int iHoldTurns;
+	int iTravel;
+	std::vector<int> aiUnits;
+	std::vector<UnitTypes> aeMissing;
 };
 
 struct HumanizedArmyPlan
@@ -75,12 +100,21 @@ const CvPlot* CampaignGoal(const CvPlayer& kPlayer, const CvUnit* pUnit);
 bool IsCampaignTarget(const CvPlayer& kPlayer, const CvPlot* pPlot);
 bool IsAssault(const CvPlayer& kPlayer);
 int PathTurns(CvUnit* pUnit, const CvPlot* pTarget, const CvPlot** ppStep);
-bool IsMobilizing(CvPlayer& kPlayer, const CvCity* pCity, bool bSea);
 UnitTypes ShipToBuild(CvPlayer& kPlayer, CvCity* pCity, const HumanizedArmyPlan& kPlan);
 UnitTypes SeaScoutToBuild(CvPlayer& kPlayer, CvCity* pCity);
 void ChooseConquest(CvPlayer& kPlayer, CvCity* pCity);
 int Aggression(CvPlayer& kPlayer);
 int TechWarValue(CvPlayer& kPlayer, TechTypes eTech);
+TechTypes BeelineTech(CvPlayer& kPlayer);
+bool NeedsLandScout(const CvPlayer& kPlayer);
+void SiegeTargets(CvPlayer& kPlayer, bool bMotiveOnly, std::vector<CvCity*>& apTargets);
+CvString TargetGaps(CvPlayer& kPlayer);
+bool PrepareSiege(CvPlayer& kPlayer, CvCity* pTarget, HumanizedSiege& kSiege);
+bool SuppliesNow(const CvCity* pCity, const HumanizedSiege& kSiege);
+int SupplyTurns(CvCity* pCity, const HumanizedSiege& kSiege, UnitTypes eUnit, int& iTravel);
+int TargetValue(const CvCity* pCity);
+void Launch(CvPlayer& kPlayer, const HumanizedSiege& kSiege);
+void AbortCampaign(CvPlayer& kPlayer, const char* szWhy);
 }
 
 #endif

@@ -8,6 +8,7 @@ class CvPlayerAI;
 namespace HumanizedTactics
 {
 bool Update(CvPlayerAI& kPlayer);
+int WoundedPercent();
 }
 
 #endif
