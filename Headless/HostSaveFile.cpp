@@ -373,7 +373,8 @@ std::string InfoType(T* pInfo)
 
 void BuildHeader(SaveHeader& h, ICvGameContext1* pContext, ICvPreGame1* pPreGame)
 {
-	const PlayerTypes eFirst = (PlayerTypes)0;
+	const PlayerTypes eActive = pPreGame->activePlayer();
+	const PlayerTypes eFirst = eActive >= 0 && eActive < MAX_MAJOR_CIVS ? eActive : (PlayerTypes)0;
 	if(s_bHaveLoadedHeader)
 	{
 		h = s_kLoadedHeader;
@@ -807,6 +808,26 @@ bool HostSaveFileLoad(const std::string& strPath, ICvGameContext1* pContext, ICv
 				HLog("load: human player %d switched to AI\n", i);
 			}
 		}
+	}
+	if(kOptions.iSeat >= 0 && kOptions.iSeat < MAX_MAJOR_CIVS)
+	{
+		const PlayerTypes eSeat = (PlayerTypes)kOptions.iSeat;
+		const HandicapTypes eSeatHandicap = pPreGame->handicap(eSeat);
+		for(int i = 0; i < MAX_PLAYERS; i++)
+		{
+			const PlayerTypes eOld = (PlayerTypes)i;
+			if(eOld != eSeat && pPreGame->slotStatus(eOld) == SS_TAKEN)
+			{
+				pPreGame->setHandicap(eSeat, pPreGame->handicap(eOld));
+				pPreGame->setHandicap(eOld, eSeatHandicap);
+				pPreGame->setSlotStatus(eOld, SS_COMPUTER);
+				HLog("load: human player %d switched to AI\n", i);
+			}
+		}
+		pPreGame->setSlotStatus(eSeat, SS_TAKEN);
+		pPreGame->setSlotClaim(eSeat, SLOTCLAIM_ASSIGNED);
+		pPreGame->setActivePlayer(eSeat);
+		HLog("load: player %d seated as human\n", kOptions.iSeat);
 	}
 
 	HostReadStream kBody(body.empty() ? NULL : &body[0], (unsigned int)body.size());
