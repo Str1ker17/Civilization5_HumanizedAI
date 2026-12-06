@@ -892,7 +892,7 @@ int CitizenPlotScore(const CvPlot* pPlot, int iFoodWeight)
 int BuildScore(CvUnit* pUnit, CvPlot* pPlot, BuildTypes eBuild)
 {
 	CvBuildInfo* pkBuild = GC.getBuildInfo(eBuild);
-	if(pkBuild == NULL || pkBuild->getRoute() != NO_ROUTE || pkBuild->isRepair() || (pkBuild->isKill() && pUnit->getDomainType() != DOMAIN_SEA))
+	if(pkBuild == NULL || pkBuild->getRoute() != NO_ROUTE || (pkBuild->isRepair() && !pPlot->IsImprovementPillaged()) || (pkBuild->isKill() && pUnit->getDomainType() != DOMAIN_SEA))
 	{
 		return 0;
 	}
@@ -903,7 +903,8 @@ int BuildScore(CvUnit* pUnit, CvPlot* pPlot, BuildTypes eBuild)
 		iScore += (pPlot->getYieldWithBuild(eBuild, (YieldTypes)iYield, false, eOwner) - pPlot->getYield((YieldTypes)iYield)) * YieldWeight(iYield);
 	}
 	ResourceTypes eResource = pPlot->getResourceType(GET_PLAYER(eOwner).getTeam());
-	CvImprovementEntry* pkMade = pkBuild->getImprovement() != NO_IMPROVEMENT ? GC.getImprovementInfo((ImprovementTypes)pkBuild->getImprovement()) : NULL;
+	const ImprovementTypes eMade = pkBuild->isRepair() ? pPlot->getImprovementType() : (ImprovementTypes)pkBuild->getImprovement();
+	CvImprovementEntry* pkMade = eMade != NO_IMPROVEMENT ? GC.getImprovementInfo(eMade) : NULL;
 	bool bConnects = pkMade && eResource != NO_RESOURCE && pkMade->IsImprovementResourceTrade(eResource);
 	if(bConnects && IsLuxury(eResource))
 	{
