@@ -1560,7 +1560,7 @@ void HumanizedEconomy::ChooseProduction(CvCity* pCity)
 	{
 		BuildingTypes eBuilding = (BuildingTypes)iI;
 		CvBuildingEntry* pkBuilding = GC.getBuildingInfo(eBuilding);
-		if(pkBuilding == NULL || !pCity->canConstruct(eBuilding))
+		if(pkBuilding == NULL || !pCity->canConstruct(eBuilding, eBuilding == pCity->getProductionBuilding()))
 		{
 			continue;
 		}
@@ -1597,7 +1597,7 @@ void HumanizedEconomy::ChooseProduction(CvCity* pCity)
 		{
 			BuildingTypes eBuilding = (BuildingTypes)iI;
 			CvBuildingEntry* pkBuilding = GC.getBuildingInfo(eBuilding);
-			if(pkBuilding == NULL || !pCity->canConstruct(eBuilding))
+			if(pkBuilding == NULL || !pCity->canConstruct(eBuilding, eBuilding == pCity->getProductionBuilding()))
 			{
 				continue;
 			}
