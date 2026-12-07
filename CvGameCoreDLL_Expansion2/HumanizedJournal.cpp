@@ -692,6 +692,12 @@ void Write(FDataStream& kStream)
 		kStream.WriteIt(uiSize, &data[0]);
 }
 
+int* HealedCounter()
+{
+	static int s_aiHealed[MAX_PLAYERS];
+	return s_aiHealed;
+}
+
 void AppendStats()
 {
 	const int iTurn = GC.getGame().getGameTurn();
@@ -864,6 +870,13 @@ void TurnStart()
 		JournalGuard kGuard;
 		Append(HJR_TURN, &ints[0], (int)ints.size(), NULL, 0);
 		AppendStats();
+		for(int iP = 0; iP < MAX_MAJOR_CIVS; iP++)
+		{
+			if(!GET_PLAYER((PlayerTypes)iP).isAlive())
+				continue;
+			AiLog((PlayerTypes)iP, CvString::format("stats, healed, %d", HealedCounter()[iP]).c_str());
+			HealedCounter()[iP] = 0;
+		}
 		AppendMap();
 	}
 	if(!s_bReplay)
@@ -989,6 +1002,12 @@ void Combat(const CvCombatInfo& kInfo)
 		iFlags
 	};
 	Append(HJR_COMBAT, aiInts, sizeof(aiInts) / sizeof(aiInts[0]), NULL, 0);
+}
+
+void Healed(PlayerTypes ePlayer, int iHP)
+{
+	if(ePlayer >= 0 && ePlayer < MAX_PLAYERS)
+		HealedCounter()[ePlayer] += iHP;
 }
 
 void AiLog(PlayerTypes ePlayer, const char* szLine)

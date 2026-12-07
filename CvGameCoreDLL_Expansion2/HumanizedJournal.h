@@ -132,6 +132,7 @@ bool& ProcessPlayerAutoMoves();
 int LuaRand(int iKind, int iMax, const char* szLog);
 void Event(int eType, PlayerTypes ePlayer, int a0 = 0, int a1 = 0, int a2 = 0, int a3 = 0, int a4 = 0, int a5 = 0);
 void AiLog(PlayerTypes ePlayer, const char* szLine);
+void Healed(PlayerTypes ePlayer, int iHP);
 void Combat(const CvCombatInfo& kInfo);
 
 bool DealProposed(const CvDeal& kDeal);
