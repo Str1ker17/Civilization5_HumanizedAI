@@ -1,0 +1,2620 @@
+<title>Тактический задачник</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=PT+Sans:ital,wght@0,400;0,700;1,400&family=PT+Sans+Narrow:wght@400;700&display=swap">
+<style>
+/* Layout: a war-table board on the left, the order sheet on the right; Civ V interface colours, one dark look by choice */
+:root {
+  --bg: #0d151d;
+  --panel: #152230;
+  --panel-2: #1b2c3d;
+  --line: #2b4256;
+  --fg: #e8dfc8;
+  --muted: #98aabb;
+  --gold: #d6b25e;
+  --gold-dim: #8f7740;
+  --red: #e0603f;
+  --blue: #6cb2e8;
+  --ok: #86c06d;
+  --warn: #e8c34a;
+  --font-body: "PT Sans", "Segoe UI", system-ui, sans-serif;
+  --font-ui: "PT Sans Narrow", "Arial Narrow", "PT Sans", system-ui, sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.45;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 10px;
+  height: 100vh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+h1, h2 { font-family: var(--font-ui); font-weight: 700; letter-spacing: .04em; text-wrap: balance; margin: 0; }
+h1 { font-size: 26px; color: var(--gold); text-transform: uppercase; }
+h2 { font-size: 15px; color: var(--gold); text-transform: uppercase; letter-spacing: .08em; }
+button, input, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin-bottom: 8px; flex: none; }
+.top p { margin: 0; color: var(--muted); max-width: 72ch; }
+.tabs { display: flex; flex-wrap: wrap; gap: 4px; }
+.packsel { height: 32px; background: var(--panel); color: var(--gold); border: 1px solid var(--gold-dim); border-radius: 4px; padding: 0 8px; font-family: var(--font-ui); font-size: 15px; font-weight: 600; cursor: pointer; }
+.tab { min-width: 30px; height: 30px; padding: 0 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 4px; color: var(--text); font-family: var(--font-ui); font-size: 14px; font-variant-numeric: tabular-nums; cursor: pointer; }
+.tab.done { background: #2f4a26; border-color: var(--ok); color: #dff3d4; }
+.tab.started { background: #4a3f1c; border-color: #d9b44a; color: #f6e7b4; }
+.tab[aria-current="true"] { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); }
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; align-items: stretch; flex: 1; min-height: 0; }
+.layout > section { display: flex; flex-direction: column; min-height: 0; }
+@media (max-width: 980px) { body { height: auto; overflow: auto; } .layout { grid-template-columns: minmax(0, 1fr); } .layout .board { height: 72vh; flex: none; } }
+.boardbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+.boardbar .mode { color: var(--muted); font-size: 13px; }
+.board { position: relative; background: #070c11; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; min-width: 0; flex: 1; min-height: 0; cursor: grab; user-select: none; }
+.board.dragging { cursor: grabbing; }
+.board.readonly { border-color: #b07b2a; }
+.board canvas { position: absolute; left: 0; top: 0; display: block; touch-action: none; }
+.tip { position: absolute; pointer-events: none; background: rgba(13, 21, 29, .95); border: 1px solid var(--gold-dim); border-radius: 4px; padding: 6px 8px; font-size: 13px; max-width: 290px; z-index: 2; }
+.tip div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.duel { position: absolute; left: 12px; bottom: 12px; width: 290px; max-width: calc(100vw - 24px); z-index: 21; pointer-events: none; background: rgba(13, 21, 29, .95); border: 1px solid var(--gold); border-radius: 6px; padding: 8px 10px; font-size: 13px; box-shadow: 0 4px 16px rgba(0,0,0,.5); }
+.duel h4 { margin: 0 0 6px; font-family: var(--font-ui); font-size: 13px; color: var(--gold); letter-spacing: .04em; text-transform: uppercase; }
+.spoiler summary { cursor: pointer; list-style: none; display: flex; align-items: baseline; gap: 8px; }
+.spoiler summary::-webkit-details-marker { display: none; }
+.spoiler summary::before { content: '\25B8'; color: var(--gold); font-size: 13px; }
+.spoiler[open] summary::before { content: '\25BE'; }
+.spoiler summary h2 { margin: 0; }
+.spoiler[open] summary { margin-bottom: 10px; }
+.unitbar { position: absolute; left: 12px; bottom: 12px; z-index: 20; display: flex; align-items: flex-end; gap: 8px; pointer-events: none; }
+.unitbar .ub-acts { display: flex; flex-direction: column; gap: 6px; pointer-events: auto; }
+.unitbar .ub-icon { width: 42px; height: 42px; border-radius: 50%; border: 2px solid var(--gold); background: radial-gradient(circle at 35% 30%, #2c3e52, #121c26 70%); color: #f2deaa; display: grid; place-items: center; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.6); padding: 0; }
+.unitbar .ub-icon svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.unitbar .ub-icon:hover:not(:disabled) { background: radial-gradient(circle at 35% 30%, #3d5670, #1a2836 70%); color: #fff2cc; }
+.unitbar .ub-icon:disabled { opacity: .3; cursor: default; }
+.unitbar .ub-icon[aria-pressed="true"] { background: radial-gradient(circle at 35% 30%, #c0392b, #6e1a12 70%); border-color: #ffb09e; color: #fff4e8; }
+.unitbar .ub-body { background: rgba(13, 21, 29, .94); border: 1px solid var(--gold-dim); border-radius: 6px; padding: 7px 10px; box-shadow: 0 4px 16px rgba(0,0,0,.5); pointer-events: auto; max-width: 240px; }
+.ai-toggle { position: absolute; left: 12px; top: 12px; z-index: 20; width: 42px; height: 42px; border-radius: 50%; border: 2px solid var(--gold); background: radial-gradient(circle at 35% 30%, #2c3e52, #121c26 70%); color: #f2deaa; font-family: var(--font-ui); font-weight: 700; font-size: 22px; line-height: 1; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.6); padding: 0; }
+.ai-toggle[aria-pressed="true"] { background: var(--gold); color: #1a1408; }
+.threat-toggle { top: 62px; }
+.relief-toggle { top: 112px; font-size: 16px; }
+.alt-toggle { top: 162px; }
+.threat-toggle[aria-pressed="true"] { background: #d4402e; border-color: #ffb09e; color: #fff4e8; }
+.tab svg { width: 11px; height: 11px; margin-left: 3px; vertical-align: -1px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.summary { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 30; width: min(440px, calc(100% - 40px)); background: rgba(13, 21, 29, .97); border: 1px solid var(--gold); border-radius: 8px; padding: 14px 16px; box-shadow: 0 8px 30px rgba(0,0,0,.7); }
+.summary h3 { margin: 0 0 10px; font-family: var(--font-ui); color: var(--gold); font-size: 17px; letter-spacing: .04em; text-transform: uppercase; }
+.summary table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.summary th, .summary td { padding: 5px 6px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.summary th { color: var(--muted); font-weight: 400; }
+.summary td.you { color: #dff3d4; }
+.summary td.ai { color: #f6d8a8; }
+.summary .later { margin: 10px 0 12px; color: var(--fg); font-size: 14px; }
+.summary .row { display: flex; justify-content: flex-end; }
+.zoom-note { position: absolute; right: 12px; top: 12px; z-index: 20; background: rgba(13, 21, 29, .9); border: 1px solid var(--gold-dim); border-radius: 4px; padding: 3px 8px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; pointer-events: none; }
+.board canvas { transform-origin: 0 0; }
+.unitbar .ub-name { font-family: var(--font-ui); font-weight: 600; color: var(--gold); font-size: 15px; }
+.unitbar .ub-info { color: var(--muted); font-size: 12px; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.fab { position: absolute; right: 12px; bottom: 12px; z-index: 20; padding: 12px 20px; font-size: 15px; box-shadow: 0 4px 16px rgba(0,0,0,.5); }
+.duel .note { color: var(--muted); font-size: 12px; margin: -2px 0 6px; }
+.duel .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.duel .side { display: flex; flex-direction: column; align-items: center; text-align: center; min-width: 0; }
+.duel .side b { font-family: var(--font-ui); font-weight: 600; font-size: 13px; line-height: 1.2; }
+.duel .str { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.duel .vbar { position: relative; width: 24px; height: 120px; margin: 6px 0 4px; background: #10161c; border: 1px solid #000; border-radius: 2px; overflow: hidden; }
+.duel .vbar span { position: absolute; left: 0; right: 0; }
+.duel .vbar .keep { bottom: 0; background: linear-gradient(90deg, #4f9a3b, #7fd36a); }
+.duel .vbar .loss { background: repeating-linear-gradient(135deg, #d4402e 0 4px, #8e2418 4px 8px); }
+.duel .hp { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.duel .hp em { color: #ff8a73; font-style: normal; }
+.duel .mods { margin: 4px 0 0; padding: 0; list-style: none; color: #cfe3c4; font-size: 12px; }
+.duel .verdict { margin-top: 6px; font-family: var(--font-ui); font-weight: 600; }
+.duel .verdict.good { color: #9fe08a; }
+.duel .verdict.bad { color: #ff8a73; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 6px; flex: none; color: var(--muted); font-size: 13px; }
+.legend i { display: inline-block; width: 12px; height: 12px; border-radius: 50%; vertical-align: -1px; margin-right: 6px; }
+aside { display: grid; gap: 12px; min-width: 0; min-height: 0; overflow-y: auto; align-content: start; padding-right: 4px; }
+[hidden] { display: none !important; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 12px; display: grid; gap: 8px; min-width: 0; }
+.facts { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; font-size: 14px; font-variant-numeric: tabular-nums; margin: 0; }
+.facts dt { color: var(--muted); }
+.facts dd { margin: 0; }
+.check { font-size: 12px; color: var(--muted); margin: 0; }
+.check.bad { color: var(--warn); }
+.units { display: grid; gap: 4px; }
+.unit { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; text-align: left; background: var(--panel-2); border: 1px solid transparent; border-radius: 4px; padding: 5px 8px; }
+.unit[aria-pressed="true"] { border-color: var(--gold); }
+.unit small { color: var(--muted); font-variant-numeric: tabular-nums; }
+.unit .state { font-size: 12px; color: var(--muted); }
+.unit .state.used { color: var(--ok); }
+.plan { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; counter-reset: step; }
+.plan li { display: grid; gap: 4px; counter-increment: step; position: relative; padding-right: 26px; }
+.plan .rm { position: absolute; right: 0; top: 0; width: 22px; height: 22px; padding: 0; border: 1px solid var(--line); border-radius: 4px; background: var(--panel-2); color: var(--muted); font-size: 14px; line-height: 1; }
+.plan .rm:hover { color: #ff8a73; border-color: #ff8a73; }
+.plan li::before { content: counter(step) ". " attr(data-text); font-size: 14px; }
+.plan li.hl { background: rgba(212, 168, 79, .13); border-left: 3px solid var(--gold); padding: 4px 6px; margin-left: -9px; border-radius: 3px; }
+.plan input { width: 100%; background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 4px 6px; font-size: 13px; }
+.empty { color: var(--muted); font-size: 14px; margin: 0; }
+textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 6px; font-size: 14px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; }
+.btn { background: var(--panel-2); border: 1px solid var(--line); border-radius: 4px; padding: 6px 12px; font-family: var(--font-ui); font-size: 15px; }
+.btn.primary { background: var(--gold); color: #1a1408; border-color: var(--gold); font-weight: 700; }
+.btn:disabled { opacity: .45; cursor: default; }
+.status { font-size: 13px; color: var(--muted); margin: 0; }
+.ai { display: grid; gap: 4px; margin: 0; padding-left: 20px; font-size: 14px; }
+.ai .val { color: var(--muted); font-variant-numeric: tabular-nums; }
+.note { font-size: 13px; color: var(--muted); margin: 0; }
+.seg { display: inline-flex; }
+.seg .btn { border-radius: 0; }
+.seg .btn:first-child { border-radius: 4px 0 0 4px; }
+.seg .btn:last-child { border-radius: 0 4px 4px 0; }
+.seg .btn[aria-pressed="true"] { background: var(--gold); color: #1a1408; border-color: var(--gold); }
+.rotate { display: none; }
+.rotate svg { width: 72px; height: 72px; color: var(--gold); fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.rotate p { margin: 8px 0 0; max-width: 32ch; }
+.rotate .big { font-family: var(--font-ui); font-size: 20px; color: var(--gold); text-transform: uppercase; letter-spacing: .04em; }
+@media (pointer: coarse) and (orientation: portrait) and (max-width: 760px) {
+  body { height: 100vh; height: 100dvh; overflow: hidden; }
+  .top, .layout { display: none; }
+  .rotate { display: grid; place-items: center; flex: 1; text-align: center; color: var(--muted); }
+}
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 560px) {
+  body { height: 100vh; height: 100dvh; overflow: hidden; padding-block: 4px; padding-left: max(8px, env(safe-area-inset-left, 0px)); padding-right: max(8px, env(safe-area-inset-right, 0px)); font-size: 13px; }
+  .top { flex-wrap: nowrap; gap: 6px; margin-bottom: 4px; }
+  .top h1 { display: none; }
+  .tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .tab { flex: none; min-width: 26px; height: 26px; font-size: 13px; }
+  .packsel { height: 26px; font-size: 13px; }
+  .layout { grid-template-columns: minmax(0, 1fr) 250px; gap: 8px; }
+  .layout .board { height: auto; flex: 1; }
+  aside { gap: 8px; }
+  .card { padding: 8px; gap: 6px; }
+  h2 { font-size: 13px; }
+  .btn { padding: 5px 10px; font-size: 14px; }
+  .ai-toggle { left: 8px; top: 8px; width: 34px; height: 34px; font-size: 18px; }
+  .threat-toggle { top: 48px; }
+  .relief-toggle { top: 88px; font-size: 13px; }
+  .alt-toggle { top: 128px; }
+  .unitbar { left: 52px; bottom: 8px; flex-direction: column-reverse; align-items: flex-start; gap: 6px; }
+  .unitbar .ub-acts { flex-direction: row; gap: 4px; }
+  .unitbar .ub-icon { width: 34px; height: 34px; }
+  .unitbar .ub-icon svg { width: 18px; height: 18px; }
+  .unitbar .ub-body { padding: 5px 8px; }
+  .unitbar .ub-name { font-size: 14px; }
+  .duel { left: auto !important; bottom: auto !important; right: 8px; top: 8px; width: 230px; padding: 6px 8px; font-size: 12px; }
+  .duel .vbar { height: 64px; }
+  .tip { font-size: 12px; max-width: 240px; }
+  .fab { right: 8px; bottom: 8px; padding: 8px 12px; font-size: 14px; }
+  .summary { max-height: calc(100% - 16px); overflow-y: auto; padding: 10px 12px; }
+  .zoom-note { right: 8px; top: auto; bottom: 52px; }
+}
+</style>
+
+<div class="rotate" id="rotate">
+  <div>
+    <svg viewBox="0 0 48 48" aria-hidden="true"><rect x="17" y="5" width="14" height="26" rx="3"/><path d="M8 34a17 17 0 0 0 30 6"/><path d="M38 33v7h-7"/></svg>
+    <p class="big">Поверни телефон</p>
+    <p>Задачник работает в альбомной ориентации: карта слева, приказы справа.</p>
+  </div>
+</div>
+<div class="top">
+  <h1>Тактический задачник</h1>
+  <select class="packsel" id="packSel" aria-label="Пак задач"></select>
+  <nav class="tabs" id="tabs" aria-label="Задачи"></nav>
+</div>
+<main class="layout">
+  <section>
+    <div class="board" id="board">
+      <canvas id="cv" aria-label="Карта позиции"></canvas>
+      <button class="ai-toggle relief-toggle" id="reliefToggle" type="button" aria-pressed="true" title="Пометки рельефа: холмы, лес, джунгли, болото и бонус защиты">▲</button>
+      <button class="ai-toggle alt-toggle" id="altToggle" type="button" aria-pressed="false" title="Второй вариант решения: начать с исходной позиции, первое решение сохранится" hidden>2</button>
+      <button class="ai-toggle threat-toggle" id="threatToggle" type="button" aria-pressed="false" title="Карта угроз: сколько урона прилетит в ход противника">!</button>
+      <div class="summary" id="summary" hidden></div>
+      <button class="ai-toggle" id="aiToggle" type="button" aria-pressed="false" title="Показать ход нашего ИИ (только просмотр, твой ход сохранится)">?</button>
+      <div class="zoom-note" id="zoomNote" hidden></div>
+      <div class="tip" id="tip" hidden></div>
+      <div class="duel" id="duel" hidden></div>
+      <button class="btn primary fab" id="nextBtn" type="button" hidden>Следующий отряд</button>
+      <div class="unitbar" id="unitbar" hidden>
+        <div class="ub-acts">
+          <button class="ub-icon" id="ubFire" type="button" aria-pressed="false" title="Куда может ударить (клавиша B)" aria-label="Куда может ударить"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="2.5"/><path d="M12 1.5v4M12 18.5v4M1.5 12h4M18.5 12h4"/></svg></button>
+          <button class="ub-icon" id="ubHeal" type="button" title="Лечиться: укрепиться до излечения" aria-label="Лечиться"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+          <button class="ub-icon" id="ubFortify" type="button" title="Укрепиться" aria-label="Укрепиться"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.6-3 8-7 10-4-2-7-5.4-7-10V6z"/></svg></button>
+          <button class="ub-icon" id="ubStand" type="button" title="Стоять: пропустить ход" aria-label="Стоять"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10M7 20h10M8 4c0 4.5 8 5 8 8s-8 3.5-8 8M16 4c0 4.5-8 5-8 8s8 3.5 8 8"/></svg></button>
+          <button class="ub-icon" id="ubWake" type="button" title="Активировать: отменить приказ (лечиться, укрепиться, стоять, неважно)" aria-label="Активировать" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="7"/><path d="M12 9.5V13l2.5 2M4.5 5.5l2.5-2M19.5 5.5l-2.5-2M7.5 19.5 6 21M16.5 19.5 18 21"/></svg></button>
+          <button class="ub-icon" id="ubPillage" type="button" title="Грабить улучшение или дорогу на этой клетке" aria-label="Грабить" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c1 3 4 4.5 4 8.5a4 4 0 0 1-8 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 0-7.5zM5 21h14"/></svg></button>
+          <button class="ub-icon" id="ubFree" type="button" title="Неважно: для тактики юнит не важен, ИИ может отправить его куда угодно" aria-label="Неважно"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="11" width="12" height="9" rx="1.5"/><path d="M9 11V7.5a3 3 0 0 1 5.8-1.1"/></svg></button>
+        </div>
+        <div class="ub-body" id="ubBody">
+          <div class="ub-name" id="ubName"></div>
+          <div class="ub-info" id="ubInfo"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+  <aside>
+    <div class="card">
+      <details class="spoiler" id="spoiler">
+        <summary><h2 id="title">Загрузка…</h2></summary>
+        <dl class="facts" id="facts"></dl>
+        <p class="check" id="check"></p>
+      </details>
+    </div>
+    <div class="card" id="mineCard">
+      <details class="spoiler" id="unitsSpoiler">
+      <summary><h2>Твои юниты</h2></summary>
+      <div class="units" id="units"></div>
+      <p class="note" id="selnote">Выбери юнита на карте или в списке.</p>
+      <div class="row">
+        <button class="btn" id="holdStand" type="button" disabled>Стоять</button>
+        <button class="btn" id="holdFortify" type="button" disabled>Укрепиться</button>
+        <button class="btn" id="holdHeal" type="button" disabled>Укрепиться до излечения</button>
+        <button class="btn" id="holdFree" type="button" disabled title="Для тактики этот юнит не важен: ИИ может отправить его куда угодно">Неважно</button>
+        <button class="btn" id="holdWake" type="button" hidden title="Отменить приказ: юнит снова может ходить">Активировать</button>
+        <button class="btn" id="holdPillage" type="button" hidden title="Грабить улучшение или дорогу на этой клетке">Грабить</button>
+      </div>
+      </details>
+    </div>
+    <div class="card" id="planCard">
+      <h2>Твой ход</h2>
+      <ol class="plan" id="plan"></ol>
+      <p class="empty" id="planEmpty">Пока ни одного действия.</p>
+      <label for="comment" class="note">Общая мысль по позиции</label>
+      <textarea id="comment" placeholder="Что здесь главное и почему"></textarea>
+      <div class="row">
+        <button class="btn" id="undo" type="button">Отменить</button>
+        <button class="btn" id="reset" type="button">Сбросить</button>
+        <button class="btn primary" id="save" type="button">Сохранить ответ</button>
+      </div>
+      <p class="status" id="status"></p>
+    </div>
+    <div class="card" id="aiCard" hidden>
+      <h2>Ход нашего ИИ</h2>
+      <ol class="ai" id="aiList"></ol>
+      <dl class="facts" id="model"></dl>
+    </div>
+  </aside>
+</main>
+
+<script>
+(function () {
+  const SQ3 = Math.sqrt(3);
+  const PAD = 18;
+  const UNIT_RU = {
+    WARRIOR: 'Воин', SPEARMAN: 'Копейщик', PIKEMAN: 'Пикинёр', ARCHER: 'Лучник', COMPOSITE_BOWMAN: 'Составной лучник',
+    CROSSBOWMAN: 'Арбалетчик', HORSEMAN: 'Всадник', KNIGHT: 'Рыцарь', CHARIOT_ARCHER: 'Колесничий лучник', CATAPULT: 'Катапульта',
+    TREBUCHET: 'Требушет', SWORDSMAN: 'Мечник', LONGSWORDSMAN: 'Длинный мечник', HUN_HORSE_ARCHER: 'Конный лучник гуннов',
+    HUN_BATTERING_RAM: 'Таран гуннов', WORKER: 'Рабочий', SETTLER: 'Поселенец', CARAVAN: 'Караван', CARGO_SHIP: 'Грузовое судно',
+    WORK_BOAT: 'Рабочая лодка', TRIREME: 'Трирема', GALLEASS: 'Галеас', SCOUT: 'Разведчик', KOREAN_HWACHA: 'Хвачха',
+    SIAMESE_WARELEPHANT: 'Нареаун', MUSKETMAN: 'Мушкетёр', CANNON: 'Пушка', LANCER: 'Улан', GREAT_GENERAL: 'Великий полководец',
+    MISSIONARY: 'Миссионер', POLISH_WINGED_HUSSAR: 'Крылатый гусар', CAVALRY: 'Кавалерия', RIFLEMAN: 'Стрелок', ARTILLERY: 'Артиллерия',
+    GALLEON: 'Галеон', FRIGATE: 'Фрегат', CARAVEL: 'Каравелла', EXPLORER: 'Исследователь'
+  };
+  const TERRAIN_RU = { TERRAIN_GRASS: 'луг', TERRAIN_PLAINS: 'равнина', TERRAIN_DESERT: 'пустыня', TERRAIN_TUNDRA: 'тундра', TERRAIN_SNOW: 'снег', TERRAIN_COAST: 'побережье', TERRAIN_OCEAN: 'океан' };
+  const FEATURE_RU = { FEATURE_FOREST: 'лес', FEATURE_JUNGLE: 'джунгли', FEATURE_MARSH: 'болото', FEATURE_FLOOD_PLAINS: 'пойма', FEATURE_OASIS: 'оазис', FEATURE_ICE: 'лёд', FEATURE_ATOLL: 'атолл', FEATURE_FALLOUT: 'заражение' };
+  const AI_RU = { 'ranged': 'выстрел', 'melee': 'атака', 'city strike': 'выстрел города', 'place melee': 'встаёт', 'place ranged': 'встаёт', 'march': 'марш', 'retreat': 'отход раненого', 'garrison': 'в гарнизон', 'camp': 'лагерь', 'make room': 'освобождает клетку для взятия', 'last strike': 'последний удар', 'place general': 'ставит полководца', 'capture plan': 'план взятия' };
+
+  const el = id => document.getElementById(id);
+  const cv = el('cv');
+  const ctx = cv.getContext('2d');
+  const st = { style: 'normal', tex: null, terrain: null, atlas: null, img: null, index: [], pz: null, g: null, plan: [], sel: null, view: 'mine', db: null, answers: {}, tint: new Map(), r: 30, centers: [], cache: null };
+
+  const gameName = (kind, type) => (st.names && st.names[kind] && st.names[kind][type]) || null;
+  const unitName = type => { const g = gameName('unit', type); if (g) return g; const k0 = String(type || '').replace(/^UNIT_/, ''); if (/^BARBARIAN_/.test(k0)) return unitName('UNIT_' + k0.replace(/^BARBARIAN_/, '')); return UNIT_RU[k0] || k0.toLowerCase().replace(/_/g, ' '); };
+  const rgb = (c, a) => 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + (a == null ? 1 : a) + ')';
+  const key = (x, y) => x + ',' + y;
+
+  async function loadImage(src) { const img = new Image(); img.src = src; await img.decode(); return img; }
+  function sprite(name) { return st.atlas.rects[name] || null; }
+  function drawSprite(name, x, y, w, h, alpha) {
+    const r = sprite(name);
+    if (!r) return;
+    if (alpha != null) ctx.globalAlpha = alpha;
+    ctx.drawImage(st.img, r[0], r[1], r[2], r[3], x, y, w, h);
+    ctx.globalAlpha = 1;
+  }
+  function tinted(name, c1, c2) {
+    const k = name + '|' + c1 + '|' + c2;
+    if (st.tint.has(k)) return st.tint.get(k);
+    const r = sprite(name);
+    if (!r) return null;
+    const c = document.createElement('canvas');
+    c.width = r[2]; c.height = r[3];
+    const cx = c.getContext('2d');
+    cx.drawImage(st.img, r[0], r[1], r[2], r[3], 0, 0, r[2], r[3]);
+    const d = cx.getImageData(0, 0, r[2], r[3]);
+    const a = d.data;
+    for (let i = 0; i < a.length; i += 4) {
+      const R = a[i], G = a[i + 1], sum = R + G;
+      if (sum < 6) continue;
+      const k2 = Math.max(R, G) / 255, wr = R / sum, wg = G / sum;
+      a[i] = (c2[0] * wr + c1[0] * wg) * k2;
+      a[i + 1] = (c2[1] * wr + c1[1] * wg) * k2;
+      a[i + 2] = (c2[2] * wr + c1[2] * wg) * k2;
+    }
+    cx.putImageData(d, 0, 0);
+    st.tint.set(k, c);
+    return c;
+  }
+
+  /* ---------- geometry ---------- */
+  function uniqueIds(pz) {
+    const s = pz.snapshot;
+    if (s.uniqueIds) return;
+    s.units.forEach((u, i) => { if (u.owner !== s.player) { u.engineId = u.id; u.id = -(i + 1); } });
+    s.uniqueIds = true;
+  }
+  function buildGeo(pz) {
+    uniqueIds(pz);
+    const s = pz.snapshot, W = s.width, tx = s.target[0];
+    const un = x => { if (!s.wrapx) return x; const d = x - tx; return d > W / 2 ? x - W : d < -W / 2 ? x + W : x; };
+    const plots = new Map(), list = [];
+    s.plots.forEach((p, i) => {
+      const o = { i, x: p[0], y: p[1], ux: un(p[0]), ter: p[2], feat: p[3], hills: p[4], mtn: p[5], riv: p[6], route: p[7], imp: p[8], owner: p[9], vis: p[10], rev: p.length > 11 ? p[11] : 1, stat: p.length > 12 ? p[12] : p[10], pil: p.length > 13 ? p[13] : 0 };
+      plots.set(key(o.x, o.y), o);
+      list.push(o);
+    });
+    let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
+    for (const p of list) { minX = Math.min(minX, p.ux); maxX = Math.max(maxX, p.ux); minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y); }
+    return { s, plots, list, un, minX, maxX, minY, maxY, W };
+  }
+  function center(x, y) {
+    const g = st.g, r = st.r, w = SQ3 * r;
+    return [PAD + (g.un(x) - g.minX + ((y & 1) ? 0.5 : 0) + 0.5) * w, PAD + (g.maxY - y) * 1.5 * r + r];
+  }
+  function corner(cx, cy, i, r) { const a = (60 * i - 90) * Math.PI / 180; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; }
+  function hexPath(cx, cy, r) {
+    ctx.beginPath();
+    for (let i = 0; i < 6; i++) { const p = corner(cx, cy, i, r); if (i) ctx.lineTo(p[0], p[1]); else ctx.moveTo(p[0], p[1]); }
+    ctx.closePath();
+  }
+  function neighbor(x, y, d) {
+    const g = st.g, odd = y & 1;
+    let nx = x, ny = y;
+    if (d === 0) { nx = x + (odd ? 1 : 0); ny = y + 1; }
+    else if (d === 1) nx = x + 1;
+    else if (d === 2) { nx = x + (odd ? 1 : 0); ny = y - 1; }
+    else if (d === 3) { nx = x - (odd ? 0 : 1); ny = y - 1; }
+    else if (d === 4) nx = x - 1;
+    else { nx = x - (odd ? 0 : 1); ny = y + 1; }
+    if (g.s.wrapx) nx = (nx + g.W) % g.W;
+    return g.plots.get(key(nx, ny)) || null;
+  }
+  function hexDistance(x1, y1, x2, y2) {
+    const g = st.g;
+    const hx1 = g.un(x1) - (y1 >> 1), hx2 = g.un(x2) - (y2 >> 1);
+    const dx = hx2 - hx1, dy = y2 - y1;
+    return (dx >= 0) === (dy >= 0) ? Math.abs(dx) + Math.abs(dy) : Math.max(Math.abs(dx), Math.abs(dy));
+  }
+  function adjacent(a, b) { for (let d = 0; d < 6; d++) { const n = neighbor(a.x, a.y, d); if (n && n.x === b.x && n.y === b.y) return true; } return false; }
+
+  /* ---------- rules ---------- */
+  const S = () => st.pz.snapshot;
+  const player = id => S().players.find(p => p.id === id) || { c1: [40, 40, 40], c2: [200, 200, 200], civ: '', war: 0 };
+  const atWar = owner => owner !== S().player && !!player(owner).war;
+  const ours = u => u.owner === S().player;
+  const opt = id => S().options.find(o => o.id === id) || null;
+  const unitById = id => S().units.find(u => u.id === id);
+  function teamEmbarks() {
+    const s = S();
+    if (s.teamEmbark != null) return s.teamEmbark;
+    const wet = p => p && /COAST|OCEAN/.test(p.ter);
+    s.teamEmbark = s.units.some(u => ours(u) && !u.sea && u.embarked) || s.options.some(o => {
+      const u = unitById(o.id);
+      return u && !u.sea && !o.synth && o.move && o.move.some((codes, i) => codes && codes.some((c, d) => c >= 0 && wet(neighbor(st.g.list[i].x, st.g.list[i].y, d))));
+    });
+    return s.teamEmbark;
+  }
+  function embarkBlocked(u, state) {
+    const o = u ? opt(u.id) : null;
+    if (!o || !o.move || o.synth || u.sea || u.embarked || state.dead.has(u.id) || state.attacked.has(u.id) || state.moves.get(u.id) <= 0) return [];
+    const pos = state.pos.get(u.id), home = st.g.plots.get(key(pos[0], pos[1]));
+    const codes = home ? o.move[home.i] : null;
+    if (!codes) return [];
+    const out = [];
+    for (let d = 0; d < 6; d++) {
+      const n = neighbor(home.x, home.y, d);
+      if (!n || !/COAST|OCEAN/.test(n.ter) || codes[d] >= 0 || !(n.rev || plotVisible(state, n.x, n.y)) || anyEnemyAt(state, n.x, n.y) || foreignCityAt(state, n.x, n.y)) continue;
+      out.push({ x: n.x, y: n.y, why: teamEmbarks() ? 'у этого отряда нет повышения «Погрузка на борт»' : 'нет технологии «Оптика», погрузки на борт ещё нет' });
+    }
+    return out;
+  }
+  function seaOptions() {
+    const s = S(), terr = (s.options.find(o => o.terr) || {}).terr || '';
+    const water = p => p && /COAST|OCEAN/.test(p.ter) && !p.mtn && p.feat !== 'FEATURE_ICE';
+    for (const u of s.units) {
+      if (!ours(u) || !u.sea || u.civilian || opt(u.id)) continue;
+      const move = st.g.list.map(p => [0, 1, 2, 3, 4, 5].map(d => water(neighbor(p.x, p.y, d)) ? s.rules.moveDenom : -1));
+      s.options.push({ id: u.id, synth: 1, fortgain: 0, gg: 0, ggnow: 0, general: 0, spots: [], strikes: [], move, terr, sight: null, fight: [], danger: null, dangerfort: [] });
+    }
+  }
+
+  function initialState() {
+    const s = S();
+    const st0 = { pos: new Map(), hp: new Map(), moves: new Map(), dead: new Set(), attacked: new Set(), held: new Set(), holdKind: new Map(), acted: new Set(), cityHp: new Map(), cityOwner: new Map(), hurt: new Set(), cityStruck: new Set(), pillaged: new Set() };
+    for (const u of s.units) { st0.pos.set(u.id, [u.x, u.y]); st0.hp.set(u.id, u.hp); st0.moves.set(u.id, u.moves); }
+    for (const c of s.cities) { st0.cityHp.set(key(c.x, c.y), c.hp); st0.cityOwner.set(key(c.x, c.y), c.owner); }
+    return st0;
+  }
+  function apply(state, a) {
+    state.vis = null;
+    if (a.t === 'pillage') {
+      const pu = unitById(a.unit), pl = st.g.plots.get(key(a.at[0], a.at[1]));
+      if (!pu || !pl) return;
+      state.pillaged.add(pl.i); state.acted.add(pu.id);
+      if (!pu.fpm) state.moves.set(pu.id, Math.max(0, state.moves.get(pu.id) - S().rules.moveDenom));
+      state.hp.set(pu.id, Math.min(pu.maxhp || 100, state.hp.get(pu.id) + (a.heal || 0)));
+      return;
+    }
+    if (a.t === 'citystrike') {
+      state.cityStruck.add(key(a.city[0], a.city[1]));
+      const e = enemyAt(state, a.target[0], a.target[1]);
+      if (e) { state.hp.set(e.id, state.hp.get(e.id) - a.dealt); state.hurt.add(e.id); if (state.hp.get(e.id) <= 0) state.dead.add(e.id); }
+      return;
+    }
+    const u = unitById(a.unit);
+    if (a.t === 'swap') {
+      const o = unitById(a.other);
+      state.acted.add(u.id); state.acted.add(o.id);
+      state.pos.set(u.id, a.to.slice()); state.moves.set(u.id, a.movesLeft);
+      state.pos.set(o.id, a.from.slice()); state.moves.set(o.id, a.otherLeft);
+    }
+    else if (a.t === 'move') {
+      state.acted.add(u.id);
+      state.pos.set(u.id, a.to.slice());
+      state.moves.set(u.id, a.movesLeft);
+      if (!u.civilian) for (const e of S().units) if (!ours(e) && e.civilian && atWar(e.owner) && capturable(e) && !state.dead.has(e.id) && state.pos.get(e.id)[0] === a.to[0] && state.pos.get(e.id)[1] === a.to[1]) state.dead.add(e.id);
+    }
+    else if (a.t === 'hold') { state.held.add(u.id); state.holdKind.set(u.id, a.kind || 'stand'); state.moves.set(u.id, 0); }
+    else if (a.t === 'attack') {
+      state.attacked.add(u.id);
+      state.acted.add(u.id);
+      state.moves.set(u.id, u.mal ? Math.max(0, state.moves.get(u.id) - S().rules.moveDenom) : 0);
+      state.hp.set(u.id, state.hp.get(u.id) - (a.taken || 0));
+      if (state.hp.get(u.id) <= 0) state.dead.add(u.id);
+      const k = key(a.target[0], a.target[1]);
+      if (state.cityOwner.has(k) && atWar(state.cityOwner.get(k))) {
+        if (a.capture) {
+          state.cityOwner.set(k, S().player);
+          state.pos.set(u.id, a.target.slice());
+          for (const e of S().units) if (!ours(e) && !state.dead.has(e.id) && state.pos.get(e.id)[0] === a.target[0] && state.pos.get(e.id)[1] === a.target[1]) state.dead.add(e.id);
+        } else state.cityHp.set(k, Math.max(1, state.cityHp.get(k) - a.dealt));
+      } else {
+        const e = enemyAt(state, a.target[0], a.target[1]);
+        if (e) {
+          state.hp.set(e.id, state.hp.get(e.id) - a.dealt);
+          state.hurt.add(e.id);
+          if (state.hp.get(e.id) <= 0) {
+            state.dead.add(e.id);
+            if (!u.ranged && !state.dead.has(u.id)) state.pos.set(u.id, a.target.slice());
+          }
+        }
+      }
+    }
+  }
+  function dangerList(u, state, x, y) {
+    const o = opt(u.id);
+    if (!o || !o.danger) return null;
+    const k = key(x, y);
+    if (state.cityOwner.get(k) === S().player) return [];
+    const pos = state.pos.get(u.id);
+    const hold = state.holdKind.get(u.id);
+    const fort = pos[0] === x && pos[1] === y && x === u.x && y === u.y && (hold === 'fortify' || hold === 'heal') && !state.acted.has(u.id) && o.fortgain > 0;
+    let entries = [];
+    if (fort) entries = o.dangerfort || [];
+    else { const d = o.danger.find(e => e[0] === x && e[1] === y); entries = d ? d[2] : []; }
+    const gOn = ggAt(u, state, x, y) > 0;
+    const out = [];
+    for (const e of entries) {
+      const [kind, a, b] = e;
+      const dmg = e.length > 4 ? (gOn ? e[4] : e[3]) : e[3];
+      if (kind === 0) {
+        const ck = key(a, b);
+        if (!state.cityOwner.has(ck) || !atWar(state.cityOwner.get(ck))) continue;
+        const c = S().cities.find(q => q.x === a && q.y === b);
+        out.push({ city: true, name: 'город ' + (c ? c.name : a + ':' + b), dmg, from: [a, b] });
+      } else {
+        const e = S().units.find(q => q.owner === a && (q.engineId != null ? q.engineId === b : q.id === b));
+        if (!e || state.dead.has(e.id)) continue;
+        out.push({ city: false, name: unitName(e.type) + ' ' + state.pos.get(e.id).join(':'), dmg, hurt: state.hurt.has(e.id), from: state.pos.get(e.id).slice() });
+      }
+    }
+    return out;
+  }
+  function danger(u, state, x, y) {
+    const list = dangerList(u, state, x, y);
+    if (!list) return null;
+    const hp = state.hp.get(u.id);
+    const units = list.filter(d => !d.city).reduce((a, d) => a + d.dmg, 0);
+    const city = list.filter(d => d.city).reduce((a, d) => Math.max(a, d.dmg), 0);
+    return { list, hp, units, city, total: units + city, dies: units >= hp ? 'units' : units + city >= hp ? 'city' : '' };
+  }
+  function dangerText(u, state, x, y) {
+    const d = danger(u, state, x, y);
+    if (!d) return [];
+    if (!d.list.length) return ['В ход противника: сюда никто не достаёт'];
+    const parts = d.list.map(q => q.name + ' -' + q.dmg + (q.city ? ' (стреляет раз за ход, выберет одну цель)' : '') + (q.hurt ? ' (ранен, ударит слабее)' : ''));
+    const verdict = d.dies === 'units' ? 'погибнет и без города' : d.dies === 'city' ? 'погибнет, если город выстрелит в него' : 'переживёт';
+    const lines = ['В ход противника: ' + parts.join('; '), 'Итого до -' + d.total + ' из ' + d.hp + ' HP: ' + verdict];
+    const o = opt(u.id), pos = state.pos.get(u.id);
+    const hold = state.holdKind.get(u.id);
+    if (o && o.fortgain > 0 && x === u.x && y === u.y && pos[0] === x && pos[1] === y && !state.acted.has(u.id) && hold !== 'fortify' && hold !== 'heal') {
+      const f = dangerFortified(u, state);
+      if (f) lines.push('Если укрепиться (+' + o.fortgain + '% защиты сразу): до -' + f.total + ', ' + (f.dies === 'units' ? 'всё равно погибнет' : f.dies === 'city' ? 'погибнет, если город выстрелит в него' : 'переживёт'));
+    } else if (o && o.fortgain === 0 && !u.fort && u.moves === u.maxmoves && !state.acted.has(u.id)) lines.push('Укрепление этому юниту защиты не прибавит');
+    return lines;
+  }
+  function dangerFortified(u, state) {
+    const c = { pos: state.pos, hp: state.hp, holdKind: new Map(state.holdKind), acted: state.acted, cityOwner: state.cityOwner, dead: state.dead, hurt: state.hurt, vis: state.vis };
+    c.holdKind.set(u.id, 'fortify');
+    return danger(u, c, u.x, u.y);
+  }
+  function stateAfter(plan) { const s0 = initialState(); for (const a of plan) apply(s0, a); return s0; }
+
+  function enemyAt(state, x, y) {
+    return S().units.find(e => !ours(e) && !e.civilian && !state.dead.has(e.id) && state.pos.get(e.id)[0] === x && state.pos.get(e.id)[1] === y && known(state, e)) || null;
+  }
+  function anyEnemyAt(state, x, y) {
+    return S().units.find(e => !ours(e) && !state.dead.has(e.id) && state.pos.get(e.id)[0] === x && state.pos.get(e.id)[1] === y && known(state, e)) || null;
+  }
+  function enemyCityAt(state, x, y) {
+    const k = key(x, y);
+    return state.cityOwner.has(k) && atWar(state.cityOwner.get(k));
+  }
+  function foreignCityAt(state, x, y) {
+    const k = key(x, y);
+    return state.cityOwner.has(k) && state.cityOwner.get(k) !== S().player;
+  }
+  function sightOf(id) {
+    const o = opt(id);
+    if (!o || !o.sight) return null;
+    if (!o.sightMap) {
+      o.sightMap = new Map();
+      for (const [i, hex] of o.sight) {
+        const bits = new Uint8Array(hex.length / 2);
+        for (let b = 0; b < bits.length; b++) bits[b] = parseInt(hex.substr(b * 2, 2), 16);
+        o.sightMap.set(i, bits);
+      }
+    }
+    return o.sightMap;
+  }
+  function visibleSet(state) {
+    if (state.vis) return state.vis;
+    const vis = new Set();
+    for (const p of st.g.list) if (p.stat) vis.add(p.i);
+    for (const u of S().units) {
+      if (!ours(u) || state.dead.has(u.id)) continue;
+      const map = sightOf(u.id);
+      if (!map) continue;
+      const pos = state.pos.get(u.id);
+      const at = st.g.plots.get(key(pos[0], pos[1]));
+      const bits = at ? map.get(at.i) : null;
+      if (!bits) {
+        if (at) { vis.add(at.i); for (let d = 0; d < 6; d++) { const n = neighbor(at.x, at.y, d); if (n) vis.add(n.i); } }
+        continue;
+      }
+      for (let i = 0; i < st.g.list.length; i++) if (bits[i >> 3] & (1 << (i & 7))) vis.add(i);
+    }
+    state.vis = vis;
+    return vis;
+  }
+  function plotVisible(state, x, y) {
+    const p = st.g.plots.get(key(x, y));
+    return !!p && visibleSet(state).has(p.i);
+  }
+  function known(state, e) {
+    if (ours(e)) return true;
+    const pos = state.pos.get(e.id);
+    return plotVisible(state, pos[0], pos[1]);
+  }
+  function foreignCombatAt(state, x, y) {
+    return S().units.some(e => !ours(e) && !e.civilian && !state.dead.has(e.id) && state.pos.get(e.id)[0] === x && state.pos.get(e.id)[1] === y && known(state, e));
+  }
+  const OCEAN_BLOCKED = /^UNIT_(TRIREME|GALLEY|BYZANTINE_DROMON|CARTHAGINIAN_QUINQUEREME|GALLEASS|VENETIAN_GALLEASS)$/;
+  function warCombatAt(state, x, y) {
+    return S().units.some(e => !ours(e) && !e.civilian && atWar(e.owner) && !state.dead.has(e.id) && state.pos.get(e.id)[0] === x && state.pos.get(e.id)[1] === y && known(state, e));
+  }
+  function neutralCivilianAt(state, x, y) {
+    return S().units.some(e => !ours(e) && e.civilian && !atWar(e.owner) && !state.dead.has(e.id) && state.pos.get(e.id)[0] === x && state.pos.get(e.id)[1] === y && known(state, e));
+  }
+  function ourCombatAt(state, x, y, except) {
+    const mover = except != null ? unitById(except) : null;
+    return S().units.some(o => ours(o) && !o.civilian && o.id !== except && (!mover || !!o.sea === !!mover.sea) && !state.dead.has(o.id) && state.pos.get(o.id)[0] === x && state.pos.get(o.id)[1] === y);
+  }
+  const capturable = e => /WORKER|SETTLER|CARAVAN|CARGO_SHIP|WORK_BOAT/.test(e.type);
+  function ownCivilianAt(state, x, y, except) {
+    return S().units.some(o => ours(o) && o.civilian && !/CARAVAN|CARGO_SHIP/.test(o.type) && o.id !== except && !state.dead.has(o.id) && state.pos.get(o.id)[0] === x && state.pos.get(o.id)[1] === y);
+  }
+  function foreignUnitAt(state, x, y) {
+    return S().units.some(e => !ours(e) && !state.dead.has(e.id) && state.pos.get(e.id)[0] === x && state.pos.get(e.id)[1] === y && known(state, e));
+  }
+  function blockingCivilianAt(state, x, y) {
+    return S().units.some(e => !ours(e) && e.civilian && (!atWar(e.owner) || !capturable(e)) && !state.dead.has(e.id) && state.pos.get(e.id)[0] === x && state.pos.get(e.id)[1] === y && known(state, e));
+  }
+
+  function zocSlowed(u, from, to, state) {
+    if (u.izoc || u.flat) return false;
+    const toEnemy = !!enemyAt(state, to.x, to.y);
+    for (let d = 0; d < 6; d++) {
+      const a = neighbor(from.x, from.y, d);
+      if (!a) continue;
+      if (enemyCityAt(state, a.x, a.y) && adjacent(a, to)) return true;
+      for (const e of S().units) {
+        if (ours(e) || e.civilian || state.dead.has(e.id) || !atWar(e.owner) || !known(state, e)) continue;
+        const p = state.pos.get(e.id);
+        if (p[0] !== a.x || p[1] !== a.y) continue;
+        if (!!e.sea !== !!u.sea && !(e.sea && !u.sea)) continue;
+        if (!u.sea && e.embarked) continue;
+        if (!toEnemy && adjacent(a, to)) return true;
+      }
+    }
+    return false;
+  }
+
+  function reach(u, state) {
+    const o = opt(u.id);
+    const best = new Map();
+    if (!o || !o.move) return best;
+    const startPos = state.pos.get(u.id);
+    const start = st.g.plots.get(key(startPos[0], startPos[1]));
+    if (!start) return best;
+    best.set(start.i, state.moves.get(u.id));
+    const prev = new Map();
+    best.prev = prev;
+    const queue = [start.i];
+    while (queue.length) {
+      let bi = 0;
+      for (let i = 1; i < queue.length; i++) if (best.get(queue[i]) > best.get(queue[bi])) bi = i;
+      const cur = queue.splice(bi, 1)[0];
+      const m = best.get(cur);
+      if (m <= 0) continue;
+      const from = st.g.list[cur];
+      const codes = o.move[cur];
+      if (!codes) continue;
+      for (let d = 0; d < 6; d++) {
+        let code = codes[d];
+        const to = neighbor(from.x, from.y, d);
+        if (!to) continue;
+        if (code < 0 && u.sea && state.cityOwner.get(key(to.x, to.y)) === S().player) code = S().rules.moveDenom;
+        if (code < 0) continue;
+        if ((to.mtn && !u.sea) || (to.ter === 'TERRAIN_OCEAN' && OCEAN_BLOCKED.test(u.type) && to.owner !== S().player) || warCombatAt(state, to.x, to.y) || enemyCityAt(state, to.x, to.y)) continue;
+        const left = (code >= 9999 || zocSlowed(u, from, to, state)) ? 0 : Math.max(0, m - code);
+        if (!best.has(to.i) || left > best.get(to.i)) { best.set(to.i, left); prev.set(to.i, cur); queue.push(to.i); }
+      }
+    }
+    return best;
+  }
+  function spots(u, state) {
+    const out = [];
+    const pos = state.pos.get(u.id);
+    const terr = (opt(u.id) || {}).terr || '';
+    const engineSpots = (opt(u.id) || {}).spots || [];
+    const engineOnly = u.civilian && !state.acted.has(u.id) && engineSpots.length ? new Set(engineSpots.map(q => key(q[0], q[1]))) : null;
+    const engineWater = engineSpots.some(q => { const pl = st.g.plots.get(key(q[0], q[1])); return pl && /COAST|OCEAN/.test(pl.ter); }) || !!u.embarked;
+    for (const [i, left] of reach(u, state)) {
+      const p = st.g.list[i];
+      if ((p.x === pos[0] && p.y === pos[1]) || terr[i] === '0' || foreignCityAt(state, p.x, p.y)) continue;
+      if (u.civilian ? (ownCivilianAt(state, p.x, p.y, u.id) || foreignUnitAt(state, p.x, p.y)) : (ourCombatAt(state, p.x, p.y, u.id) || foreignCombatAt(state, p.x, p.y) || blockingCivilianAt(state, p.x, p.y))) continue;
+      if (!u.sea && /COAST|OCEAN/.test(p.ter) && !engineWater) continue;
+      if (!u.sea && /COAST|OCEAN/.test(p.ter) && S().units.some(o => ours(o) && o.id !== u.id && !o.sea && !state.dead.has(o.id) && state.pos.get(o.id)[0] === p.x && state.pos.get(o.id)[1] === p.y)) continue;
+      if (u.civilian && engineOnly && !engineOnly.has(key(p.x, p.y))) continue;
+      out.push({ x: p.x, y: p.y, left });
+    }
+    return out;
+  }
+
+  function combatDamage(s, o, dmg, wm, attackerIsCity, defenderIsCity) {
+    const R = S().rules;
+    const ratio = attackerIsCity ? R.maxHP : R.maxHP - Math.trunc(dmg * wm / 100);
+    let d = Math.trunc(R.minDmg * ratio / R.maxHP);
+    let roll = R.extraDmg - 1;
+    roll = Math.trunc(roll * ratio / R.maxHP);
+    roll = Math.trunc(roll / 2);
+    d += roll;
+    let f = s / o;
+    if (o > s) f = o / s;
+    f = (f + 3) / 4; f = Math.pow(f, 4); f = (f + 1) / 2;
+    if (o > s) f = 1 / f;
+    d = Math.trunc(d * f);
+    if (attackerIsCity) d = Math.trunc(d * R.cityAttackMod / 100);
+    if (defenderIsCity) d = Math.trunc(d * R.cityMeleeMod / 100);
+    d = Math.trunc(d / 100);
+    return d > 0 ? d : 1;
+  }
+  function rangedDamage(s, o, dmg, wm) {
+    const R = S().rules;
+    let ratio = R.maxHP - Math.trunc(dmg * wm / 100);
+    if (ratio < 0) ratio = 0;
+    let d = Math.trunc(R.rMinDmg * ratio / R.maxHP);
+    let roll = R.rExtraDmg - 1;
+    roll = Math.trunc(roll * ratio / R.maxHP);
+    roll = Math.trunc(roll / 2);
+    d += roll;
+    let f = o > 0 ? s / o : s;
+    if (o > s) f = o / s;
+    f = (f + 3) / 4; f = Math.pow(f, 4); f = (f + 1) / 2;
+    if (o > s) f = 1 / f;
+    d = Math.trunc(d * f);
+    d = Math.trunc(d / 100);
+    return Math.max(1, d);
+  }
+  function flankTerm(count, flankMod) {
+    if (count <= 0) return 0;
+    let t = S().rules.flankBonus * count;
+    if (flankMod > 0) t = Math.trunc(t * (100 + flankMod) / 100);
+    return t;
+  }
+
+  const GENERAL_RANGE = 2;
+  const isGeneral = u => !!(opt(u.id) || {}).general;
+  function ggAt(u, state, x, y) {
+    const o = opt(u.id);
+    if (!o || !o.gg || o.general) return 0;
+    for (const g of S().units) {
+      if (!ours(g) || !isGeneral(g) || state.dead.has(g.id) || !!g.sea !== !!u.sea) continue;
+      const q = state.pos.get(g.id);
+      if (hexDistance(q[0], q[1], x, y) <= GENERAL_RANGE) return o.gg;
+    }
+    return 0;
+  }
+  function strike(u, state, entry) {
+    const [fx, fy, tx, ty, attRaw, def, flankNow] = entry;
+    const gg = ggAt(u, state, fx, fy);
+    const att0 = attRaw + (u.ranged ? u.rstr : u.str) * gg;
+    const R = S().rules;
+    const k = key(tx, ty);
+    const isCity = state.cityOwner.has(k);
+    const dmg = R.maxHP - state.hp.get(u.id);
+    if (u.ranged) {
+      if (isCity) {
+        const raw = rangedDamage(att0, def, dmg, u.wm);
+        const left = state.cityHp.get(k);
+        return { dealt: Math.max(0, Math.min(raw, left - 1)), taken: 0, capture: false, att: att0, def, gg, flank: 0, floor: raw > left - 1 };
+      }
+      const e = enemyAt(state, tx, ty) || anyEnemyAt(state, tx, ty);
+      if (!e) return null;
+      if (def < 0) return { dealt: R.nonCombatRanged, taken: 0, capture: false, att: att0, def: 0, gg, flank: 0 };
+      return { dealt: rangedDamage(att0, def, dmg, u.wm), taken: 0, capture: false, att: att0, def, gg, flank: 0 };
+    }
+    if (isCity) {
+      const left = state.cityHp.get(k);
+      const city = S().cities.find(c => c.x === tx && c.y === ty);
+      const cityDmg = city.maxhp - left;
+      const dealt = combatDamage(att0, def, dmg, u.wm, false, true);
+      let taken = combatDamage(def, att0, cityDmg, 0, true, false);
+      const capture = !u.nocap && dealt >= left;
+      if (dealt + cityDmg >= city.maxhp && taken + dmg >= R.maxHP) taken = R.maxHP - dmg - 1;
+      return { dealt, taken, capture, att: att0, def, gg, flank: 0 };
+    }
+    const e = enemyAt(state, tx, ty);
+    if (!e) return null;
+    let att = att0;
+    const nowCount = S().units.filter(o => ours(o) && !o.civilian && o.id !== u.id && !state.dead.has(o.id) && adjacent(st.g.plots.get(key(tx, ty)), st.g.plots.get(key(state.pos.get(o.id)[0], state.pos.get(o.id)[1])) || { x: -99, y: -99 })).length;
+    att += u.str * (flankTerm(nowCount, u.flank) - flankTerm(flankNow, u.flank));
+    if (e.dmg === 0 && state.hp.get(e.id) < e.maxhp) att += u.str * u.aw;
+    att = Math.max(1, att);
+    const s0 = initialState();
+    const backers = (st0, x, y) => S().units.filter(o => !ours(o) && !o.civilian && o.id !== e.id && !st0.dead.has(o.id) && atWar(o.owner) && known(st0, o) && hexDistance(st0.pos.get(o.id)[0], st0.pos.get(o.id)[1], x, y) === 1).length;
+    const defNow = backers(state, fx, fy), defSnap = backers(s0, u.x, u.y);
+    const defUsed = Math.max(1, def + e.str * (flankTerm(defNow, e.flank) - flankTerm(defSnap, e.flank)));
+    let dealt = combatDamage(att, defUsed, dmg, u.wm, false, false);
+    const eDmg = R.maxHP - state.hp.get(e.id);
+    let taken = combatDamage(defUsed, att, eDmg, e.wm, false, false);
+    const attTotal = dealt + eDmg, defTotal = taken + dmg;
+    if (attTotal >= R.maxHP && defTotal >= R.maxHP) {
+      if (attTotal > defTotal) taken = R.maxHP - dmg - 1; else dealt = R.maxHP - eDmg - 1;
+    }
+    return { dealt, taken, capture: false, att, def: defUsed, gg, flank: flankTerm(nowCount, u.flank), defFlank: flankTerm(defNow, e.flank) };
+  }
+  function attacks(u, state) {
+    const o = opt(u.id);
+    if (!o || !o.fight || state.attacked.has(u.id) || state.moves.get(u.id) <= 0 || state.dead.has(u.id)) return [];
+    if (u.cao === undefined) return [];
+    const pos = state.pos.get(u.id);
+    const out = [];
+    for (const entry of o.fight) {
+      if (entry[0] !== pos[0] || entry[1] !== pos[1]) continue;
+      const tx = entry[2], ty = entry[3];
+      const isCity = state.cityOwner.has(key(tx, ty));
+      if (isCity && !atWar(state.cityOwner.get(key(tx, ty)))) continue;
+      if (!isCity && !anyEnemyAt(state, tx, ty)) continue;
+      if (u.cao && !isCity) continue;
+      if (u.ranged && !plotVisible(state, tx, ty)) continue;
+      const res = strike(u, state, entry);
+      if (res) out.push(Object.assign({ tx, ty }, res));
+    }
+    if (u.ranged) for (const e of fogShots(u, state, pos, o)) { const res = strike(u, state, e); if (res) out.push(Object.assign({ tx: e[2], ty: e[3], approx: true }, res)); }
+    return out;
+  }
+  function fogShots(u, state, pos, o) {
+    const out = [];
+    if (u.mustsetup && !(pos[0] === u.x && pos[1] === u.y && u.setup) && state.moves.get(u.id) <= S().rules.moveDenom) return out;
+    const map = sightOf(u.id), at = st.g.plots.get(key(pos[0], pos[1])), bits = map && at ? map.get(at.i) : null;
+    if (!bits) return out;
+    for (const c of S().cities) {
+      const k = key(c.x, c.y), p = st.g.plots.get(k);
+      if (!p || !atWar(state.cityOwner.get(k)) || hexDistance(pos[0], pos[1], c.x, c.y) > u.range || !plotVisible(state, c.x, c.y) || !(bits[p.i >> 3] & (1 << (p.i & 7)))) continue;
+      if (o.fight.some(e => e[2] === c.x && e[3] === c.y)) continue;
+      out.push([pos[0], pos[1], c.x, c.y, u.rstr * 100, c.strraw, 0]);
+    }
+    return out;
+  }
+
+  /* ---------- validation against the engine ---------- */
+  function validate() {
+    const s = S(), state = initialState();
+    let pathsOk = 0, pathsAll = 0, dmgOk = 0, dmgAll = 0;
+    const bad = [];
+    for (const o of s.options) {
+      const u = unitById(o.id);
+      if (!u || !o.move || o.synth) continue;
+      pathsAll++;
+      const radius = Math.min(4, Math.floor(u.moves / S().rules.moveDenom));
+      const rb = reach(u, state);
+      const civAt = i => S().units.some(e => !ours(e) && e.civilian && e.x === st.g.list[i].x && e.y === st.g.list[i].y);
+      const viaCivilian = k => { const t = st.g.plots.get(k); for (let i = rb.prev.get(t.i); i != null && rb.prev.has(i); i = rb.prev.get(i)) if (civAt(i)) return true; return false; };
+      const mine = new Set(spots(u, state).filter(p => hexDistance(u.x, u.y, p.x, p.y) <= radius && !viaCivilian(key(p.x, p.y))).map(p => key(p.x, p.y)));
+      const engine = new Set(o.spots.filter(p => !(p[0] === u.x && p[1] === u.y) && st.g.plots.has(key(p[0], p[1])) && !(rb.has(st.g.plots.get(key(p[0], p[1])).i) && viaCivilian(key(p[0], p[1])))).map(p => key(p[0], p[1])));
+      const comparable = k => { const pl = st.g.plots.get(k); return pl && pl.vis && !/BARBARIAN_CAMP/.test(pl.imp || '') && !(u.civilian && ourCombatAt(state, pl.x, pl.y, u.id)) && !S().units.some(e => !ours(e) && e.civilian && e.x === pl.x && e.y === pl.y); };
+      for (const k of [...mine]) if (!comparable(k)) mine.delete(k);
+      for (const k of [...engine]) if (!comparable(k)) engine.delete(k);
+      const same = mine.size === engine.size && [...mine].every(k => engine.has(k));
+      if (same) pathsOk++;
+      else bad.push(unitName(u.type) + ' ' + u.x + ':' + u.y + ': пути ' + [...mine].filter(k => !engine.has(k)).length + ' лишних (' + [...mine].filter(k => !engine.has(k)).join(' ') + '), ' + [...engine].filter(k => !mine.has(k)).length + ' не найдено (' + [...engine].filter(k => !mine.has(k)).join(' ') + ')');
+      for (const k of o.strikes) {
+        if (k[0] !== u.x || k[1] !== u.y) continue;
+        const entry = (o.fight || []).find(e => e[0] === k[0] && e[1] === k[1] && e[2] === k[2] && e[3] === k[3]);
+        if (!entry) continue;
+        dmgAll++;
+        const res = strike(u, state, entry);
+        if (res && res.dealt === k[4] && res.taken === k[5]) dmgOk++;
+        else bad.push(unitName(u.type) + ' по ' + k[2] + ':' + k[3] + ': страница ' + (res ? res.dealt + '/' + res.taken : 'нет') + ', движок ' + k[4] + '/' + k[5]);
+      }
+    }
+    const vis = visibleSet(state);
+    let visOk = 0;
+    for (const p of st.g.list) if (vis.has(p.i) === !!p.vis) visOk++; else bad.push('обзор ' + p.x + ':' + p.y + ': страница ' + (vis.has(p.i) ? 'видит' : 'не видит'));
+    const line = el('check');
+    line.textContent = 'Сверка с движком: пути ' + pathsOk + ' из ' + pathsAll + ', урон ' + dmgOk + ' из ' + dmgAll + ', обзор ' + visOk + ' из ' + st.g.list.length + ' клеток' + (bad.length ? '. ' + bad.slice(0, 3).join('; ') : '.');
+    line.className = 'check' + (bad.length ? ' bad' : '');
+    if (bad.length) console.warn('rules mismatch', bad);
+    return { pathsOk, pathsAll, dmgOk, dmgAll, visOk, visAll: st.g.list.length, bad };
+  }
+  window.civRulesCheck = pz => { st.pz = pz; st.g = buildGeo(pz); return validate(); };
+
+  /* ---------- drawing ---------- */
+  function resize() {
+    if (!st.g) return;
+    const g = st.g;
+    const box = el('board').clientWidth || 800;
+    const cols = g.maxX - g.minX + 1.5;
+    const rows = g.maxY - g.minY;
+    st.r = Math.max(18, Math.min(46, (box - 2 * PAD) / (cols * SQ3))) * (st.zoom || 1);
+    if (st.renderZoom && st.renderZoom !== (st.zoom || 1) && st.pan) { const k = (st.zoom || 1) / st.renderZoom; st.pan.x += PAD * (k - 1); st.pan.y += PAD * (k - 1); }
+    st.renderZoom = st.zoom || 1;
+    const w = Math.ceil(2 * PAD + cols * SQ3 * st.r);
+    const h = Math.ceil(2 * PAD + rows * 1.5 * st.r + 2 * st.r);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt((matchMedia('(pointer: coarse)').matches ? 16e6 : 1e9) / (w * h)));
+    st.dpr = dpr;
+    cv.width = Math.round(w * dpr);
+    cv.height = Math.round(h * dpr);
+    cv.style.width = w + 'px';
+    cv.style.height = h + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    st.cssW = w; st.cssH = h;
+    if (st.panFor !== st.pz.id) {
+      const [tx, ty] = center(S().target[0], S().target[1]);
+      st.pan = { x: el('board').clientWidth / 2 - tx, y: el('board').clientHeight / 2 - ty };
+      st.panFor = st.pz.id;
+    }
+    applyPan();
+    draw();
+  }
+
+  const TEX = { grass: 'tex/grass.jpg', plains: 'tex/plains.jpg', desert: 'tex/desert.jpg', tundra: 'tex/tundra.jpg', snow: 'tex/snow.jpg', marsh: 'tex/marsh.jpg', mountain: 'tex/mountain.jpg', peak: 'tex/peak.jpg', shallow: 'tex/shallow.jpg', oceanfloor: 'tex/oceanfloor.jpg', ice: 'tex/ice.jpg', forest: 'tex/forest.png', jungle: 'tex/jungle.png' };
+  async function loadTextures() {
+    const out = {};
+    await Promise.all(Object.entries(TEX).map(async ([k, src]) => { try { out[k] = await loadImage(src); } catch (e) { } }));
+    st.tex = out;
+    st.terrain = null;
+    if (st.g) draw();
+  }
+  const GROUND = [
+    { cls: 'ocean', tex: 'oceanfloor', span: 1.2, base: [20, 58, 92], texAlpha: .22 },
+    { cls: 'coast', tex: 'shallow', span: 3, base: [44, 118, 140], texAlpha: .3 },
+    { cls: 'ice', tex: 'ice', span: 2 },
+    { cls: 'desert', tex: 'desert', span: 4 },
+    { cls: 'flood', tex: 'desert', span: 4, over: [92, 124, 38, .32] },
+    { cls: 'tundra', tex: 'tundra', span: 4 },
+    { cls: 'plains', tex: 'plains', span: 4 },
+    { cls: 'grass', tex: 'grass', span: 4 },
+    { cls: 'marsh', tex: 'marsh', span: 3 },
+    { cls: 'snow', tex: 'snow', span: 4 },
+    { cls: 'mountain', tex: 'mountain', span: 2 }
+  ];
+  function groundClass(p) {
+    if (p.ter === 'TERRAIN_OCEAN') return 'ocean';
+    if (p.feat === 'FEATURE_ICE') return 'ice';
+    if (p.ter === 'TERRAIN_COAST') return 'coast';
+    if (p.mtn) return 'mountain';
+    if (p.feat === 'FEATURE_MARSH') return 'marsh';
+    if (p.feat === 'FEATURE_FLOOD_PLAINS') return 'flood';
+    return { TERRAIN_GRASS: 'grass', TERRAIN_PLAINS: 'plains', TERRAIN_DESERT: 'desert', TERRAIN_TUNDRA: 'tundra', TERRAIN_SNOW: 'snow' }[p.ter] || 'plains';
+  }
+  function canvasOf(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+  function hexOn(c, cx, cy, r) {
+    c.beginPath();
+    for (let i = 0; i < 6; i++) { const q = corner(cx, cy, i, r); if (i) c.lineTo(q[0], q[1]); else c.moveTo(q[0], q[1]); }
+    c.closePath();
+  }
+  function rnd(x, y, i) { const h = Math.sin(x * 127.1 + y * 311.7 + i * 74.7) * 43758.5453; return h - Math.floor(h); }
+  function spriteOn(c, name, x, y, w, h) { const q = sprite(name); if (q) c.drawImage(st.img, q[0], q[1], q[2], q[3], x, y, w, h); }
+  function drawHills(c, cx, cy, r, x, y) {
+    const mounds = [[-.34, .2, .44], [.32, .26, .4], [-.02, -.16, .5]];
+    mounds.forEach(([dx, dy, k], i) => {
+      const mx = cx + (dx + (rnd(x, y, i) - .5) * .08) * r, my = cy + dy * r, w = k * r, h = k * r * .62;
+      c.fillStyle = 'rgba(20,14,4,.22)';
+      c.beginPath(); c.ellipse(mx + w * .12, my + h * .08, w * 1.02, h * .3, 0, 0, Math.PI * 2); c.fill();
+      const gr = c.createLinearGradient(mx - w, my - h, mx + w, my + h * .2);
+      gr.addColorStop(0, 'rgba(255,246,210,.42)'); gr.addColorStop(.45, 'rgba(255,246,210,.06)'); gr.addColorStop(.6, 'rgba(30,20,6,.1)'); gr.addColorStop(1, 'rgba(30,20,6,.5)');
+      c.fillStyle = gr;
+      c.beginPath(); c.ellipse(mx, my, w, h, 0, Math.PI, Math.PI * 2); c.closePath(); c.fill();
+    });
+  }
+  function drawMountain(c, cx, cy, r, snow) {
+    const rock = st.tex.mountain ? c.createPattern(st.tex.mountain, 'repeat') : '#7d7a72';
+    const cap = st.tex.peak ? c.createPattern(st.tex.peak, 'repeat') : '#f2f4f6';
+    for (const pt of [rock, cap]) if (pt.setTransform) pt.setTransform(new DOMMatrix([r * 1.6 / 512, 0, 0, r * 1.6 / 512, 0, 0]));
+    const peaks = [[-.4, .36, .42, .62], [.38, .4, .4, .58], [-.02, .3, .56, .98]];
+    for (const [dx, by, hw, ht] of peaks) {
+      const bx = cx + dx * r, y0 = cy + by * r, ax = bx + hw * r * .08, ay = y0 - ht * r;
+      c.fillStyle = 'rgba(15,12,8,.3)';
+      c.beginPath(); c.ellipse(bx + hw * r * .15, y0, hw * r * 1.05, r * .1, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = rock;
+      c.beginPath(); c.moveTo(bx - hw * r, y0); c.lineTo(ax, ay); c.lineTo(bx + hw * r, y0); c.closePath(); c.fill();
+      c.fillStyle = 'rgba(255,250,235,.22)';
+      c.beginPath(); c.moveTo(bx - hw * r, y0); c.lineTo(ax, ay); c.lineTo(bx + hw * r * .05, y0); c.closePath(); c.fill();
+      c.fillStyle = 'rgba(10,8,6,.34)';
+      c.beginPath(); c.moveTo(bx + hw * r * .05, y0); c.lineTo(ax, ay); c.lineTo(bx + hw * r, y0); c.closePath(); c.fill();
+      const f = snow ? .55 : .32;
+      c.fillStyle = cap;
+      c.beginPath(); c.moveTo(ax, ay);
+      c.lineTo(ax + (bx + hw * r - ax) * f, ay + (y0 - ay) * f);
+      c.lineTo(ax + (bx + hw * r - ax) * f * .5, ay + (y0 - ay) * f * .78);
+      c.lineTo(ax + (bx - hw * r - ax) * f * .3, ay + (y0 - ay) * f * .9);
+      c.lineTo(ax + (bx - hw * r - ax) * f, ay + (y0 - ay) * f);
+      c.closePath(); c.fill();
+    }
+  }
+  const TREE_SPOTS = [[-.42, -.22], [.02, -.34], [.44, -.18], [-.52, .14], [-.08, .06], [.36, .16], [-.28, .44], [.16, .46], [.52, .44]];
+  function drawTrees(c, img, cx, cy, r, x, y, dense) {
+    if (!img) return;
+    const cell = img.width / 4;
+    const list = TREE_SPOTS.filter((_, i) => dense || i % 4 !== 3).map(([dx, dy], i) => [cx + (dx + (rnd(x, y, i) - .5) * .14) * r, cy + (dy + (rnd(x, y, i + 9) - .5) * .1) * r, Math.floor(rnd(x, y, i + 17) * 16), .52 + rnd(x, y, i + 23) * .18]);
+    list.sort((a, b) => a[1] - b[1]);
+    for (const [tx, ty, k, sz] of list) {
+      const w = sz * r, h = sz * r;
+      c.fillStyle = 'rgba(10,16,4,.32)';
+      c.beginPath(); c.ellipse(tx + w * .08, ty, w * .36, w * .12, 0, 0, Math.PI * 2); c.fill();
+      c.drawImage(img, (k % 4) * cell, Math.floor(k / 4) * cell, cell, cell, tx - w / 2, ty - h * .92, w, h);
+    }
+  }
+  function drawRoads(c, g, r) {
+    const cityAt = new Set(g.s.cities.map(q => key(q.x, q.y)));
+    const roadOn = q => q && (q.route > 0 || cityAt.has(key(q.x, q.y)));
+    const segs = [];
+    for (const p of g.list) {
+      if (!roadOn(p)) continue;
+      const [cx, cy] = center(p.x, p.y);
+      let any = false;
+      for (let d = 0; d < 6; d++) {
+        const n = neighbor(p.x, p.y, d);
+        if (!roadOn(n)) continue;
+        any = true;
+        const [nx, ny] = center(n.x, n.y);
+        segs.push([cx, cy, (cx + nx) / 2, (cy + ny) / 2]);
+      }
+      if (!any && !cityAt.has(key(p.x, p.y))) segs.push([cx - r * .25, cy + r * .1, cx + r * .25, cy - r * .1]);
+    }
+    c.lineCap = 'round';
+    for (const pass of [0, 1]) for (const [x1, y1, x2, y2] of segs) {
+      c.strokeStyle = pass ? '#a07a4c' : 'rgba(35,24,12,.55)';
+      c.lineWidth = Math.max(pass ? 2 : 4, r * (pass ? .09 : .15));
+      c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke();
+    }
+  }
+  function terrainLayer() {
+    const g = st.g, r = st.r, dpr = st.dpr || 1, W = cv.width, H = cv.height;
+    const id = st.pz.id + '|' + W + '|' + H + '|' + r;
+    if (st.terrain && st.terrain.id === id) return st.terrain.c;
+    st.layerC = st.layerC || [0, 1, 2].map(() => document.createElement('canvas'));
+    const [tc, mc, lc] = st.layerC;
+    for (const c of st.layerC) { c.width = W; c.height = H; }
+    const t = tc.getContext('2d'), m = mc.getContext('2d'), l = lc.getContext('2d');
+    const cls = new Map(g.list.map(p => [p.i, groundClass(p)]));
+    const pts = g.list.map(p => [p, center(p.x, p.y)]);
+    for (const layer of GROUND) {
+      const mine = pts.filter(([p]) => cls.get(p.i) === layer.cls);
+      if (!mine.length) continue;
+      m.setTransform(1, 0, 0, 1, 0, 0); m.clearRect(0, 0, W, H); m.setTransform(dpr, 0, 0, dpr, 0, 0);
+      for (const [, [cx, cy]] of mine) {
+        const gr = m.createRadialGradient(cx, cy, 0, cx, cy, r * 1.24);
+        gr.addColorStop(0, '#000'); gr.addColorStop(.62, '#000'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+        m.fillStyle = gr; m.fillRect(cx - r * 1.3, cy - r * 1.3, r * 2.6, r * 2.6);
+        hexOn(m, cx, cy, r * 1.01); m.fillStyle = '#000'; m.fill();
+      }
+      l.setTransform(1, 0, 0, 1, 0, 0); l.globalCompositeOperation = 'source-over'; l.globalAlpha = 1; l.clearRect(0, 0, W, H); l.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (layer.base) { l.fillStyle = rgb(layer.base); l.fillRect(0, 0, st.cssW, st.cssH); }
+      const img = st.tex[layer.tex];
+      if (img) {
+        const pat = l.createPattern(img, 'repeat'), k = layer.span * SQ3 * r / img.width;
+        pat.setTransform(new DOMMatrix([k, 0, 0, k, 0, 0]));
+        l.globalAlpha = layer.base ? layer.texAlpha : 1; l.fillStyle = pat; l.fillRect(0, 0, st.cssW, st.cssH); l.globalAlpha = 1;
+      }
+      if (layer.over) { l.fillStyle = rgb(layer.over, layer.over[3]); l.fillRect(0, 0, st.cssW, st.cssH); }
+      l.setTransform(1, 0, 0, 1, 0, 0); l.globalCompositeOperation = 'destination-in'; l.drawImage(mc, 0, 0); l.globalCompositeOperation = 'source-over';
+      t.drawImage(lc, 0, 0);
+    }
+    m.setTransform(1, 0, 0, 1, 0, 0); m.clearRect(0, 0, W, H); m.setTransform(dpr, 0, 0, dpr, 0, 0);
+    m.fillStyle = '#000';
+    for (const [, [cx, cy]] of pts) { hexOn(m, cx, cy, r * 1.01); m.fill(); }
+    t.globalCompositeOperation = 'destination-in'; t.drawImage(mc, 0, 0); t.globalCompositeOperation = 'source-over';
+    t.setTransform(dpr, 0, 0, dpr, 0, 0);
+    for (const [p, [cx, cy]] of pts) { hexOn(t, cx, cy, r); t.strokeStyle = 'rgba(0,0,0,.2)'; t.lineWidth = 1; t.stroke(); }
+    for (const [p, [cx, cy]] of pts) {
+      if (p.mtn) drawMountain(t, cx, cy, r, p.ter === 'TERRAIN_SNOW');
+      else if (p.hills) drawHills(t, cx, cy, r, p.x, p.y);
+    }
+    drawRoads(t, g, r);
+    const maps = st.atlas.maps;
+    for (const [p, [cx, cy]] of pts) {
+      if (p.feat === 'FEATURE_FOREST') drawTrees(t, st.tex.forest, cx, cy, r, p.x, p.y, !p.hills);
+      else if (p.feat === 'FEATURE_JUNGLE') drawTrees(t, st.tex.jungle, cx, cy, r, p.x, p.y, !p.hills);
+      else if (p.feat && !/MARSH|FLOOD_PLAINS|ICE/.test(p.feat) && maps.feature[p.feat]) spriteOn(t, maps.feature[p.feat], cx - r * .6, cy - r * .6, r * 1.2, r * 1.2);
+      if (p.imp && maps.improvement[p.imp]) spriteOn(t, maps.improvement[p.imp], cx + r * .1, cy + r * .08, r * .66, r * .66);
+    }
+    st.terrain = { id, c: tc };
+    return tc;
+  }
+  function shieldPath(x, y, w, h) {
+    const l = x - w / 2, rr = x + w / 2, t = y - h / 2, b = y + h / 2, k = w * .2;
+    ctx.beginPath();
+    ctx.moveTo(l + k, t); ctx.lineTo(rr - k, t); ctx.quadraticCurveTo(rr, t, rr, t + k);
+    ctx.lineTo(rr, y + h * .06);
+    ctx.quadraticCurveTo(rr, b - h * .16, x, b);
+    ctx.quadraticCurveTo(l, b - h * .16, l, y + h * .06);
+    ctx.lineTo(l, t + k); ctx.quadraticCurveTo(l, t, l + k, t);
+    ctx.closePath();
+  }
+  function flagPath(kind, x, y, w, h) {
+    if (kind === 'civ') { ctx.beginPath(); ctx.arc(x, y, w / 2, 0, Math.PI * 2); return; }
+    if (kind === 'trade') { ctx.beginPath(); ctx.moveTo(x, y - h / 2); ctx.lineTo(x + w / 2, y); ctx.lineTo(x, y + h / 2); ctx.lineTo(x - w / 2, y); ctx.closePath(); return; }
+    shieldPath(x, y, w, h);
+  }
+  function drawFlag(u, cx, cy, scale, state) {
+    const r = st.r * scale, pl = player(u.owner);
+    const kind = u.civilian ? (/CARAVAN|CARGO/.test(u.type) ? 'trade' : 'civ') : 'mil';
+    const w = r * (kind === 'mil' ? .86 : .9), h = kind === 'mil' ? r * 1.0 : w;
+    const hold = state.holdKind.get(u.id);
+    const sel = st.view === 'mine' && st.sel === u.id;
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = r * .16; ctx.shadowOffsetY = r * .05;
+    flagPath(kind, cx, cy, w, h); ctx.fillStyle = rgb(pl.c1); ctx.fill();
+    ctx.restore();
+    ctx.save();
+    flagPath(kind, cx, cy, w, h); ctx.clip();
+    const gr = ctx.createLinearGradient(cx, cy - h / 2, cx, cy + h / 2);
+    gr.addColorStop(0, 'rgba(255,255,255,.3)'); gr.addColorStop(.42, 'rgba(255,255,255,0)'); gr.addColorStop(1, 'rgba(0,0,0,.3)');
+    ctx.fillStyle = gr; ctx.fillRect(cx - w, cy - h, w * 2, h * 2);
+    const ic = tinted(st.atlas.maps.unit[u.type] || 'sv_unit', pl.c1, pl.c2);
+    const isz = w * (kind === 'mil' ? 1.02 : .98);
+    if (ic) ctx.drawImage(ic, cx - isz / 2, cy - isz / 2 - h * (kind === 'mil' ? .04 : 0), isz, isz);
+    ctx.restore();
+    if (hold === 'fortify' || hold === 'heal') {
+      flagPath(kind, cx, cy, w + r * .22, h + r * .22);
+      ctx.lineWidth = Math.max(3, r * .1); ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.stroke();
+      ctx.lineWidth = Math.max(2, r * .07); ctx.strokeStyle = hold === 'heal' ? '#9fe08a' : '#d9cfae'; ctx.stroke();
+    }
+    flagPath(kind, cx, cy, w, h);
+    ctx.lineWidth = Math.max(2.5, r * .1); ctx.strokeStyle = 'rgba(0,0,0,.75)'; ctx.stroke();
+    ctx.lineWidth = Math.max(1.5, r * .055); ctx.strokeStyle = rgb(pl.c2, .95); ctx.stroke();
+    if (sel) { flagPath(kind, cx, cy, w + r * .3, h + r * .3); ctx.lineWidth = 3; ctx.strokeStyle = '#ffd56a'; ctx.stroke(); }
+    const hp = state.hp.has(u.id) ? state.hp.get(u.id) : (u.maxhp || 100), max = u.maxhp || 100;
+    if (!u.civilian && hp < max) {
+      const bw = Math.max(4, r * .13), bh = h * .9, bx = cx - w / 2 - bw - r * .05, by = cy - bh / 2;
+      ctx.fillStyle = 'rgba(0,0,0,.75)'; ctx.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
+      const f = Math.max(0, hp / max);
+      ctx.fillStyle = f > .5 ? '#7fd36a' : f > .25 ? '#e8c34a' : '#e0603f';
+      ctx.fillRect(bx, by + bh * (1 - f), bw, bh * f);
+    }
+    if (ours(u) && st.view === 'mine' && (state.attacked.has(u.id) || state.moves.get(u.id) <= 0 || state.held.has(u.id))) {
+      flagPath(kind, cx, cy, w, h); ctx.fillStyle = 'rgba(10,16,22,.42)'; ctx.fill();
+    }
+    if (ours(u) && !u.civilian && u.id >= 0) {
+      const pos = state.pos.get(u.id), dz = pos && danger(u, state, pos[0], pos[1]);
+      if (dz && dz.dies) dangerBadge(cx + w * .5, cy - h * .5, dz.dies === 'units' ? '!' : '?', dz.dies);
+    }
+  }
+  function drawToken(u, cx, cy, scale, state) {
+    if (normalView()) drawFlag(u, cx, cy, scale, state);
+    else drawUnit(u, cx, cy, scale, state);
+  }
+  function normalView() { return st.style === 'normal' && !!st.tex; }
+
+  function applyPan() {
+    const b = el('board'), bw = b.clientWidth, bh = b.clientHeight;
+    const p = st.pan || { x: 0, y: 0 };
+    const k = (st.zoom || 1) / (st.renderZoom || 1), w = st.cssW * k, h = st.cssH * k;
+    p.x = w <= bw ? (bw - w) / 2 : Math.min(0, Math.max(bw - w, p.x));
+    p.y = h <= bh ? (bh - h) / 2 : Math.min(0, Math.max(bh - h, p.y));
+    st.pan = p;
+    cv.style.transform = 'translate(' + Math.round(p.x) + 'px,' + Math.round(p.y) + 'px)' + (k !== 1 ? ' scale(' + k.toFixed(4) + ')' : '');
+  }
+  function onWheel(e) {
+    if (!st.g) return;
+    e.preventDefault();
+    const z0 = st.zoom || 1;
+    const z1 = Math.min(2, Math.max(.5, z0 * (e.deltaY < 0 ? 1.12 : 1 / 1.12)));
+    if (Math.abs(z1 - z0) < 1e-6) return;
+    const br = el('board').getBoundingClientRect();
+    const mx = e.clientX - br.left, my = e.clientY - br.top;
+    const k0 = z0 / (st.renderZoom || 1), k1 = z1 / (st.renderZoom || 1);
+    const cx = (mx - st.pan.x) / k0, cy = (my - st.pan.y) / k0;
+    st.zoom = z1;
+    st.pan.x = mx - cx * k1; st.pan.y = my - cy * k1;
+    applyPan();
+    el('tip').hidden = true; el('duel').hidden = true;
+    const note = el('zoomNote');
+    note.textContent = 'Масштаб ' + Math.round(z1 * 100) + '%';
+    note.hidden = false;
+    clearTimeout(st.zoomT);
+    st.zoomT = setTimeout(() => { note.hidden = true; resize(); }, 220);
+  }
+  function viewState() { return st.view === 'ai' ? initialState() : stateAfter(st.plan); }
+
+  function draw() {
+    const g = st.g, s = g.s, r = st.r;
+    const state = viewState();
+    ctx.clearRect(0, 0, st.cssW, st.cssH);
+    ctx.fillStyle = '#070c11';
+    ctx.fillRect(0, 0, st.cssW, st.cssH);
+    st.centers = [];
+    const maps = st.atlas.maps;
+    const vis = visibleSet(state);
+    const seenPlot = p => p.rev || vis.has(p.i);
+    const normal = normalView();
+    if (normal) {
+      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(terrainLayer(), 0, 0); ctx.restore();
+      for (const p of g.list) {
+        const [cx, cy] = center(p.x, p.y);
+        st.centers.push([cx, cy, p]);
+        if (!seenPlot(p)) { hexPath(cx, cy, r * 1.02); ctx.fillStyle = '#070c11'; ctx.fill(); hexPath(cx, cy, r); ctx.strokeStyle = 'rgba(255,255,255,.04)'; ctx.lineWidth = 1; ctx.stroke(); }
+        else if (!vis.has(p.i)) { hexPath(cx, cy, r); ctx.fillStyle = 'rgba(12,16,22,.5)'; ctx.fill(); }
+      }
+    }
+    for (const p of normal ? [] : g.list) {
+      const [cx, cy] = center(p.x, p.y);
+      st.centers.push([cx, cy, p]);
+      ctx.save(); hexPath(cx, cy, r); ctx.clip();
+      if (seenPlot(p)) drawSprite(maps.terrain[p.ter] || 'sv_terrainhexgrasslands', cx - r, cy - r, 2 * r, 2 * r);
+      else { ctx.fillStyle = '#0b1218'; ctx.fillRect(cx - r, cy - r, 2 * r, 2 * r); }
+      ctx.restore();
+    }
+    for (const [cx, cy, p] of normal ? [] : st.centers) {
+      if (!seenPlot(p)) { hexPath(cx, cy, r); ctx.strokeStyle = 'rgba(255,255,255,.04)'; ctx.lineWidth = 1; ctx.stroke(); continue; }
+      if (p.mtn) drawSprite(p.ter === 'TERRAIN_SNOW' ? 'sv_mountains_on_snow' : 'sv_mountains', cx - r * .95, cy - r * 1.05, r * 1.9, r * 1.9);
+      else if (p.hills) drawSprite(p.ter === 'TERRAIN_SNOW' ? 'sv_hills_on_snow' : p.ter === 'TERRAIN_TUNDRA' ? 'sv_hills_on_tundra' : 'sv_hills', cx - r * .9, cy - r * .9, r * 1.8, r * 1.8);
+      if (p.feat) {
+        const name = p.feat === 'FEATURE_FOREST' && p.ter === 'TERRAIN_PLAINS' ? 'sv_forest_on_plains' : maps.feature[p.feat];
+        if (name) drawSprite(name, cx - r * .85, cy - r * .85, r * 1.7, r * 1.7);
+      }
+      if (p.imp && maps.improvement[p.imp]) drawSprite(maps.improvement[p.imp], cx + r * .12, cy + r * .1, r * .7, r * .7);
+      if (!vis.has(p.i)) { hexPath(cx, cy, r); ctx.fillStyle = 'rgba(4,8,12,.45)'; ctx.fill(); }
+      hexPath(cx, cy, r); ctx.strokeStyle = 'rgba(0,0,0,.28)'; ctx.lineWidth = 1; ctx.stroke();
+    }
+    ctx.lineCap = 'round';
+    for (const [cx, cy, p] of st.centers) {
+      if (!seenPlot(p) || p.owner < 0) continue;
+      hexPath(cx, cy, r);
+      ctx.fillStyle = rgb(borderColor(player(p.owner)), normal ? .1 : .13);
+      ctx.fill();
+    }
+    for (const [cx, cy, p] of st.centers) {
+      if (!seenPlot(p)) continue;
+      if (p.owner >= 0) {
+        const col = borderColor(player(p.owner));
+        for (let dir = 0; dir < 6; dir++) {
+          const n = neighbor(p.x, p.y, dir);
+          if (n && n.owner === p.owner) continue;
+          const a = corner(cx, cy, dir, r * .9), b = corner(cx, cy, (dir + 1) % 6, r * .9);
+          ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = Math.max(5, r * .19);
+          ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+          ctx.strokeStyle = rgb(col, 1); ctx.lineWidth = Math.max(3, r * .11);
+          ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+        }
+      }
+      if (p.riv) {
+        for (let dir = 0; dir < 6; dir++) {
+          if (!(p.riv & (1 << dir))) continue;
+          const a = corner(cx, cy, dir, r), b = corner(cx, cy, (dir + 1) % 6, r);
+          ctx.strokeStyle = normal ? '#4a9ad0' : '#3d8fd6'; ctx.lineWidth = Math.max(3, r * (normal ? .16 : .14));
+          ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+        }
+      }
+    }
+    for (const c of s.cities) {
+      if (!g.plots.has(key(c.x, c.y)) || !seenPlot(g.plots.get(key(c.x, c.y)))) continue;
+      const [cx, cy] = center(c.x, c.y);
+      const size = c.pop <= 4 ? 'small' : c.pop <= 9 ? 'medium' : 'large';
+      drawSprite('sv_ancient_africa_' + size + '_city', cx - r * .95, cy - r * 1.15, r * 1.9, r * 1.9);
+    }
+    const sel = st.view === 'mine' && st.sel != null ? unitById(st.sel) : null;
+    const selAttacks = sel ? attacks(sel, state) : [];
+    const fire = !!sel && !sel.civilian && fireOn();
+    if (fire) {
+      const zone = fireZone(sel, state);
+      for (const i of zone) { const p = g.list[i], [cx, cy] = center(p.x, p.y); hexPath(cx, cy, r); ctx.fillStyle = 'rgba(235,40,25,.13)'; ctx.fill(); }
+      glowRegion(zone, [255, 30, 20]);
+    } else if (sel && !state.attacked.has(sel.id) && state.moves.get(sel.id) > 0) {
+      const o = opt(sel.id);
+      const zone = spots(sel, state);
+      const zoneSet = new Set(zone.map(sp => st.g.plots.get(key(sp.x, sp.y)).i));
+      const sp0 = state.pos.get(sel.id), home = st.g.plots.get(key(sp0[0], sp0[1]));
+      if (home) zoneSet.add(home.i);
+      for (const sp of zone) { const [cx, cy] = center(sp.x, sp.y); hexPath(cx, cy, r); ctx.fillStyle = sp.left > 0 ? 'rgba(100,185,245,.2)' : 'rgba(100,185,245,.09)'; ctx.fill(); }
+      glowRegion(zoneSet, [100, 185, 245]);
+      for (const sp of zone) {
+        const [cx, cy] = center(sp.x, sp.y);
+        if (!normal) drawSprite('sv_movementnodeoneturn', cx - r * .24, cy - r * .24, r * .48, r * .48, sp.left > 0 ? .95 : .55);
+        const dz = danger(sel, state, sp.x, sp.y);
+        if (dz && dz.total > 0) dangerBadge(cx + r * .32, cy + r * .5, '-' + dz.total, dz.dies);
+        if (sp.left > 0 && o && o.fight && o.fight.some(e => e[0] === sp.x && e[1] === sp.y && (anyEnemyAt(state, e[2], e[3]) || enemyCityAt(state, e[2], e[3])))) {
+          ctx.fillStyle = '#e0603f';
+          ctx.beginPath(); ctx.arc(cx + r * .22, cy - r * .22, Math.max(3, r * .1), 0, 7); ctx.fill();
+        }
+      }
+      for (const b of embarkBlocked(sel, state)) { const [cx, cy] = center(b.x, b.y); redCross(cx, cy, r); }
+    }
+    if (sel && (fire || normal)) for (const t of fire ? fireTargets(sel, state) : selAttacks.map(a => ({ tx: a.tx, ty: a.ty, now: true }))) { const [cx, cy] = center(t.tx, t.ty); targetRing(cx, cy, r, t.now); }
+    for (const c of s.cities) {
+      if (!g.plots.has(key(c.x, c.y)) || !seenPlot(g.plots.get(key(c.x, c.y)))) continue;
+      drawBanner(c, state.cityHp.get(key(c.x, c.y)), state.cityOwner.get(key(c.x, c.y)));
+    }
+    if (sel && st.hover && st.rmb && !state.attacked.has(sel.id) && state.moves.get(sel.id) > 0) drawPath(sel, state, st.hover);
+    if (st.threat && st.view === 'mine') drawThreat(state);
+    drawRings(state, sel);
+    if (st.relief !== false) drawRelief(state);
+    if (st.flash) {
+      const age = (Date.now() - st.flash.start) / 500;
+      if (age < 1 && g.plots.has(st.flash.k)) {
+        const [fx, fy] = st.flash.k.split(',').map(Number);
+        const [cx, cy] = center(fx, fy);
+        hexPath(cx, cy, r); ctx.fillStyle = 'rgba(255,213,106,' + (0.75 * (1 - age)).toFixed(3) + ')'; ctx.fill();
+      }
+    }
+    const byPlot = new Map();
+    for (const u of s.units) {
+      if (state.dead.has(u.id) || !known(state, u)) continue;
+      const pos = state.pos.get(u.id), k = key(pos[0], pos[1]);
+      if (!g.plots.has(k)) continue;
+      if (!byPlot.has(k)) byPlot.set(k, []);
+      byPlot.get(k).push(u);
+    }
+    for (const [k, list] of byPlot) {
+      const [x, y] = k.split(',').map(Number);
+      const [cx, cy] = center(x, y);
+      const city = s.cities.some(c => c.x === x && c.y === y);
+      list.filter(u => !u.civilian).forEach((u, i) => drawToken(u, cx + (city ? r * .5 : 0) + i * r * .3, cy - (city ? r * .45 : 0) + i * r * .2, city ? .78 : 1, state));
+      list.filter(u => u.civilian).forEach((u, i) => drawToken(u, cx - r * .45 + i * r * .18, cy + r * .42, .62, state));
+    }
+    for (const m of s.memory || []) {
+      const live = s.units.find(u => u.id === m.id);
+      if ((live && known(state, live)) || plotVisible(state, m.x, m.y) || !g.plots.has(key(m.x, m.y))) continue;
+      const [cx, cy] = center(m.x, m.y);
+      ctx.globalAlpha = .45;
+      drawToken(Object.assign({}, live || {}, { id: -1, owner: m.owner, type: m.type, civilian: 0, maxhp: 100 }), cx, cy, .9, state);
+      ctx.globalAlpha = 1;
+      label(cx, cy - r * .55, '?', '#ffe7a8');
+    }
+    if (st.selCity && st.view === 'mine') {
+      const [ccx, ccy] = st.selCity.split(',').map(Number);
+      const [qx, qy] = center(ccx, ccy);
+      hexPath(qx, qy, r * .95); ctx.lineWidth = 3; ctx.strokeStyle = '#ffd56a'; ctx.stroke();
+      for (const t of cityTargets(st.selCity, state)) {
+        const [tx, ty] = center(t.tx, t.ty);
+        hexPath(tx, ty, r * .9); ctx.fillStyle = 'rgba(230,70,50,.22)'; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = '#ff6a4a'; ctx.stroke();
+        label(tx, ty + r * .62, '-' + t.dealt, '#ffd2c4');
+      }
+    }
+
+    for (const k of selAttacks) {
+      const [cx, cy] = center(k.tx, k.ty);
+      if (!normal && !fire) drawSprite('sv_movementnodeattack', cx - r * .42, cy - r * .42, r * .84, r * .84, .85);
+      label(cx, cy + (state.cityOwner.has(key(k.tx, k.ty)) ? -r * .92 : r * .62), '-' + k.dealt + (k.taken ? ' / -' + k.taken : '') + (k.capture ? ' взять' : ''), '#ffd2c4');
+    }
+    if (st.view === 'mine') drawThreatArrows(state);
+    if (st.view === 'mine') drawArrows(st.plan.filter(a => a.t !== 'hold').flatMap(a => a.t === 'citystrike' ? [{ from: a.city, to: a.target, attack: true, text: '-' + a.dealt }] : a.t === 'swap' ? [{ from: a.from, to: a.to, attack: false, text: '' }, { from: a.to, to: a.from, attack: false, text: '' }] : [{ from: a.from, to: a.t === 'attack' ? a.target : a.to, attack: a.t === 'attack', text: a.t === 'attack' ? '-' + a.dealt : '' }]), '#f3efe2', false);
+    else drawArrows((st.pz.ai || []).filter(a => a.from && a.to).map(a => ({ from: a.from, to: a.to, attack: a.kind === 'ranged' || a.kind === 'melee' || a.kind === 'city strike', text: a.dealt != null ? '-' + a.dealt : '' })), '#f0a93a', true);
+  }
+
+  function redCross(cx, cy, r) {
+    const a = Math.max(4, r * .15);
+    ctx.save();
+    ctx.lineCap = 'round';
+    for (const [w, col] of [[Math.max(4, r * .11), 'rgba(0,0,0,.6)'], [Math.max(2, r * .06), '#e0402e']]) {
+      ctx.lineWidth = w; ctx.strokeStyle = col;
+      ctx.beginPath(); ctx.moveTo(cx - a, cy - a); ctx.lineTo(cx + a, cy + a); ctx.moveTo(cx + a, cy - a); ctx.lineTo(cx - a, cy + a); ctx.stroke();
+    }
+    ctx.restore();
+  }
+  function strokeRegion(set, color, width, dash) {
+    const r = st.r;
+    ctx.save();
+    if (dash) ctx.setLineDash(dash);
+    ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineCap = 'round';
+    ctx.beginPath();
+    for (const i of set) {
+      const p = st.g.list[i];
+      const [cx, cy] = center(p.x, p.y);
+      for (let d = 0; d < 6; d++) {
+        const n = neighbor(p.x, p.y, d);
+        if (n && set.has(n.i)) continue;
+        const a = corner(cx, cy, d, r), b = corner(cx, cy, (d + 1) % 6, r);
+        ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]);
+      }
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+  function disc(x, y, radius) {
+    const set = new Set();
+    for (const p of st.g.list) if (hexDistance(p.x, p.y, x, y) <= radius) set.add(p.i);
+    return set;
+  }
+  function fireOn() { return st.view === 'mine' && st.fire != null && st.fire === st.sel; }
+  function fireZone(u, state) {
+    const pos = state.pos.get(u.id), out = new Set();
+    if (u.ranged) {
+      const map = sightOf(u.id), at = st.g.plots.get(key(pos[0], pos[1])), bits = map && at ? map.get(at.i) : null, vis = visibleSet(state);
+      for (const p of st.g.list) {
+        if (hexDistance(pos[0], pos[1], p.x, p.y) > u.range) continue;
+        if (bits ? bits[p.i >> 3] & (1 << (p.i & 7)) : vis.has(p.i)) out.add(p.i);
+      }
+      for (const a of attacks(u, state)) out.add(st.g.plots.get(key(a.tx, a.ty)).i);
+      return out;
+    }
+    const home = st.g.plots.get(key(pos[0], pos[1]));
+    if (home) out.add(home.i);
+    if (!state.attacked.has(u.id) && state.moves.get(u.id) > 0) for (const sp of spots(u, state)) if (sp.left > 0) out.add(st.g.plots.get(key(sp.x, sp.y)).i);
+    return out;
+  }
+  function fireTargets(u, state) {
+    const out = attacks(u, state).map(a => ({ tx: a.tx, ty: a.ty, now: true }));
+    const o = opt(u.id);
+    if (u.ranged || !o || !o.fight || state.attacked.has(u.id) || state.moves.get(u.id) <= 0) return out;
+    const seen = new Set(out.map(t => key(t.tx, t.ty)));
+    const from = new Set(spots(u, state).filter(sp => sp.left > 0).map(sp => key(sp.x, sp.y)));
+    for (const e of o.fight) {
+      const k = key(e[2], e[3]);
+      if (seen.has(k) || !from.has(key(e[0], e[1]))) continue;
+      const isCity = state.cityOwner.has(k);
+      if (isCity ? !atWar(state.cityOwner.get(k)) : !anyEnemyAt(state, e[2], e[3])) continue;
+      if (u.cao && !isCity) continue;
+      seen.add(k);
+      out.push({ tx: e[2], ty: e[3], now: false });
+    }
+    return out;
+  }
+  function targetRing(cx, cy, r, now) {
+    const R = r * .84, lw = Math.max(2.5, r * .08);
+    const g = ctx.createRadialGradient(cx, cy, R * .45, cx, cy, R);
+    g.addColorStop(0, 'rgba(210,10,0,0)'); g.addColorStop(.65, 'rgba(210,10,0,' + (now ? .1 : .05) + ')'); g.addColorStop(1, 'rgba(210,10,0,' + (now ? .34 : .16) + ')');
+    ctx.save();
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, R, 0, 7); ctx.fill();
+    if (!now) ctx.setLineDash([lw * 2, lw * 1.6]);
+    ctx.beginPath(); ctx.arc(cx, cy, R - lw / 2, 0, 7);
+    ctx.lineWidth = lw + 2; ctx.strokeStyle = 'rgba(40,0,0,.45)'; ctx.stroke();
+    ctx.lineWidth = lw; ctx.strokeStyle = now ? 'rgba(225,25,10,.95)' : 'rgba(225,25,10,.6)'; ctx.stroke();
+    ctx.restore();
+  }
+  function regionLoops(set) {
+    const r = st.r, kp = q => Math.round(q[0] * 8) + ',' + Math.round(q[1] * 8), out = new Map(), pt = new Map();
+    for (const i of set) {
+      const p = st.g.list[i], [cx, cy] = center(p.x, p.y);
+      for (let d = 0; d < 6; d++) {
+        const n = neighbor(p.x, p.y, d);
+        if (n && set.has(n.i)) continue;
+        const a = corner(cx, cy, d, r), b = corner(cx, cy, (d + 1) % 6, r), ka = kp(a);
+        pt.set(ka, a); pt.set(kp(b), b);
+        if (!out.has(ka)) out.set(ka, []);
+        out.get(ka).push(kp(b));
+      }
+    }
+    const loops = [];
+    for (const start of out.keys()) {
+      while (out.get(start).length) {
+        const loop = [];
+        let k = start;
+        for (let guard = 0; guard < 10000 && out.has(k) && out.get(k).length; guard++) { loop.push(pt.get(k)); k = out.get(k).pop(); if (k === start) break; }
+        if (loop.length > 2) loops.push(loop);
+      }
+    }
+    return loops;
+  }
+  function glowRegion(set, c) {
+    const loops = regionLoops(set);
+    const trace = () => {
+      ctx.beginPath();
+      for (const L of loops) {
+        const n = L.length, mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+        const s0 = mid(L[n - 1], L[0]);
+        ctx.moveTo(s0[0], s0[1]);
+        for (let i = 0; i < n; i++) { const q = mid(L[i], L[(i + 1) % n]); ctx.quadraticCurveTo(L[i][0], L[i][1], q[0], q[1]); }
+        ctx.closePath();
+      }
+    };
+    const core = c.map(v => Math.round(v + (255 - v) * .45));
+    ctx.save();
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    for (const [w, col] of [[Math.max(8, st.r * .22), rgb(c, .16)], [Math.max(4.5, st.r * .11), rgb(c, .5)], [Math.max(1.8, st.r * .045), rgb(core, .95)]]) { trace(); ctx.lineWidth = w; ctx.strokeStyle = col; ctx.stroke(); }
+    ctx.restore();
+  }
+  function reliefIcon(kind, cx, cy, sz, col) {
+    ctx.save();
+    ctx.translate(cx - sz / 2, cy - sz / 2); ctx.scale(sz / 24, sz / 24);
+    ctx.shadowColor = 'rgba(0,0,0,.9)'; ctx.shadowBlur = Math.max(2, sz * .14); ctx.shadowOffsetY = Math.max(.5, sz * .03);
+    ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 2.6; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath();
+    if (kind === 'hill') { ctx.moveTo(1, 19); ctx.quadraticCurveTo(8, 2, 15, 19); ctx.closePath(); ctx.fill(); ctx.beginPath(); ctx.moveTo(10, 19); ctx.quadraticCurveTo(16.5, 7, 23, 19); ctx.closePath(); ctx.globalAlpha = .7; ctx.fill(); }
+    else if (kind === 'forest') { ctx.moveTo(12, 2); ctx.lineTo(19.5, 13); ctx.lineTo(16, 13); ctx.lineTo(21, 19); ctx.lineTo(3, 19); ctx.lineTo(8, 13); ctx.lineTo(4.5, 13); ctx.closePath(); ctx.fill(); ctx.beginPath(); ctx.moveTo(12, 19); ctx.lineTo(12, 23); ctx.stroke(); }
+    else if (kind === 'jungle') { ctx.moveTo(12, 22); ctx.quadraticCurveTo(11, 15, 12, 9); ctx.stroke(); ctx.beginPath(); ctx.moveTo(12, 9); ctx.quadraticCurveTo(5, 4, 1.5, 11); ctx.quadraticCurveTo(6, 7.5, 12, 9); ctx.moveTo(12, 9); ctx.quadraticCurveTo(19, 4, 22.5, 11); ctx.quadraticCurveTo(18, 7.5, 12, 9); ctx.moveTo(12, 9); ctx.quadraticCurveTo(8, 1, 4, 3); ctx.quadraticCurveTo(9, 3.5, 12, 9); ctx.moveTo(12, 9); ctx.quadraticCurveTo(16, 1, 20, 3); ctx.quadraticCurveTo(15, 3.5, 12, 9); ctx.fill(); ctx.stroke(); }
+    else if (kind === 'marsh') { for (const [xx, top] of [[6, 9], [12, 5], [18, 9]]) { ctx.moveTo(xx, 18); ctx.lineTo(xx, top); } ctx.stroke(); ctx.beginPath(); for (const xx of [6, 12, 18]) ctx.ellipse(xx, xx === 12 ? 7 : 11, 1.6, 3, 0, 0, 7); ctx.fill(); ctx.beginPath(); ctx.moveTo(1.5, 21); ctx.quadraticCurveTo(6.75, 18, 12, 21); ctx.quadraticCurveTo(17.25, 24, 22.5, 21); ctx.stroke(); }
+    else if (kind === 'flood') { for (const yy of [8, 14, 20]) { ctx.moveTo(1.5, yy); ctx.quadraticCurveTo(6.75, yy - 4, 12, yy); ctx.quadraticCurveTo(17.25, yy + 4, 22.5, yy); } ctx.stroke(); }
+    else if (kind === 'oasis') { ctx.moveTo(10, 17); ctx.quadraticCurveTo(10, 10, 12, 6); ctx.stroke(); ctx.beginPath(); ctx.moveTo(12, 6); ctx.quadraticCurveTo(6, 2, 3, 8); ctx.quadraticCurveTo(7, 5, 12, 6); ctx.moveTo(12, 6); ctx.quadraticCurveTo(18, 2, 21, 8); ctx.quadraticCurveTo(17, 5, 12, 6); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.ellipse(12, 19.5, 9.5, 3, 0, 0, 7); ctx.fill(); }
+    else if (kind === 'fort') { ctx.moveTo(4, 22); ctx.lineTo(4, 6); ctx.lineTo(7, 6); ctx.lineTo(7, 9); ctx.lineTo(10.5, 9); ctx.lineTo(10.5, 6); ctx.lineTo(13.5, 6); ctx.lineTo(13.5, 9); ctx.lineTo(17, 9); ctx.lineTo(17, 6); ctx.lineTo(20, 6); ctx.lineTo(20, 22); ctx.closePath(); ctx.fill(); }
+    ctx.restore();
+  }
+  const RELIEF_DEF = { hill: 25, forest: 25, jungle: 25, marsh: -15, flood: -10, oasis: -10, fort: 50 };
+  function drawRelief(state) {
+    const r = st.r, vis = visibleSet(state);
+    const cityAt = new Set(S().cities.map(c => key(c.x, c.y)));
+    const sz = Math.max(14, r * .42);
+    for (const [cx, cy, p] of st.centers) {
+      if (!(p.rev || vis.has(p.i)) || p.mtn || p.ter === 'TERRAIN_OCEAN' || p.ter === 'TERRAIN_COAST' || cityAt.has(key(p.x, p.y))) continue;
+      const pillaged = state.pillaged.has(p.i);
+      const kinds = [];
+      if (p.hills) kinds.push('hill');
+      const fk = { FEATURE_FOREST: 'forest', FEATURE_JUNGLE: 'jungle', FEATURE_MARSH: 'marsh', FEATURE_FLOOD_PLAINS: 'flood', FEATURE_OASIS: 'oasis' }[p.feat];
+      if (fk) kinds.push(fk);
+      if (/FORT|CITADEL/.test(p.imp || '') && !pillaged) kinds.push('fort');
+      if (pillaged) { ctx.fillStyle = 'rgba(200,60,30,.85)'; ctx.font = '700 ' + Math.max(9, Math.round(r * .24)) + 'px "PT Sans Narrow", sans-serif'; ctx.textAlign = 'center'; ctx.fillText('разграблено', cx, cy + r * .78); }
+      const y0 = cy - r * .5, step = sz * .92, x0 = cx - (kinds.length - 1) * step / 2;
+      kinds.forEach((k, i) => reliefIcon(k, x0 + i * step, y0, sz, k === 'fort' ? '#f2d16b' : RELIEF_DEF[k] > 0 ? '#b9ef92' : '#ff9f88'));
+    }
+  }
+  function drawRings(state, sel) {
+    const s = S();
+    for (const c of s.cities) {
+      const k = key(c.x, c.y);
+      if (!atWar(state.cityOwner.get(k)) || !st.g.plots.has(k)) continue;
+      strokeRegion(disc(c.x, c.y, c.range || 2), 'rgba(255,110,70,.75)', 2, [7, 5]);
+    }
+    for (const g of s.units) {
+      if (!ours(g) || !isGeneral(g) || state.dead.has(g.id)) continue;
+      const q = state.pos.get(g.id);
+      const hot = sel && sel.id === g.id && st.view === 'mine';
+      strokeRegion(disc(q[0], q[1], GENERAL_RANGE), hot ? 'rgba(255,213,106,.95)' : 'rgba(255,213,106,.4)', hot ? 2.5 : 1.5, [4, 4]);
+    }
+  }
+  function drawPath(sel, state, hk) {
+    const best = reach(sel, state);
+    const tgt = st.g.plots.get(hk);
+    if (!tgt || !best.has(tgt.i) || !spots(sel, state).some(sp => sp.x === tgt.x && sp.y === tgt.y)) return;
+    const chain = [];
+    for (let i = tgt.i, guard = 0; i != null && guard < 64; i = best.prev.get(i), guard++) chain.push(i);
+    chain.reverse();
+    const pts = chain.map(i => center(st.g.list[i].x, st.g.list[i].y));
+    ctx.save();
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    for (const [w, col] of [[6, 'rgba(0,0,0,.6)'], [3, '#f3efe2']]) {
+      ctx.setLineDash(w === 3 ? [2, 7] : []);
+      ctx.strokeStyle = col; ctx.lineWidth = w;
+      ctx.beginPath(); pts.forEach(([x, y], j) => j ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke();
+    }
+    ctx.restore();
+    const left = best.get(tgt.i), [ex, ey] = pts[pts.length - 1];
+    label(ex, ey - st.r * .62, left > 0 ? 'осталось ' + (left / 60).toFixed(1).replace('.0', '') : 'ход кончится', left > 0 ? '#cfe9ff' : '#ffd2c4');
+  }
+  function drawThreat(state) {
+    const sel = st.sel != null ? unitById(st.sel) : null;
+    const o = sel && !sel.civilian ? opt(sel.id) : null;
+    if (o && o.danger) {
+      const pos = state.pos.get(sel.id);
+      const ks = new Set(o.danger.map(d => key(d[0], d[1]))); ks.add(key(pos[0], pos[1]));
+      for (const k of ks) {
+        const [x, y] = k.split(',').map(Number);
+        if (!st.g.plots.has(k)) continue;
+        const dz = danger(sel, state, x, y);
+        if (!dz || !dz.total) continue;
+        const [cx, cy] = center(x, y);
+        hexPath(cx, cy, st.r);
+        ctx.fillStyle = dz.dies === 'units' ? 'rgba(200,30,20,.5)' : dz.dies === 'city' ? 'rgba(235,110,20,.45)' : dz.total * 2 >= dz.hp ? 'rgba(240,160,40,.32)' : 'rgba(240,220,80,.22)';
+        ctx.fill();
+      }
+      return;
+    }
+    const cnt = new Map();
+    for (const op of S().options) for (const d of (op.danger || [])) {
+      const alive = d[2].filter(e => e[0] === 0 ? atWar(state.cityOwner.get(key(e[1], e[2]))) : S().units.some(q => q.owner === e[1] && (q.engineId != null ? q.engineId === e[2] : q.id === e[2]) && !state.dead.has(q.id))).length;
+      const k = key(d[0], d[1]);
+      if (alive) cnt.set(k, Math.max(cnt.get(k) || 0, alive));
+    }
+    for (const [k, n] of cnt) {
+      if (!st.g.plots.has(k)) continue;
+      const [x, y] = k.split(',').map(Number);
+      const [cx, cy] = center(x, y);
+      hexPath(cx, cy, st.r); ctx.fillStyle = 'rgba(220,50,30,' + (.12 + .08 * Math.min(n, 4)) + ')'; ctx.fill();
+    }
+  }
+  function borderColor(pl) {
+    const score = c => { const mx = Math.max(c[0], c[1], c[2]), mn = Math.min(c[0], c[1], c[2]); return (mx - mn) * 2 + mx; };
+    let c = score(pl.c2) >= score(pl.c1) ? pl.c2 : pl.c1;
+    const mx = Math.max(c[0], c[1], c[2], 1);
+    if (mx < 170) c = c.map(v => Math.round(v * 170 / mx));
+    return c;
+  }
+  function drawBanner(c, hp, owner) {
+    const r = st.r;
+    const [cx, cy] = center(c.x, c.y);
+    const pl = player(owner);
+    const text = c.name + '  ' + hp + '/' + c.maxhp + (owner === S().player && c.owner !== S().player ? ' · взят' : '');
+    ctx.font = '700 ' + Math.max(11, Math.round(r * .32)) + 'px "PT Sans Narrow", sans-serif';
+    const w = ctx.measureText(text).width + r * .4, h = Math.max(15, r * .44);
+    const x = cx - w / 2, y = cy + r * .52;
+    ctx.fillStyle = rgb(pl.c1, .92); ctx.strokeStyle = rgb(pl.c2, .9); ctx.lineWidth = 1.5;
+    roundRect(x, y, w, h, 3); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#f4ecd6'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(text, cx, y + h / 2 - 1);
+    const frac = Math.max(0, Math.min(1, hp / c.maxhp));
+    ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(x + 2, y + h - 3, w - 4, 2);
+    ctx.fillStyle = frac > .5 ? '#7fd36a' : frac > .2 ? '#e8c34a' : '#e0603f';
+    ctx.fillRect(x + 2, y + h - 3, (w - 4) * frac, 2);
+  }
+  function drawUnit(u, cx, cy, scale, state) {
+    const r = st.r * scale, pl = player(u.owner);
+    const trade = /CARAVAN|CARGO/.test(u.type);
+    const b = tinted(u.civilian ? (trade ? 'sv_unittrade' : 'sv_unitcitizen') : 'sv_unitmilitary', pl.c1, pl.c2);
+    const ic = tinted(st.atlas.maps.unit[u.type] || 'sv_unit', pl.c1, pl.c2);
+    const br = r * .62;
+    if (st.view === 'mine' && st.sel === u.id) { ctx.strokeStyle = '#ffd56a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(cx, cy, br * 1.08, 0, 7); ctx.stroke(); }
+    if (b) ctx.drawImage(b, cx - br, cy - br, br * 2, br * 2);
+    if (ic) ctx.drawImage(ic, cx - br * .78, cy - br * .78, br * 1.56, br * 1.56);
+    const hp = state.hp.has(u.id) ? state.hp.get(u.id) : (u.maxhp || 100), max = u.maxhp || 100;
+    if (!u.civilian && hp < max) {
+      const w = br * 1.6, x = cx - w / 2, y = cy + br * 1.02;
+      ctx.fillStyle = 'rgba(0,0,0,.7)'; ctx.fillRect(x - 1, y - 1, w + 2, Math.max(4, r * .1) + 2);
+      const f = Math.max(0, hp / max);
+      ctx.fillStyle = f > .5 ? '#7fd36a' : f > .25 ? '#e8c34a' : '#e0603f';
+      ctx.fillRect(x, y, w * f, Math.max(4, r * .1));
+    }
+    if (ours(u) && st.view === 'mine' && (state.attacked.has(u.id) || state.moves.get(u.id) <= 0 || state.held.has(u.id))) {
+      ctx.fillStyle = 'rgba(10,16,22,.45)'; ctx.beginPath(); ctx.arc(cx, cy, br, 0, 7); ctx.fill();
+    }
+    if (ours(u) && !u.civilian && u.id >= 0) {
+      const pos = state.pos.get(u.id), dz = pos && danger(u, state, pos[0], pos[1]);
+      if (dz && dz.dies) dangerBadge(cx + br * .8, cy - br * .8, dz.dies === 'units' ? '!' : '?', dz.dies);
+    }
+  }
+  function dangerBadge(x, y, text, dies) {
+    ctx.font = '700 ' + Math.max(10, Math.round(st.r * .28)) + 'px "PT Sans Narrow", sans-serif';
+    const w = ctx.measureText(text).width + 6, h = Math.max(12, st.r * .32);
+    ctx.fillStyle = dies === 'units' ? '#b3261e' : dies === 'city' ? '#d9822b' : 'rgba(20,24,30,.78)';
+    roundRect(x - w / 2, y - h / 2, w, h, 3); ctx.fill();
+    ctx.fillStyle = dies ? '#fff4e8' : '#ffb59e'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(text, x, y + .5);
+  }
+  function label(x, y, text, color) {
+    ctx.font = '700 ' + Math.max(11, Math.round(st.r * .34)) + 'px "PT Sans Narrow", sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.85)'; ctx.strokeText(text, x, y);
+    ctx.fillStyle = color; ctx.fillText(text, x, y);
+  }
+  function roundRect(x, y, w, h, rad) {
+    ctx.beginPath();
+    ctx.moveTo(x + rad, y); ctx.arcTo(x + w, y, x + w, y + h, rad); ctx.arcTo(x + w, y + h, x, y + h, rad);
+    ctx.arcTo(x, y + h, x, y, rad); ctx.arcTo(x, y, x + w, y, rad); ctx.closePath();
+  }
+  function drawArrows(list, color, numbered) {
+    const r = st.r;
+    list.forEach((a, i) => {
+      if (!st.g.plots.has(key(a.from[0], a.from[1])) || !st.g.plots.has(key(a.to[0], a.to[1]))) return;
+      const [x1, y1] = center(a.from[0], a.from[1]);
+      const [x2, y2] = center(a.to[0], a.to[1]);
+      if (x1 === x2 && y1 === y2) return;
+      const ang = Math.atan2(y2 - y1, x2 - x1);
+      const ex = x2 - Math.cos(ang) * r * .45, ey = y2 - Math.sin(ang) * r * .45;
+      const sx = x1 + Math.cos(ang) * r * .3, sy = y1 + Math.sin(ang) * r * .3;
+      const col = a.color || (a.attack ? '#ff6a45' : color);
+      ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = Math.max(5, r * .17);
+      ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(ex, ey); ctx.stroke();
+      ctx.strokeStyle = col; ctx.lineWidth = Math.max(3, r * .1);
+      if ((numbered && !a.attack) || a.dash) ctx.setLineDash([r * .25, r * .15]);
+      ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(ex, ey); ctx.stroke();
+      ctx.setLineDash([]);
+      const hw = Math.max(7, r * .26);
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.moveTo(ex + Math.cos(ang) * hw * .6, ey + Math.sin(ang) * hw * .6);
+      ctx.lineTo(ex + Math.cos(ang + 2.5) * hw, ey + Math.sin(ang + 2.5) * hw);
+      ctx.lineTo(ex + Math.cos(ang - 2.5) * hw, ey + Math.sin(ang - 2.5) * hw);
+      ctx.closePath(); ctx.fill();
+      const t = (numbered ? String(i + 1) : '') + (a.text ? (numbered ? ' ' : '') + a.text : '');
+      const lt = a.labelAt == null ? .5 : a.labelAt;
+      if (t) label(sx + (ex - sx) * lt, sy + (ey - sy) * lt - r * .22, t, a.attack || a.color ? '#ffd2c4' : '#fff6dc');
+    });
+  }
+
+  /* ---------- input ---------- */
+  function plotAt(px, py) {
+    let best = null, bd = 1e9;
+    for (const [cx, cy, p] of st.centers) { const dd = (cx - px) ** 2 + (cy - py) ** 2; if (dd < bd) { bd = dd; best = p; } }
+    return bd <= st.r * st.r ? best : null;
+  }
+  function eventPlot(e) {
+    const rect = cv.getBoundingClientRect();
+    const x = (e.clientX - rect.left) * st.cssW / rect.width, y = (e.clientY - rect.top) * st.cssH / rect.height;
+    const br = el('board').getBoundingClientRect();
+    return { p: plotAt(x, y), x: e.clientX - br.left, y: e.clientY - br.top };
+  }
+  function onClick(e) {
+    if (st.suppressClick) { st.suppressClick = false; return; }
+    if (st.view !== 'mine') return;
+    const { p } = eventPlot(e);
+    if (fireOn()) {
+      if (p && attacks(unitById(st.sel), stateAfter(st.plan)).some(a => a.tx === p.x && a.ty === p.y)) { onRightClick(e); return; }
+      st.fire = null;
+    }
+    if (!p) { st.sel = null; st.selCity = null; renderSide(); draw(); return; }
+    const state = stateAfter(st.plan);
+    const here = S().units.filter(u => ours(u) && (!u.civilian || isGeneral(u) || !!opt(u.id)) && !state.dead.has(u.id) && state.pos.get(u.id)[0] === p.x && state.pos.get(u.id)[1] === p.y).sort((a, b) => (a.civilian ? 1 : 0) - (b.civilian ? 1 : 0));
+    const cands = here.map(u => ({ id: u.id }));
+    const ck = key(p.x, p.y);
+    if (state.cityOwner.get(ck) === S().player && S().cities.some(c => key(c.x, c.y) === ck && c.strikes)) cands.push({ city: ck });
+    if (cands.length) {
+      const i = cands.findIndex(c => (c.id != null && c.id === st.sel) || (c.city && c.city === st.selCity));
+      const n = cands[(i + 1) % cands.length];
+      st.sel = n.id != null ? n.id : null; st.selCity = n.city || null;
+      renderSide(); draw();
+    } else if (st.sel != null || st.selCity) { st.sel = null; st.selCity = null; el('duel').hidden = true; renderSide(); draw(); }
+  }
+  function onRightClick(e) {
+    e.preventDefault();
+    if (st.view !== 'mine') return;
+    const { p } = eventPlot(e);
+    if (!p) return;
+    const state = stateAfter(st.plan);
+    if (st.selCity) {
+      const t = cityTargets(st.selCity, state).find(q => q.tx === p.x && q.ty === p.y);
+      if (t) { const c = S().cities.find(q => key(q.x, q.y) === st.selCity); push({ t: 'citystrike', city: [c.x, c.y], name: c.name, target: [t.tx, t.ty], dealt: t.dealt, note: '' }); }
+      return;
+    }
+    const sel = st.sel != null ? unitById(st.sel) : null;
+    if (sel && !state.dead.has(sel.id)) {
+      const pos = state.pos.get(sel.id);
+      const k = attacks(sel, state).find(a => a.tx === p.x && a.ty === p.y);
+      if (k) { push({ t: 'attack', unit: sel.id, type: sel.type, from: pos.slice(), to: pos.slice(), target: [k.tx, k.ty], dealt: k.dealt, taken: k.taken, capture: k.capture, died: k.taken >= state.hp.get(sel.id), approx: k.approx ? 1 : undefined, note: '' }); return; }
+      if (!state.attacked.has(sel.id) && state.moves.get(sel.id) > 0) {
+        const sp = spots(sel, state).find(s => s.x === p.x && s.y === p.y);
+        if (sp) { push({ t: 'move', unit: sel.id, type: sel.type, from: pos.slice(), to: [p.x, p.y], target: null, movesLeft: sp.left, note: '' }); return; }
+        const sw = swapWith(sel, state, p);
+        if (sw) { push({ t: 'swap', unit: sel.id, type: sel.type, other: sw.other.id, otherType: sw.other.type, from: pos.slice(), to: [p.x, p.y], target: null, movesLeft: sw.left, otherLeft: sw.otherLeft, note: '' }); return; }
+      }
+    }
+  }
+  function cityTargets(k, state) {
+    const c = S().cities.find(q => key(q.x, q.y) === k);
+    if (!c || !c.strikes || state.cityOwner.get(k) !== S().player || state.cityStruck.has(k)) return [];
+    return c.strikes.filter(([tx, ty]) => !!enemyAt(state, tx, ty)).map(([tx, ty, d]) => ({ tx, ty, dealt: d }));
+  }
+  function readyCities(state) {
+    return S().cities.filter(c => cityTargets(key(c.x, c.y), state).length).map(c => key(c.x, c.y));
+  }
+  const IMP_RU = { FARM: 'ферма', MINE: 'шахта', PASTURE: 'пастбище', PLANTATION: 'плантация', CAMP: 'лагерь', LUMBERMILL: 'лесопилка', QUARRY: 'каменоломня', FISHING_BOATS: 'рыбацкие лодки', TRADING_POST: 'фактория', FORT: 'форт', CUSTOMS_HOUSE: 'таможня', ACADEMY: 'академия', MANUFACTORY: 'мануфактура', WELL: 'скважина', OFFSHORE_PLATFORM: 'платформа', BARBARIAN_CAMP: 'лагерь варваров' };
+  const impName = t => { const g = gameName('imp', t); if (g) return g.toLowerCase(); const k = String(t || '').replace('IMPROVEMENT_', ''); return IMP_RU[k] || k.toLowerCase().replace(/_/g, ' '); };
+  function pillageInfo(u, state) {
+    if (!u || u.civilian || !u.pil || !ours(u) || state.dead.has(u.id) || state.moves.get(u.id) <= 0) return null;
+    const q = state.pos.get(u.id), pl = st.g.plots.get(key(q[0], q[1]));
+    if (!pl || !pl.pil || state.pillaged.has(pl.i)) return null;
+    const dmg = (u.maxhp || 100) - state.hp.get(u.id);
+    const heal = pl.pil === 2 && pl.owner >= 0 ? (u.hop ? dmg : Math.min(dmg, 25)) : 0;
+    return { pl, heal, what: pl.pil === 2 ? impName(pl.imp) : 'дорога' };
+  }
+  function swapWith(sel, state, p) {
+    const pos = state.pos.get(sel.id);
+    const other = S().units.find(o => ours(o) && o.id !== sel.id && !state.dead.has(o.id) && !!o.civilian === !!sel.civilian && !!o.sea === !!sel.sea && opt(o.id) && state.pos.get(o.id)[0] === p.x && state.pos.get(o.id)[1] === p.y);
+    if (!other || state.attacked.has(other.id) || state.held.has(other.id) || state.moves.get(other.id) <= 0) return null;
+    const target = st.g.plots.get(key(p.x, p.y)), home = st.g.plots.get(key(pos[0], pos[1]));
+    if (!target || !home) return null;
+    const mine = reach(sel, state), theirs = reach(other, state);
+    if (!mine.has(target.i) || !theirs.has(home.i)) return null;
+    const ta = (opt(sel.id) || {}).terr || '', tb = (opt(other.id) || {}).terr || '';
+    if (ta[target.i] === '0' || tb[home.i] === '0') return null;
+    return { other, left: Math.max(0, mine.get(target.i)), otherLeft: Math.max(0, theirs.get(home.i)) };
+  }
+  function push(a) { st.plan.push(a); st.fire = null; saveDraft(); renderSide(); draw(); }
+  function toggleFire() {
+    if (st.view !== 'mine') return;
+    const u = st.sel != null ? unitById(st.sel) : null;
+    st.fire = u && !u.civilian && !fireOn() ? u.id : null;
+    renderSide(); draw();
+  }
+  function sameAction(a, state) {
+    const u = a.unit != null ? unitById(a.unit) : null;
+    const at = u ? state.pos.get(u.id) : null;
+    const fromOk = u && at && a.from && at[0] === a.from[0] && at[1] === a.from[1] && !state.dead.has(u.id);
+    if (a.t === 'citystrike') { const t = cityTargets(key(a.city[0], a.city[1]), state).find(q => q.tx === a.target[0] && q.ty === a.target[1]); return !!t && t.dealt === a.dealt; }
+    if (!fromOk) return false;
+    if (a.t === 'move') { if (state.attacked.has(u.id) || state.held.has(u.id)) return false; const sp = spots(u, state).find(q => q.x === a.to[0] && q.y === a.to[1]); return !!sp && sp.left === a.movesLeft; }
+    if (a.t === 'attack') { const k = attacks(u, state).find(q => q.tx === a.target[0] && q.ty === a.target[1]); return !!k && k.dealt === a.dealt && (k.taken || 0) === (a.taken || 0) && !!k.capture === !!a.capture; }
+    if (a.t === 'swap') { const p = st.g.plots.get(key(a.to[0], a.to[1])); const sw = p && swapWith(u, state, p); return !!sw && sw.other.id === a.other && sw.left === a.movesLeft && sw.otherLeft === a.otherLeft; }
+    if (a.t === 'hold') return !state.attacked.has(u.id) && !state.held.has(u.id);
+    if (a.t === 'pillage') { const pi = pillageInfo(u, state); return !!pi && pi.heal === (a.heal || 0); }
+    return false;
+  }
+  function removeAction(i) {
+    if (st.view !== 'mine' || i < 0 || i >= st.plan.length) return;
+    const state = stateAfter(st.plan.slice(0, i));
+    for (let j = i + 1; j < st.plan.length; j++) {
+      if (!sameAction(st.plan[j], state)) {
+        el('status').textContent = 'Ход ' + (i + 1) + ' убрать нельзя: от него зависит ход ' + (j + 1) + ' (' + describe(st.plan[j]) + ').';
+        return;
+      }
+      apply(state, st.plan[j]);
+    }
+    st.plan.splice(i, 1);
+    el('status').textContent = 'Ход ' + (i + 1) + ' убран.';
+    saveDraft(); renderSide(); draw();
+  }
+  function vBar(hp, loss, max) {
+    const bar = document.createElement('div'); bar.className = 'vbar';
+    const lost = Math.min(hp, Math.max(0, loss));
+    const keep = document.createElement('span'); keep.className = 'keep';
+    keep.style.height = (100 * Math.max(0, hp - lost) / max) + '%';
+    const red = document.createElement('span'); red.className = 'loss';
+    red.style.bottom = (100 * Math.max(0, hp - lost) / max) + '%'; red.style.height = (100 * lost / max) + '%';
+    bar.append(keep, red);
+    return bar;
+  }
+  function previewStrike(u, state, tx, ty) {
+    const o = opt(u.id);
+    if (!o || !o.fight || u.civilian || state.dead.has(u.id)) return null;
+    const k = key(tx, ty);
+    const isCity = state.cityOwner.has(k);
+    if (isCity ? !atWar(state.cityOwner.get(k)) : !anyEnemyAt(state, tx, ty)) return null;
+    if (u.cao && !isCity) return null;
+    const pos = state.pos.get(u.id);
+    const list = o.fight.filter(e => e[2] === tx && e[3] === ty);
+    if (!list.length) return null;
+    list.sort((p, q) => hexDistance(p[0], p[1], pos[0], pos[1]) - hexDistance(q[0], q[1], pos[0], pos[1]));
+    const e = list[0].slice(); e[0] = pos[0]; e[1] = pos[1];
+    const res = strike(u, state, e);
+    return res ? Object.assign({ tx, ty, rough: true }, res) : null;
+  }
+  function placeOverlays() {
+    const ub = el('unitbar'), du = el('duel');
+    if (matchMedia('(pointer: coarse) and (orientation: landscape) and (max-height: 560px)').matches) { el('ubBody').style.maxWidth = Math.max(160, Math.min(320, el('board').clientWidth - 200)) + 'px'; return; }
+    el('ubBody').style.maxWidth = Math.max(160, el('board').clientWidth - 260) + 'px';
+    du.style.left = (12 + (ub.hidden ? 0 : 50)) + 'px';
+    du.style.bottom = (12 + (ub.hidden ? 0 : el('ubBody').offsetHeight + 8)) + 'px';
+  }
+  function showCityDuel(k, state, t) {
+    const box = el('duel');
+    const c = S().cities.find(q => key(q.x, q.y) === k);
+    const foe = enemyAt(state, t.tx, t.ty);
+    if (!c || !foe) { box.hidden = true; return; }
+    const h = document.createElement('h4'); h.textContent = 'Выстрел города';
+    const mk = (name, str, hp, loss, max) => {
+      const d = document.createElement('div'); d.className = 'side';
+      const b = document.createElement('b'); b.textContent = name;
+      const sp = document.createElement('span'); sp.className = 'str'; sp.textContent = str;
+      const hpl = document.createElement('div'); hpl.className = 'hp'; hpl.append(hp + ' HP');
+      if (loss > 0) { const em = document.createElement('em'); em.textContent = ' -' + Math.min(hp, loss); hpl.append(em, ' = ' + Math.max(0, hp - loss)); }
+      d.append(b, sp, vBar(hp, loss, max), hpl);
+      return d;
+    };
+    const cols = document.createElement('div'); cols.className = 'cols';
+    const foeHp = state.hp.get(foe.id), foeMax = foe.maxhp || 100;
+    cols.append(mk(c.name, 'сила ' + c.str, state.cityHp.get(k), 0, c.maxhp), mk(unitName(foe.type), '', foeHp, t.dealt, foeMax));
+    const v = document.createElement('div');
+    v.className = 'verdict' + (t.dealt >= foeHp ? ' good' : '');
+    v.textContent = t.dealt >= foeHp ? 'Враг погибнет' : '';
+    box.replaceChildren(h, cols, v);
+    box.hidden = false;
+    placeOverlays();
+  }
+  function showDuel(sel, state, a) {
+    const box = el('duel');
+    if (!sel || !a || st.view !== 'mine') { box.hidden = true; return; }
+    const k = key(a.tx, a.ty);
+    const city = state.cityOwner.has(k) ? S().cities.find(c => c.x === a.tx && c.y === a.ty) : null;
+    const foe = city ? null : (enemyAt(state, a.tx, a.ty) || anyEnemyAt(state, a.tx, a.ty));
+    const myHp = state.hp.get(sel.id), myMax = sel.maxhp || 100;
+    const foeHp = city ? state.cityHp.get(k) : foe ? state.hp.get(foe.id) : 0;
+    const foeMax = city ? city.maxhp : foe ? (foe.maxhp || 100) : 100;
+    const side = (name, str, hp, loss, max, mods) => {
+      const d = document.createElement('div'); d.className = 'side';
+      const b = document.createElement('b'); b.textContent = name;
+      const sp = document.createElement('span'); sp.className = 'str'; sp.textContent = str;
+      const hpl = document.createElement('div'); hpl.className = 'hp';
+      hpl.append(hp + ' HP');
+      if (loss > 0) { const em = document.createElement('em'); em.textContent = ' -' + Math.min(hp, loss); hpl.append(em, ' = ' + Math.max(0, hp - loss)); }
+      d.append(b, sp, vBar(hp, loss, max), hpl);
+      if (mods.length) { const ul = document.createElement('ul'); ul.className = 'mods'; for (const m of mods) { const li = document.createElement('li'); li.textContent = m; ul.append(li); } d.append(ul); }
+      return d;
+    };
+    const mods = [];
+    if (a.gg) mods.push('Полководец +' + a.gg + '%');
+    if (a.flank) mods.push('Окружение +' + a.flank + '%');
+    if (myHp < myMax && !sel.ranged) mods.push('Ранен: урон ниже');
+    const h = document.createElement('h4'); h.textContent = sel.ranged ? 'Выстрел' : 'Атака';
+    const nodes = [h];
+    if (a.rough) {
+      const why = state.attacked.has(sel.id) ? 'уже бил в этот ход' : state.moves.get(sel.id) <= 0 ? 'ходов не осталось' : 'отсюда не достаёт';
+      const n = document.createElement('div'); n.className = 'note'; n.textContent = 'Прикидка с текущей клетки: ' + why;
+      nodes.push(n);
+    }
+    if (a.approx) {
+      const n = document.createElement('div'); n.className = 'note'; n.textContent = 'Прикидка: в начале хода город был в тумане, движок не дал данных выстрела, сила взята базовая';
+      nodes.push(n);
+    }
+    const cols = document.createElement('div'); cols.className = 'cols';
+    cols.append(side(unitName(sel.type), 'сила ' + (a.att / 100).toFixed(1), myHp, a.taken, myMax, mods),
+      side(city ? city.name : foe ? unitName(foe.type) : '?', 'сила ' + ((a.def || 0) / 100).toFixed(1), foeHp, a.dealt, foeMax, a.defFlank ? ['Окружение +' + a.defFlank + '%'] : []));
+    nodes.push(cols);
+    const v = document.createElement('div');
+    let text = '', cls = '';
+    if (a.capture) { text = 'Город будет взят'; cls = 'good'; }
+    else if (a.taken >= myHp) { text = 'Наш юнит погибнет'; cls = 'bad'; }
+    else if (!city && a.dealt >= foeHp) { text = 'Враг погибнет'; cls = 'good'; }
+    else if (city && a.floor) { text = 'Стрельба не опускает город ниже 1 HP'; }
+    v.className = 'verdict ' + cls; v.textContent = text;
+    nodes.push(v);
+    box.replaceChildren(...nodes);
+    box.hidden = false;
+    placeOverlays();
+  }
+  function onMove(e) {
+    if (st.drag && st.drag.moved) return;
+    const { p, x, y } = eventPlot(e);
+    const hk = p ? key(p.x, p.y) : null;
+    if (hk !== st.hover) { st.hover = hk; if (st.view === 'mine') draw(); }
+    const tip = el('tip');
+    if (!p) { tip.hidden = true; el('duel').hidden = true; return; }
+    el('duel').hidden = true;
+    const s = S(), state = viewState();
+    const lines = [];
+    const lname = (kind, t, fb) => { const g = gameName(kind, t); return g ? g.toLowerCase() : fb; };
+    const terrain = (p.mtn ? lname('ter', 'TERRAIN_MOUNTAIN', 'горы') : lname('ter', p.ter, TERRAIN_RU[p.ter] || p.ter)) + (p.hills ? ', ' + lname('ter', 'TERRAIN_HILL', 'холмы') : '') + (p.feat ? ', ' + lname('feat', p.feat, FEATURE_RU[p.feat] || p.feat.replace('FEATURE_', '').toLowerCase()) : '') + (p.riv ? ', река' : '') + (p.route ? ', ' + lname('route', 'ROUTE_ROAD', 'дорога') : '') + (p.imp ? ', ' + impName(p.imp) : '');
+    lines.push(p.x + ':' + p.y + ' · ' + terrain);
+    const city = s.cities.find(c => c.x === p.x && c.y === p.y);
+    const cityOwner = city ? state.cityOwner.get(key(p.x, p.y)) : null;
+    if (city) lines.push(city.name + ((player(cityOwner).civ || '') === 'CIVILIZATION_MINOR' ? ' (город-государство, ' + (atWar(cityOwner) ? 'воюет с нами' : 'не воюет') + ')' : '') + ': ' + state.cityHp.get(key(p.x, p.y)) + '/' + city.maxhp + ' HP, сила ' + city.str + ', выстрел на ' + city.range);
+    if (!p.rev && !plotVisible(state, p.x, p.y)) { lines.length = 0; lines.push(p.x + ':' + p.y + ' · не открыто'); }
+    for (const m of s.memory || []) if (m.x === p.x && m.y === p.y && !plotVisible(state, p.x, p.y)) lines.push('ИИ помнит здесь: ' + unitName(m.type) + ' (видел раньше, сейчас в тумане)');
+    for (const u of s.units) {
+      const pos = state.pos.get(u.id);
+      if (state.dead.has(u.id) || pos[0] !== p.x || pos[1] !== p.y || !known(state, u)) continue;
+      const pc = player(u.owner).civ || '';
+      const who = ours(u) ? 'наш' : pc === 'CIVILIZATION_MINOR' ? 'город-государство, ' + (atWar(u.owner) ? 'воюет с нами' : 'не воюет') : (gameName('civ', pc) || pc.replace('CIVILIZATION_', '').toLowerCase());
+      lines.push(unitName(u.type) + ' (' + who + '): ' + state.hp.get(u.id) + ' HP' + (u.str ? ', сила ' + u.str + (u.rstr ? '/' + u.rstr : '') : '') + ', ходов ' + (state.moves.get(u.id) / 60).toFixed(1).replace('.0', '') + '/' + (u.maxmoves / 60));
+      if (ours(u) && !u.civilian && st.view === 'mine') { const pi = pillageInfo(u, state); if (pi) lines.push('Можно грабить: ' + pi.what + (pi.heal ? ', +' + pi.heal + ' HP' : '')); }
+      if (ours(u) && isGeneral(u)) lines.push('Даёт +' + ((S().options.find(o => o.gg) || {}).gg || 15) + '% к силе своих юнитов в ' + GENERAL_RANGE + ' клетках, в атаке и в защите');
+
+    }
+    if (st.view === 'mine' && st.selCity) {
+      const t = cityTargets(st.selCity, state).find(q => q.tx === p.x && q.ty === p.y);
+      if (t) { lines.push('Выстрел города: -' + t.dealt); showCityDuel(st.selCity, state, t); }
+    }
+    if (st.view === 'mine' && st.sel != null) {
+      const sel = unitById(st.sel);
+      const a = attacks(sel, state).find(k => k.tx === p.x && k.ty === p.y);
+      if (a) lines.push('Удар: -' + a.dealt + (a.taken ? ', ответ -' + a.taken : '') + (a.capture ? ', город взят' : '') + (a.taken >= state.hp.get(sel.id) ? ', наш юнит погибнет' : ''));
+      const sp = spots(sel, state).find(k => k.x === p.x && k.y === p.y);
+      if (sp) lines.push('Дойдёт, останется ходов ' + (sp.left / 60).toFixed(1).replace('.0', ''));
+      const eb = embarkBlocked(sel, state).find(b => b.x === p.x && b.y === p.y);
+      if (eb) lines.push('Погрузиться нельзя: ' + eb.why);
+      if (!a && !sp && !state.attacked.has(sel.id) && state.moves.get(sel.id) > 0) { const sw = swapWith(sel, state, p); if (sw) lines.push((touchUI() ? 'Долгое нажатие' : 'Правая кнопка') + ': поменяться местами с юнитом ' + unitName(sw.other.type)); }
+      showDuel(sel, state, a || previewStrike(sel, state, p.x, p.y));
+    }
+    const threatDz = p.rev || plotVisible(state, p.x, p.y) ? plotThreat(state, p) : null;
+    const threat = threatDz ? threatDz.total + (threatDz.city && threatDz.units ? ' (юниты ' + threatDz.units + ', город ' + threatDz.city + ')' : threatDz.city ? ' (город)' : '') : null;
+    if (threat != null) lines.splice(1, 0, 'Угроза: ' + threat);
+    tip.replaceChildren(...lines.map(t => { const d = document.createElement('div'); d.textContent = t; return d; }));
+    tip.hidden = false;
+    const bw = el('board').clientWidth;
+    tip.style.left = Math.max(4, Math.min(x + 14, bw - tip.offsetWidth - 4)) + 'px';
+    tip.style.top = Math.max(4, Math.min(y + 14, el('board').clientHeight - tip.offsetHeight - 4)) + 'px';
+  }
+  function plotThreat(state, p) {
+    const pick = threatPick(state, p);
+    return pick ? pick.dz : null;
+  }
+  function threatPick(state, p) {
+    if (st.view !== 'mine' || foreignCityAt(state, p.x, p.y) || enemyAt(state, p.x, p.y)) return null;
+    const usable = u => ours(u) && !u.civilian && !state.dead.has(u.id) && !isGeneral(u);
+    const covers = u => hexDistance(u.x, u.y, p.x, p.y) <= Math.max(1, Math.floor(u.maxmoves / 60)) && !p.mtn && /COAST|OCEAN/.test(p.ter) === !!u.sea;
+    const sel = st.sel != null ? unitById(st.sel) : null;
+    const pick = sel && usable(sel) ? [sel] : S().units.filter(u => usable(u) && state.pos.get(u.id)[0] === p.x && state.pos.get(u.id)[1] === p.y);
+    let best = null;
+    for (const u of pick) {
+      const here = state.pos.get(u.id)[0] === p.x && state.pos.get(u.id)[1] === p.y;
+      if (!here && !covers(u)) continue;
+      const dz = danger(u, state, p.x, p.y);
+      if (dz && (best == null || dz.total > best.dz.total)) best = { u, dz, x: p.x, y: p.y };
+    }
+    return best;
+  }
+  function drawThreatArrows(state) {
+    const p = st.hover ? st.g.plots.get(st.hover) : null;
+    if (!p || st.view !== 'mine' || !(p.rev || plotVisible(state, p.x, p.y))) return;
+    const pick = threatPick(state, p);
+    if (!pick || !pick.dz.list.length) return;
+    const best = pick.dz.list.filter(q => q.city).reduce((m, q) => (m && m.dmg >= q.dmg ? m : q), null);
+    const groups = new Map();
+    for (const q of pick.dz.list) {
+      if (q.city && q !== best) continue;
+      const k = key(q.from[0], q.from[1]);
+      if (!groups.has(k)) groups.set(k, []);
+      groups.get(k).push(q);
+    }
+    drawArrows([...groups.values()].map(g => ({ from: g[0].from, to: [pick.x, pick.y], attack: false, color: g.every(q => q.city) ? '#ffae42' : '#e8452c', dash: g.every(q => q.city), labelAt: .2, text: g.map(q => (q.city ? 'город ' : '') + '-' + q.dmg + (q.hurt ? '?' : '')).join(', ') })), '#e8452c', false);
+  }
+  function touchUI() { return !!st.touch || matchMedia('(hover: none)').matches; }
+  function actionAt(p, state) {
+    if (!p || st.view !== 'mine') return null;
+    if (st.selCity) return cityTargets(st.selCity, state).some(q => q.tx === p.x && q.ty === p.y) ? 'city' : null;
+    const sel = st.sel != null ? unitById(st.sel) : null;
+    if (!sel || state.dead.has(sel.id)) return null;
+    if (attacks(sel, state).some(a => a.tx === p.x && a.ty === p.y)) return 'attack';
+    if (state.attacked.has(sel.id) || state.moves.get(sel.id) <= 0) return null;
+    if (spots(sel, state).some(q => q.x === p.x && q.y === p.y)) return 'move';
+    return swapWith(sel, state, p) ? 'swap' : null;
+  }
+  function selectableAt(p, state) {
+    const k = key(p.x, p.y);
+    return S().units.some(u => ours(u) && (!u.civilian || isGeneral(u) || !!opt(u.id)) && !state.dead.has(u.id) && state.pos.get(u.id)[0] === p.x && state.pos.get(u.id)[1] === p.y)
+      || (state.cityOwner.get(k) === S().player && S().cities.some(c => key(c.x, c.y) === k && c.strikes));
+  }
+  function armedKey() {
+    const a = st.armed;
+    return a && a.sel === st.sel && a.city === st.selCity && a.n === st.plan.length ? a.k : null;
+  }
+  function disarm() { const was = st.rmb; st.armed = null; st.rmb = false; if (was) draw(); }
+  function arm(e, p) {
+    st.armed = { k: key(p.x, p.y), sel: st.sel, city: st.selCity, n: st.plan.length };
+    st.rmb = true; st.hover = null;
+    onMove(e);
+    draw();
+  }
+  function onTap(e) {
+    const { p } = eventPlot(e);
+    el('tip').hidden = true; el('duel').hidden = true;
+    if (!p || st.view !== 'mine') { disarm(); onClick(e); if (p) onMove(e); return; }
+    const state = stateAfter(st.plan);
+    const act = actionAt(p, state);
+    if (act && armedKey() === key(p.x, p.y)) { st.armed = null; st.rmb = false; st.hover = null; onRightClick(e); draw(); return; }
+    const own = selectableAt(p, state);
+    if (act && !own) { arm(e, p); return; }
+    disarm();
+    onClick(e);
+    if (!own) onMove(e);
+  }
+  function onLongPress(e) {
+    const { p } = eventPlot(e);
+    if (!p) return;
+    if (actionAt(p, stateAfter(st.plan))) arm(e, p);
+    else onMove(e);
+  }
+
+  /* ---------- side panel ---------- */
+  function renderTabs() {
+    const box = el('tabs');
+    box.replaceChildren();
+    st.index.forEach((it, i) => {
+      const b = document.createElement('button');
+      const ans = st.answers[it.id];
+      b.className = 'tab' + (ans ? (isDone(ans) ? ' done' : ' started') : ''); b.type = 'button';
+      b.textContent = String(i + 1);
+      const kindIcon = { siege: '<path d="M5 21V10h2V7h2v3h2V7h2v3h2V7h2v3h2v11zM10 21v-4h4v4"/>', battle: '<path d="M4 4l10 10M20 4L10 14M5 19l3-3M19 19l-3-3M14 14l-2 2M10 14l2 2"/>', defense: '<path d="M12 3l7 3v5c0 4.6-3 8-7 10-4-2-7-5.4-7-10V6z"/>' }[it.kind || 'siege'];
+      b.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 24 24" aria-hidden="true">' + kindIcon + '</svg>');
+      b.title = 'Задача ' + (i + 1) + (ans ? (isDone(ans) ? ' (решена)' : ' (начата)') : '');
+      b.setAttribute('aria-label', 'Задача ' + (i + 1) + ': ' + b.title);
+      b.setAttribute('aria-current', st.pz && st.pz.id === it.id ? 'true' : 'false');
+      b.addEventListener('click', () => { location.hash = it.id; });
+      box.append(b);
+    });
+  }
+  function facts(list, box) {
+    box.replaceChildren(...list.flatMap(([k, v]) => { const dt = document.createElement('dt'); dt.textContent = k; const dd = document.createElement('dd'); dd.textContent = v; return [dt, dd]; }));
+  }
+  function renderSide() {
+    const s = S(), state = stateAfter(st.plan);
+    el('title').textContent = st.pz.title || st.pz.id;
+    if (st.spoilerFor !== st.pz.id) { el('spoiler').open = false; st.spoilerFor = st.pz.id; }
+    const target = s.cities.find(c => c.x === s.target[0] && c.y === s.target[1]);
+    const kind = s.kind || 'siege';
+    const foeAt = s.units.find(u => !ours(u) && !u.civilian && u.x === s.target[0] && u.y === s.target[1]);
+    facts([
+      ['Ход', s.turn],
+      kind === 'defense' ? ['Обороняем', target ? target.name + ', ' + target.hp + '/' + target.maxhp + ' HP, сила ' + target.str : s.target.join(':')]
+        : kind === 'battle' ? ['Бой в поле', foeAt ? unitName(foeAt.type) + ' на ' + s.target.join(':') : s.target.join(':')]
+        : ['Цель', target ? target.name + ', ' + target.hp + '/' + target.maxhp + ' HP, сила ' + target.str : '?'],
+      ['Стадия', kind === 'defense' ? 'оборона' : kind === 'battle' ? 'бой в поле' : s.stage === 3 ? 'штурм' : 'подход'],
+      ['Наших', s.units.filter(u => ours(u) && !u.civilian).length + ' боевых'],
+      ['Врагов видно', s.units.filter(u => !ours(u) && !u.civilian).length],
+      ['Партия', st.pz.game]
+    ], el('facts'));
+    const mine = st.view === 'mine';
+    el('board').classList.toggle('readonly', !mine);
+    el('aiToggle').setAttribute('aria-pressed', mine ? 'false' : 'true');
+    el('aiToggle').title = mine ? 'Показать ход нашего ИИ (только просмотр, твой ход сохранится)' : 'Вернуться к своему ходу';
+    el('mineCard').hidden = !mine;
+    el('planCard').hidden = !mine;
+    el('aiCard').hidden = mine;
+    const box = el('units');
+    box.replaceChildren();
+    for (const u of s.units.filter(u => ours(u) && (!u.civilian || isGeneral(u) || !!opt(u.id)))) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'unit';
+      b.setAttribute('aria-pressed', st.sel === u.id ? 'true' : 'false');
+      const left = document.createElement('span');
+      left.textContent = unitName(u.type) + ' ';
+      const sm = document.createElement('small');
+      const pos = state.pos.get(u.id);
+      sm.textContent = (state.dead.has(u.id) ? 'погиб' : state.hp.get(u.id) + ' HP · ' + pos[0] + ':' + pos[1]);
+      left.append(sm);
+      const stt = document.createElement('span');
+      const used = state.attacked.has(u.id) ? 'ударил' : state.held.has(u.id) ? 'стоит' : state.moves.get(u.id) < u.moves ? 'сходил' : '';
+      stt.className = 'state' + (used ? ' used' : '');
+      stt.textContent = used || (opt(u.id) ? 'свободен' : 'вне боя');
+      b.append(left, stt);
+      b.addEventListener('click', () => { st.sel = u.id; st.selCity = null; renderSide(); draw(); });
+      box.append(b);
+    }
+    const sel = st.sel != null ? unitById(st.sel) : null;
+    el('selnote').textContent = sel
+      ? unitName(sel.type) + ': ' + state.hp.get(sel.id) + '/' + sel.maxhp + ' HP, сила ' + sel.str + (sel.rstr ? ', дальний бой ' + sel.rstr + ' на ' + sel.range : '') + ', ходов осталось ' + (state.moves.get(sel.id) / 60).toFixed(1).replace('.0', '') + '. ' + (touchUI() ? 'Тап по подсвеченной клетке или цели показывает путь и удар, второй тап выполняет.' : 'Правая кнопка по подсвеченной клетке ведёт его туда, по цели бьёт. B: куда может ударить.') + ' Красная точка: оттуда можно ударить.'
+      : 'Выбери юнита на карте или в списке.';
+    const holdOff = !sel || state.dead.has(sel.id) || state.attacked.has(sel.id) || state.held.has(sel.id);
+    el('holdStand').disabled = holdOff;
+    el('holdFortify').disabled = holdOff || !!sel.civilian;
+    el('holdHeal').disabled = holdOff || !!sel.civilian || state.hp.get(sel.id) >= sel.maxhp;
+    el('holdFree').disabled = holdOff;
+    el('holdWake').hidden = !(sel && state.held.has(sel.id) && !state.dead.has(sel.id));
+    el('holdPillage').hidden = !(sel && !state.held.has(sel.id) && pillageInfo(sel, state));
+    const ub = el('unitbar');
+    const selCity = st.selCity ? S().cities.find(c => key(c.x, c.y) === st.selCity) : null;
+    ub.hidden = !(selCity || sel) || st.view !== 'mine' || (sel && state.dead.has(sel.id));
+    ub.querySelector('.ub-acts').hidden = !!selCity;
+    if (!ub.hidden && selCity) {
+      el('ubName').textContent = 'Город ' + selCity.name;
+      const tg = cityTargets(st.selCity, state);
+      el('ubInfo').textContent = state.cityStruck.has(st.selCity) ? 'уже стрелял в этот ход' : tg.length ? 'выстрел на ' + selCity.range + ': правая кнопка по врагу' : 'целей в радиусе ' + selCity.range + ' нет';
+    } else if (!ub.hidden) {
+      el('ubName').textContent = unitName(sel.type);
+      const hk = state.holdKind.get(sel.id);
+      const status = state.attacked.has(sel.id) ? 'ударил' : hk === 'heal' ? 'лечится' : hk === 'fortify' ? 'укреплён' : hk === 'free' ? 'для тактики неважен' : hk ? 'стоит' : '';
+      el('ubInfo').textContent = (sel.civilian ? '' : state.hp.get(sel.id) + '/' + (sel.maxhp || 100) + ' HP · ') + 'ходов ' + (state.moves.get(sel.id) / 60).toFixed(1).replace('.0', '') + '/' + (sel.maxmoves / 60) + (status ? ' · ' + status : '');
+      el('ubHeal').disabled = el('holdHeal').disabled;
+      el('ubFortify').disabled = el('holdFortify').disabled;
+      el('ubStand').disabled = el('holdStand').disabled;
+      el('ubFree').disabled = el('holdFree').disabled;
+      const asleep = state.held.has(sel.id);
+      for (const id of ['ubHeal', 'ubFortify', 'ubStand', 'ubFree']) el(id).hidden = asleep;
+      el('ubWake').hidden = !asleep;
+      const pi = asleep ? null : pillageInfo(sel, state);
+      el('ubPillage').hidden = !pi;
+      el('ubFire').hidden = !!sel.civilian;
+      el('ubFire').setAttribute('aria-pressed', String(fireOn()));
+      if (pi) el('ubPillage').title = 'Грабить: ' + pi.what + (pi.heal ? ', +' + pi.heal + ' HP' : '') + (sel.fpm ? ', без траты хода' : ', тратит 1 ход');
+    }
+
+    const plan = el('plan');
+    plan.replaceChildren();
+    let lastHl = null;
+    const cityKey = a => a.t === 'citystrike' ? key(a.city[0], a.city[1]) : null;
+    st.plan.forEach((a, i) => {
+      const li = document.createElement('li');
+      li.dataset.text = describe(a);
+      if ((st.sel != null && (a.unit === st.sel || a.other === st.sel)) || (st.selCity && cityKey(a) === st.selCity)) { li.classList.add('hl'); lastHl = li; }
+      const input = document.createElement('input');
+      input.id = 'note-' + i; input.placeholder = 'почему'; input.value = a.note || '';
+      input.addEventListener('input', () => { a.note = input.value; saveDraft(); });
+      const rm = document.createElement('button');
+      rm.type = 'button'; rm.className = 'rm'; rm.textContent = '\u00d7';
+      rm.title = 'Убрать этот ход, если от него не зависят следующие';
+      rm.setAttribute('aria-label', 'Убрать ход ' + (i + 1));
+      rm.addEventListener('click', () => removeAction(i));
+      li.append(input, rm);
+      plan.append(li);
+    });
+    const hlKey = (st.sel != null ? 'u' + st.sel : st.selCity ? 'c' + st.selCity : '') + '|' + st.plan.length;
+    if (lastHl && hlKey !== st.hlKey && st.view === 'mine') requestAnimationFrame(() => lastHl.scrollIntoView({ block: 'center', behavior: 'smooth' }));
+    st.hlKey = hlKey;
+    el('planEmpty').hidden = st.plan.length > 0;
+    updateAlt();
+    el('undo').disabled = !st.plan.length;
+    el('reset').disabled = !st.plan.length;
+    renderAi();
+    updateNext();
+    placeOverlays();
+  }
+  function describe(a) {
+    const s = S(), name = unitName(a.type);
+    if (a.t === 'move') return name + ': ' + a.from.join(':') + ' → ' + a.to.join(':');
+    if (a.t === 'citystrike') { const foe = s.units.find(u => !ours(u) && u.x === a.target[0] && u.y === a.target[1] && !u.civilian); return 'Город ' + a.name + ' стреляет по ' + (foe ? unitName(foe.type) : a.target.join(':')) + ': -' + a.dealt; }
+    if (a.t === 'pillage') return name + ' грабит: ' + (a.what || '?') + (a.heal ? ', +' + a.heal + ' HP' : '');
+    if (a.t === 'swap') return name + ' меняется местами с юнитом ' + unitName(a.otherType) + ': ' + a.from.join(':') + ' ↔ ' + a.to.join(':');
+    if (a.t === 'hold') return name + (a.kind === 'heal' ? ' укрепляется до излечения на ' : a.kind === 'fortify' ? ' укрепляется на ' : a.kind === 'free' ? ' для тактики неважен, стоит на ' : ' стоит на ') + a.from.join(':');
+    const city = s.cities.find(c => c.x === a.target[0] && c.y === a.target[1]);
+    const foe = s.units.find(u => !ours(u) && u.x === a.target[0] && u.y === a.target[1] && !u.civilian);
+    return name + ' бьёт ' + (city ? city.name : foe ? unitName(foe.type) : a.target.join(':')) + ': -' + a.dealt + (a.taken ? ', ответ -' + a.taken : '') + (a.died ? ', погибает' : '') + (a.capture ? ', город взят' : '');
+  }
+  function renderAi() {
+    const list = el('aiList');
+    list.replaceChildren();
+    const ai = st.pz.ai || [];
+    if (!ai.length) { const li = document.createElement('li'); li.textContent = 'ИИ в этот ход ничего не сделал юнитами у цели.'; list.append(li); }
+    for (const a of ai) {
+      const li = document.createElement('li');
+      const kind = AI_RU[a.kind] || a.kind;
+      let text;
+      if (a.kind === 'city strike') text = 'Город стреляет по ' + (a.to ? a.to.join(':') : '?') + (a.dealt != null ? ': -' + a.dealt : '');
+      else if (a.dealt != null) text = unitName(a.unit) + ', ' + kind + ' с ' + a.from.join(':') + ' по ' + a.to.join(':') + ': -' + a.dealt + (a.taken ? ', ответ -' + a.taken : '');
+      else if (a.from) text = unitName(a.unit) + ', ' + kind + ': ' + a.from.join(':') + ' → ' + a.to.join(':');
+      else text = kind + ': ' + a.text;
+      li.textContent = text + ' ';
+      const v = document.createElement('span'); v.className = 'val'; v.textContent = '(оценка ' + a.value + ')';
+      li.append(v);
+      list.append(li);
+    }
+    facts(parseModel(st.pz.war || []), el('model'));
+  }
+  function parseModel(lines) {
+    const line = lines.find(l => /campaign (siege|assault|regroup)/.test(l));
+    if (!line) return [];
+    const get = k => { const m = line.match(new RegExp(k + ' (-?\\d+)')); return m ? Number(m[1]) : null; };
+    const kind = /regroup/.test(line) ? 'отход' : /assault/.test(line) ? 'начало штурма' : 'штурм продолжается';
+    const fall = get('fall'), hold = get('hold');
+    return [
+      ['Решение войны', kind],
+      ['Залп за ход', get('volley') + ' при лечении ' + get('heal')],
+      ['Входящий урон', get('incoming')],
+      ['Город падёт', fall < 0 ? 'никогда' : 'через ' + fall + ' х.'],
+      ['Отряд выдержит', hold < 0 ? 'сколько угодно' : hold + ' х.'],
+      ['Кто возьмёт', get('capture') + ' ближн.']
+    ];
+  }
+
+  /* ---------- persistence ---------- */
+  const draftKey = () => 'draft:' + st.pz.id + (st.variant === 2 ? ':2' : '');
+  const savedFor = (ans, v) => !ans ? null : v === 2 ? (ans.alt || null) : ans;
+  const fmtTime = t => new Date(t).toLocaleString('ru-RU');
+  function updateAlt() {
+    const b = el('altToggle');
+    if (!st.pz) { b.hidden = true; return; }
+    const ans = st.answers[st.pz.id];
+    b.hidden = st.view !== 'mine' || !(isDone(ans) || (ans && ans.alt));
+    b.setAttribute('aria-pressed', st.variant === 2 ? 'true' : 'false');
+    b.title = st.variant === 2 ? 'Вернуться к первому решению' : 'Второй вариант решения: начать с исходной позиции, первое решение сохранится';
+  }
+  function setVariant(v) {
+    if (!st.pz || st.view !== 'mine' || v === st.variant) return;
+    saveDraft();
+    st.variant = v; st.sel = null; st.selCity = null;
+    const draft = loadDraft(), saved = savedFor(st.answers[st.pz.id], v);
+    const src = draft || saved || null;
+    st.plan = src ? JSON.parse(JSON.stringify(src.plan || src.actions || [])) : [];
+    el('comment').value = src ? (src.comment || '') : '';
+    const main = st.answers[st.pz.id];
+    el('status').textContent = v === 2 ? (saved ? 'Вариант 2, сохранён ' + fmtTime(saved.savedAt) + '.' : 'Вариант 2: исходная позиция, первое решение не тронуто.') : (main ? 'Сохранено ' + fmtTime(main.savedAt) + '.' : '');
+    el('summary').hidden = true; el('duel').hidden = true;
+    renderSide(); draw();
+  }
+  function resultOf(m) {
+    return { captured: m.captured, cityDmg: m.cityDmg, killed: m.killed, lost: m.lost, risk: m.risk, unitDmg: m.unitDmg, allCityDmg: m.allCityDmg };
+  }
+  function saveDraft() { try { localStorage.setItem(draftKey(), JSON.stringify({ plan: st.plan, comment: el('comment').value })); } catch (e) { } }
+  function loadDraft() { try { return JSON.parse(localStorage.getItem(draftKey()) || 'null'); } catch (e) { return null; } }
+
+  async function loadPuzzle(id) {
+    const it = st.index.find(i => i.id === id) || st.index[0];
+    if (!it) return;
+    const res = await fetch('puzzles/' + it.id + '.json');
+    st.pz = await res.json();
+    st.pz.title = it.title;
+    st.g = buildGeo(st.pz);
+    seaOptions();
+    st.sel = null;
+    st.selCity = null;
+    st.fire = null;
+    st.view = 'mine';
+    st.variant = 1;
+    const draft = loadDraft();
+    const saved = st.answers[it.id];
+    const src = draft || saved || null;
+    st.plan = src ? JSON.parse(JSON.stringify(src.plan || src.actions || [])) : [];
+    el('comment').value = src ? (src.comment || '') : '';
+    el('status').textContent = saved ? 'Сохранено ' + new Date(saved.savedAt).toLocaleString('ru-RU') + '.' : '';
+    renderTabs();
+    renderSide();
+    resize();
+    validate();
+  }
+  function route() {
+    const id = decodeURIComponent(location.hash.slice(1));
+    const pi = st.packs.findIndex(pk => pk.items.some(it => it.id === id));
+    if (pi >= 0 && pi !== st.pack) { st.pack = pi; st.index = st.packs[pi].items; }
+    el('packSel').value = String(st.pack);
+    if (pi < 0) { const open = st.index.find(it => !isDone(st.answers[it.id])) || st.index[0]; loadPuzzle(open && open.id); return; }
+    loadPuzzle(id);
+  }
+
+  function nextList(state) {
+    return actionable(state).map(u => ({ id: u.id })).concat(readyCities(state).map(k => ({ city: k })));
+  }
+  function actionable(state) {
+    return S().units.filter(u => ours(u) && (!u.civilian || isGeneral(u)) && opt(u.id) && !state.dead.has(u.id) && !state.attacked.has(u.id) && !state.held.has(u.id) && state.moves.get(u.id) > 0);
+  }
+  function updateNext() {
+    const b = el('nextBtn');
+    if (!st.pz || st.view !== 'mine') { b.hidden = true; return; }
+    const list = nextList(stateAfter(st.plan));
+    b.hidden = false;
+    b.dataset.mode = list.length ? 'next' : 'end';
+    b.textContent = list.length ? 'Следующий отряд' : 'Конец хода';
+  }
+  const isDone = a => a ? (a.done === undefined ? true : !!a.done) : false;
+  function goNextUnsolved() {
+    const n = st.index.length, cur = st.index.findIndex(it => it.id === st.pz.id);
+    for (let k = 1; k < n; k++) {
+      const it = st.index[(cur + k) % n];
+      if (!isDone(st.answers[it.id])) { location.hash = it.id; return; }
+    }
+    el('status').textContent = 'Все задачи пака решены. Claude прочитает ответы.';
+  }
+  function turnSummary() {
+    const s = S(), s0 = initialState(), s1 = stateAfter(st.plan);
+    const tk = key(s.target[0], s.target[1]);
+    const city = s.cities.find(c => key(c.x, c.y) === tk && atWar(c.owner));
+    const mine = { cityDmg: city ? s0.cityHp.get(tk) - s1.cityHp.get(tk) : 0, captured: city ? s1.cityOwner.get(tk) === s.player : false,
+      killed: s.units.filter(u => !ours(u) && !u.civilian && s1.dead.has(u.id)).length,
+      lost: s.units.filter(u => ours(u) && !u.civilian && s1.dead.has(u.id)).length, risk: 0 };
+    if (mine.captured) mine.cityDmg = s0.cityHp.get(tk);
+    mine.unitDmg = s.units.filter(u => !ours(u) && !u.civilian).reduce((t, u) => t + Math.max(0, s0.hp.get(u.id) - Math.max(0, s1.hp.get(u.id))), 0);
+    mine.allCityDmg = s.cities.filter(c => atWar(c.owner)).reduce((t, c) => { const k = key(c.x, c.y); return t + (s1.cityOwner.get(k) === s.player ? s0.cityHp.get(k) : s0.cityHp.get(k) - s1.cityHp.get(k)); }, 0);
+    for (const u of s.units) {
+      if (!ours(u) || u.civilian || s1.dead.has(u.id) || !opt(u.id)) continue;
+      const q = s1.pos.get(u.id), dz = danger(u, s1, q[0], q[1]);
+      if (dz && dz.dies) mine.risk++;
+    }
+    const ai = { cityDmg: 0, captured: false, killed: 0, lost: 0 };
+    let left = city ? city.hp : 0;
+    const foeHp = new Map(), ourHp = new Map();
+    for (const u of s.units) { if (!ours(u) && !u.civilian) foeHp.set(key(u.x, u.y), u.hp); if (ours(u)) ourHp.set(u.id, u.hp); }
+    for (const a of st.pz.ai || []) {
+      if (!a.to || a.dealt == null) continue;
+      const k = key(a.to[0], a.to[1]);
+      if (city && k === tk) {
+        if (a.kind === 'melee' && a.dealt >= left) { ai.captured = true; ai.cityDmg += left; left = 0; }
+        else { const d = a.kind === 'ranged' ? Math.min(a.dealt, Math.max(0, left - 1)) : Math.min(a.dealt, left); ai.cityDmg += d; left -= d; }
+      } else if (foeHp.has(k)) {
+        const h = foeHp.get(k) - a.dealt;
+        if (h <= 0 && foeHp.get(k) > 0) ai.killed++;
+        foeHp.set(k, h);
+      }
+      if (a.taken && a.id != null && ourHp.has(a.id)) { const h = ourHp.get(a.id) - a.taken; if (h <= 0 && ourHp.get(a.id) > 0) ai.lost++; ourHp.set(a.id, h); }
+    }
+    const cb = st.pz.after && st.pz.after.combat;
+    if (cb) { ai.killed = cb.kills; ai.lost = cb.lost; ai.unitDmg = cb.units; ai.allCityDmg = cb.city; }
+    return { city, mine, ai, after: st.pz.after || null };
+  }
+  function showSummary() {
+    const box = el('summary');
+    const r = turnSummary();
+    const mains = [r.mine];
+    const heads = [st.variant === 2 ? 'Вариант 2' : 'Ты'];
+    const main = st.answers[st.pz.id];
+    if (st.variant === 2 && main) {
+      const keep = st.plan;
+      st.plan = JSON.parse(JSON.stringify(main.actions || []));
+      mains.push(turnSummary().mine);
+      st.plan = keep;
+      heads.push('Вариант 1');
+    }
+    const h = document.createElement('h3'); h.textContent = 'Итог хода';
+    const t = document.createElement('table');
+    const row = (name, ...vals) => { const tr = document.createElement('tr'); const th = document.createElement('th'); th.textContent = name; tr.append(th); vals.forEach((v, i) => { const td = document.createElement('td'); td.className = i === vals.length - 1 ? 'ai' : 'you'; td.textContent = v; tr.append(td); }); t.append(tr); };
+    row('', ...heads, 'ИИ');
+    const turn = S().turn, a0 = r.after;
+    const hpText = (cap, d) => cap ? 'взят на ходу ' + turn : 'не взят' + (d > 0 ? ' (-' + d + ' HP)' : '');
+    const aiCity = () => {
+      if (r.ai.captured) return 'взят на ходу ' + turn;
+      let t = hpText(false, r.ai.cityDmg);
+      if (a0 && 'capture' in a0) t += a0.capture ? ', взят на ходу ' + a0.capture : ', до конца игры не взят';
+      return t;
+    };
+    if (r.city) row('Город ' + r.city.name, ...mains.map(m => hpText(m.captured, m.cityDmg)), aiCity());
+    row('Убито врагов', ...mains.map(m => String(m.killed)), String(r.ai.killed));
+    row('Свои потери', ...mains.map(m => String(m.lost)), String(r.ai.lost));
+    const dmgText = (u, c) => String(u + c) + (u && c ? ' (юнитам ' + u + ', городам ' + c + ')' : '');
+    row('Урон по врагу', ...mains.map(m => dmgText(m.unitDmg, m.allCityDmg)), r.ai.unitDmg != null ? dmgText(r.ai.unitDmg, r.ai.allCityDmg) : 'нет данных');
+    row('Под угрозой гибели', ...mains.map(m => String(m.risk)), st.pz.risk ? String(st.pz.risk.length) : 'нет данных');
+    const later = document.createElement('p'); later.className = 'later';
+    const a = r.after;
+    const riskLeft = a && a.risk ? a.risk.slice() : [];
+    const lostText = t => { const i = riskLeft.findIndex(x => x.unit === t); if (i < 0) return unitName(t); const x = riskLeft.splice(i, 1)[0]; return unitName(t) + (x.after === 'last strike' ? ' (последний удар: ИИ знал, что юнит обречён)' : ' (по оценке самого ИИ гибель ' + x.death + '%, но ход выбран без учёта этого)'); };
+    if (a && a.lost && a.lost.length) later.textContent = 'В партии ИИ потерял в ход противника: ' + a.lost.map(lostText).join(', ') + '.';
+    else if (a) later.textContent = 'В партии ИИ в ход противника юнитов не потерял.';
+    else later.textContent = 'Данных о продолжении партии нет.';
+    const rw = document.createElement('div'); rw.className = 'row';
+    const btn = document.createElement('button'); btn.className = 'btn primary'; btn.type = 'button'; btn.textContent = 'Дальше';
+    btn.addEventListener('click', () => { box.hidden = true; goNextUnsolved(); });
+    rw.append(btn);
+    box.replaceChildren(h, t, later, rw);
+    box.hidden = false;
+    btn.focus();
+  }
+  async function endTurn() {
+    if (!(await save(true))) return;
+    showSummary();
+  }
+  function onNext() {
+    const list = nextList(stateAfter(st.plan));
+    if (!list.length) { endTurn(); return; }
+    const i = list.findIndex(c => (c.id != null && c.id === st.sel) || (c.city && c.city === st.selCity));
+    if (i >= 0) { flashHex(st.sel != null ? key(...stateAfter(st.plan).pos.get(st.sel)) : st.selCity); return; }
+    const order = S().units.filter(u => ours(u)).map(u => ({ id: u.id })).concat(S().cities.map(c => ({ city: key(c.x, c.y) })));
+    const at = order.findIndex(c => (c.id != null && c.id === st.sel) || (c.city && c.city === st.selCity));
+    let n = list[0];
+    for (let k = 1; k <= order.length && at >= 0; k++) {
+      const o = order[(at + k) % order.length];
+      const hit = list.find(c => (o.id != null && c.id === o.id) || (o.city && c.city === o.city));
+      if (hit) { n = hit; break; }
+    }
+    st.sel = n.id != null ? n.id : null; st.selCity = n.city || null;
+    renderSide(); draw();
+    flashHex(n.id != null ? key(...stateAfter(st.plan).pos.get(n.id)) : n.city);
+  }
+  function flashHex(k) {
+    if (!k) return;
+    st.flash = { k, start: Date.now() };
+    const tick = () => {
+      if (!st.flash || st.flash.k !== k) return;
+      draw();
+      if (Date.now() - st.flash.start < 500) requestAnimationFrame(tick);
+      else { st.flash = null; draw(); }
+    };
+    requestAnimationFrame(tick);
+  }
+  async function save(done) {
+    const prev = st.answers[st.pz.id];
+    const now = new Date().toISOString(), result = resultOf(turnSummary().mine);
+    let doc;
+    if (st.variant === 2 && prev) {
+      doc = Object.assign({}, prev, { version: 4, alt: { actions: st.plan, comment: el('comment').value, savedAt: now, done: !!done || !!(prev.alt && prev.alt.done), result } });
+    } else {
+      doc = { puzzle: st.pz.id, game: st.pz.game, turn: S().turn, actions: st.plan, comment: el('comment').value, savedAt: now, version: 4, done: !!done || isDone(prev), result };
+      if (prev && prev.alt) doc.alt = prev.alt;
+    }
+    if (!st.db) { el('status').textContent = 'База недоступна в этом окне: ход сохранён только в этом браузере. Открой страницу на claude.ai под своей учётной записью.'; return false; }
+    el('save').disabled = true;
+    let ok = false;
+    try {
+      await st.db.doc('answers/' + st.pz.id).set(doc);
+      st.answers[st.pz.id] = doc;
+      el('status').textContent = st.variant === 2 ? 'Вариант 2 сохранён ' + fmtTime(now) + ', первое решение не тронуто.' : (doc.done ? 'Решено и сохранено ' : 'Сохранено как начатое ') + fmtTime(now) + '.';
+      updateAlt();
+      renderTabs();
+      ok = true;
+    } catch (e) {
+      el('status').textContent = 'Не сохранилось (' + (e && e.code || 'ошибка') + '). Ход остался в этом браузере, попробуй ещё раз.';
+    }
+    el('save').disabled = false;
+    return ok;
+  }
+  async function connectDb() {
+    if (!window.claude || !window.claude.use) return;
+    const db = await window.claude.use('db');
+    if (!db) return;
+    st.db = db;
+    let ready = false;
+    const timer = setTimeout(() => { if (!ready) el('status').textContent = 'Сохранённые ответы пока не загрузились.'; }, 10000);
+    db.collection('answers').onSnapshot(snap => {
+      if (!snap.metadata.fromCache) { ready = true; clearTimeout(timer); }
+      const next = {};
+      for (const d of snap.docs) next[d.id] = d.data();
+      st.answers = next;
+      renderTabs();
+      if (st.pz && next[st.pz.id] && !st.plan.length && !loadDraft() && st.variant !== 2) loadPuzzle(st.pz.id);
+      updateAlt();
+    }, () => { clearTimeout(timer); el('status').textContent = 'Сохранённые ответы недоступны.'; });
+  }
+
+  async function boot() {
+    try {
+      const [atlas, packs] = await Promise.all([fetch('atlas.json').then(r => r.json()), fetch('packs.json').then(r => r.json()).catch(() => [{ name: 'Пак', index: 'index.json' }])]);
+      st.atlas = atlas;
+      try { st.names = await fetch('names.json').then(r => r.json()); } catch (e) { st.names = null; }
+      st.packs = [];
+      for (const pk of packs) {
+        try { st.packs.push({ name: pk.name, items: await fetch(pk.index).then(r => r.json()) }); } catch (e) { }
+      }
+      st.pack = st.packs.length - 1;
+      st.index = st.packs[st.pack].items;
+      const sel = el('packSel');
+      st.packs.forEach((pk, i) => { const o = document.createElement('option'); o.value = String(i); o.textContent = pk.name + ' (' + pk.items.length + ')'; sel.append(o); });
+      sel.value = String(st.pack);
+      sel.addEventListener('change', () => {
+        st.pack = Number(sel.value); st.index = st.packs[st.pack].items;
+        const open = st.index.find(it => !isDone(st.answers[it.id])) || st.index[0];
+        if (open) location.hash = open.id;
+      });
+      st.img = await loadImage('atlas.png');
+    } catch (e) { el('title').textContent = 'Не загрузились файлы задач'; return; }
+    cv.addEventListener('click', e => { if (performance.now() - (st.lastTouch || -1e9) < 800) return; onClick(e); });
+    const fingers = new Map();
+    let gest = null;
+    const boardXY = (x, y) => { const br = el('board').getBoundingClientRect(); return [x - br.left, y - br.top]; };
+    const settleZoom = () => { clearTimeout(st.zoomT); st.zoomT = setTimeout(() => { el('zoomNote').hidden = true; resize(); }, 220); };
+    cv.addEventListener('pointerdown', e => {
+      if (e.pointerType !== 'touch' || !st.g) return;
+      e.preventDefault();
+      st.touch = true;
+      try { cv.setPointerCapture(e.pointerId); } catch (x) { }
+      fingers.set(e.pointerId, [e.clientX, e.clientY]);
+      clearTimeout(st.pressT);
+      if (fingers.size === 1) {
+        gest = { kind: 'tap', sx: e.clientX, sy: e.clientY, px: st.pan.x, py: st.pan.y, ev: e };
+        st.pressT = setTimeout(() => { if (gest && gest.kind === 'tap') { gest.kind = 'press'; onLongPress(gest.ev); } }, 450);
+      } else if (fingers.size === 2) {
+        clearTimeout(st.zoomT);
+        const [a, b] = [...fingers.values()];
+        const [mx, my] = boardXY((a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
+        const z0 = st.zoom || 1, k0 = z0 / (st.renderZoom || 1);
+        gest = { kind: 'pinch', d0: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, z0, cx: (mx - st.pan.x) / k0, cy: (my - st.pan.y) / k0 };
+        el('tip').hidden = true; el('duel').hidden = true;
+      }
+    }, { passive: false });
+    cv.addEventListener('pointermove', e => {
+      if (e.pointerType !== 'touch' || !fingers.has(e.pointerId) || !gest) return;
+      fingers.set(e.pointerId, [e.clientX, e.clientY]);
+      if (gest.kind === 'pinch') {
+        if (fingers.size < 2) return;
+        const [a, b] = [...fingers.values()];
+        const [mx, my] = boardXY((a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
+        const z1 = Math.min(2, Math.max(.5, gest.z0 * Math.hypot(a[0] - b[0], a[1] - b[1]) / gest.d0));
+        const k1 = z1 / (st.renderZoom || 1);
+        st.zoom = z1; st.pan.x = mx - gest.cx * k1; st.pan.y = my - gest.cy * k1;
+        applyPan();
+        const note = el('zoomNote'); note.textContent = 'Масштаб ' + Math.round(z1 * 100) + '%'; note.hidden = false;
+        return;
+      }
+      if (gest.kind !== 'tap' && gest.kind !== 'pan') return;
+      const dx = e.clientX - gest.sx, dy = e.clientY - gest.sy;
+      if (gest.kind === 'tap' && Math.abs(dx) + Math.abs(dy) > 10) { gest.kind = 'pan'; clearTimeout(st.pressT); el('tip').hidden = true; el('duel').hidden = true; }
+      if (gest.kind === 'pan') { st.pan.x = gest.px + dx; st.pan.y = gest.py + dy; applyPan(); }
+    }, { passive: false });
+    const lift = e => {
+      if (e.pointerType !== 'touch' || !fingers.has(e.pointerId)) return;
+      fingers.delete(e.pointerId);
+      clearTimeout(st.pressT);
+      st.lastTouch = performance.now();
+      if (gest && gest.kind === 'pinch') {
+        if (fingers.size === 1) { const [q] = [...fingers.values()]; gest = { kind: 'pan', sx: q[0], sy: q[1], px: st.pan.x, py: st.pan.y, zoomed: true }; }
+        else if (!fingers.size) { gest = null; settleZoom(); }
+        return;
+      }
+      if (fingers.size) return;
+      const g = gest;
+      gest = null;
+      if (!g) return;
+      if (g.zoomed) settleZoom();
+      if (e.type === 'pointerup' && g.kind === 'tap') onTap(e);
+    };
+    cv.addEventListener('pointerup', lift);
+    cv.addEventListener('pointercancel', lift);
+    cv.addEventListener('mousedown', e => {
+      if (e.button !== 0) return;
+      st.drag = { sx: e.clientX, sy: e.clientY, px: st.pan.x, py: st.pan.y, moved: false };
+    });
+    window.addEventListener('mousemove', e => {
+      const d = st.drag;
+      if (!d) return;
+      const dx = e.clientX - d.sx, dy = e.clientY - d.sy;
+      if (!d.moved && Math.abs(dx) + Math.abs(dy) > 5) { d.moved = true; el('board').classList.add('dragging'); el('tip').hidden = true; el('duel').hidden = true; }
+      if (d.moved) { st.pan.x = d.px + dx; st.pan.y = d.py + dy; applyPan(); }
+    });
+    window.addEventListener('mouseup', () => {
+      if (st.drag && st.drag.moved) st.suppressClick = true;
+      st.drag = null;
+      el('board').classList.remove('dragging');
+    });
+    cv.addEventListener('contextmenu', e => e.preventDefault());
+    cv.addEventListener('mousedown', e => { if (e.button === 2) { st.rmb = true; e.preventDefault(); if (st.sel != null) draw(); } });
+    window.addEventListener('mouseup', e => {
+      if (e.button !== 2 || !st.rmb) return;
+      st.rmb = false;
+      if (e.target === cv) onRightClick(e);
+      draw();
+    });
+    cv.addEventListener('mousemove', onMove);
+    cv.addEventListener('mouseleave', () => { el('tip').hidden = true; el('duel').hidden = true; if (st.hover) { st.hover = null; draw(); } });
+    try { st.relief = localStorage.getItem('relief') !== '0'; } catch (e) { st.relief = true; }
+    el('reliefToggle').setAttribute('aria-pressed', String(st.relief));
+    el('reliefToggle').addEventListener('click', () => { st.relief = !st.relief; try { localStorage.setItem('relief', st.relief ? '1' : '0'); } catch (e) { } el('reliefToggle').setAttribute('aria-pressed', String(st.relief)); draw(); });
+    el('altToggle').addEventListener('click', () => setVariant(st.variant === 2 ? 1 : 2));
+    el('threatToggle').addEventListener('click', () => { st.threat = !st.threat; el('threatToggle').setAttribute('aria-pressed', String(st.threat)); draw(); });
+    el('undo').addEventListener('click', () => { st.plan.pop(); saveDraft(); renderSide(); draw(); });
+    el('reset').addEventListener('click', () => { st.plan = []; saveDraft(); renderSide(); draw(); });
+    const hold = kind => () => {
+      const u = unitById(st.sel);
+      if (!u) return;
+      const pos = stateAfter(st.plan).pos.get(u.id);
+      push({ t: 'hold', kind, unit: u.id, type: u.type, from: pos.slice(), to: pos.slice(), target: null, note: '' });
+    };
+    el('holdStand').addEventListener('click', hold('stand'));
+    el('holdFortify').addEventListener('click', hold('fortify'));
+    el('holdHeal').addEventListener('click', hold('heal'));
+    el('holdFree').addEventListener('click', hold('free'));
+    el('ubHeal').addEventListener('click', hold('heal'));
+    el('ubFortify').addEventListener('click', hold('fortify'));
+    el('ubStand').addEventListener('click', hold('stand'));
+    el('ubFree').addEventListener('click', hold('free'));
+    const wake = () => {
+      if (st.view !== 'mine' || st.sel == null) return;
+      for (let i = st.plan.length - 1; i >= 0; i--) {
+        if (st.plan[i].t === 'hold' && st.plan[i].unit === st.sel) { st.plan.splice(i, 1); break; }
+      }
+      saveDraft(); renderSide(); draw();
+    };
+    el('ubWake').addEventListener('click', wake);
+    const pillage = () => {
+      if (st.view !== 'mine' || st.sel == null) return;
+      const u = unitById(st.sel), state = stateAfter(st.plan), pi = pillageInfo(u, state);
+      if (!pi) return;
+      const q = state.pos.get(u.id);
+      push({ t: 'pillage', unit: u.id, type: u.type, from: q.slice(), to: q.slice(), at: q.slice(), heal: pi.heal, what: pi.what, target: null, note: '' });
+    };
+    el('ubPillage').addEventListener('click', pillage);
+    el('ubFire').addEventListener('click', toggleFire);
+    el('holdPillage').addEventListener('click', pillage);
+    el('holdWake').addEventListener('click', wake);
+    const undo = () => { if (st.view !== 'mine' || !st.plan.length) return; st.plan.pop(); saveDraft(); renderSide(); draw(); };
+    const reset = () => { if (st.view !== 'mine') return; st.plan = []; saveDraft(); renderSide(); draw(); };
+
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && st.rmb) { st.rmb = false; draw(); return; }
+      if (e.key === 'Escape' && fireOn()) { st.fire = null; renderSide(); draw(); return; }
+      if ((e.code === 'KeyB' || /^[bи]$/i.test(e.key)) && !e.ctrlKey && !e.metaKey && !e.altKey && !/INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || '')) { e.preventDefault(); toggleFire(); return; }
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && (e.key === 'z' || e.key === 'я' || e.code === 'KeyZ') && !/INPUT|TEXTAREA/.test((document.activeElement || {}).tagName || '')) { e.preventDefault(); undo(); }
+    });
+    el('comment').addEventListener('input', saveDraft);
+    el('save').addEventListener('click', () => save(false));
+    el('nextBtn').addEventListener('click', onNext);
+
+    loadTextures();
+    el('aiToggle').addEventListener('click', () => { st.view = st.view === 'mine' ? 'ai' : 'mine'; el('tip').hidden = true; el('duel').hidden = true; renderSide(); draw(); });
+    el('board').addEventListener('wheel', onWheel, { passive: false });
+    window.addEventListener('hashchange', route);
+    window.addEventListener('scroll', placeOverlays, { passive: true });
+    window.addEventListener('resize', () => { placeOverlays(); clearTimeout(st.rz); st.rz = setTimeout(resize, 120); });
+    route();
+    connectDb();
+  }
+  boot();
+})();
+</script>
