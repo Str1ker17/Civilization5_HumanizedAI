@@ -507,6 +507,7 @@ struct Options
 	bool bSaveAtEnd;
 	bool bKeepHumans;
 	int iSeat;
+	int iGameType;
 	bool bKeepGameType;
 	int iSeed;
 	int iTurns;
@@ -857,7 +858,7 @@ static bool CopyFileTo(const std::string& from, const std::string& to)
 
 static void Usage()
 {
-	fprintf(stderr, "usage: Headless.exe --game DIR --dll FILE --db FILE --locdb FILE --cache DIR [--seed N] [--turns N] [--map SCRIPT] [--worldsize T] [--speed T] [--handicap T] [--civs A,B] [--minors N] [--options \"O=1 ...\"] [--mistakes 1=H,...] [--lang ru_RU] [--load FILE] [--resave FILE] [--resave-raw FILE] [--save FILE] [--save-turn N] [--save-at start|end] [--keep-humans] [--seat PLAYER] [--keep-game-type] [--initial-save FILE] [--lua FILE] [--human CIV] [--fake-human FILE] [--replay FILE] [--journal-out FILE] [--autosaves] [--reload-at TURN[:FILE]]\n");
+	fprintf(stderr, "usage: Headless.exe --game DIR --dll FILE --db FILE --locdb FILE --cache DIR [--seed N] [--turns N] [--map SCRIPT] [--worldsize T] [--speed T] [--handicap T] [--civs A,B] [--minors N] [--options \"O=1 ...\"] [--mistakes 1=H,...] [--lang ru_RU] [--load FILE] [--resave FILE] [--resave-raw FILE] [--save FILE] [--save-turn N] [--save-at start|end] [--keep-humans] [--seat PLAYER] [--game-type N] [--keep-game-type] [--initial-save FILE] [--lua FILE] [--human CIV] [--fake-human FILE] [--replay FILE] [--journal-out FILE] [--autosaves] [--reload-at TURN[:FILE]]\n");
 }
 
 int main(int argc, char** argv)
@@ -881,6 +882,7 @@ int main(int argc, char** argv)
 	o.bSaveAtEnd = false;
 	o.bKeepHumans = false;
 	o.iSeat = -1;
+	o.iGameType = -1;
 	o.bKeepGameType = false;
 	o.iReloadTurn = -1;
 	for(int i = 1; i < argc; i++)
@@ -916,6 +918,7 @@ int main(int argc, char** argv)
 		else if(a == "--save-at") { o.bSaveAtEnd = (std::string(v) == "end"); i++; }
 		else if(a == "--keep-humans") { o.bKeepHumans = true; }
 		else if(a == "--seat") { o.iSeat = atoi(v); i++; }
+		else if(a == "--game-type") { o.iGameType = atoi(v); i++; }
 		else if(a == "--keep-game-type") { o.bKeepGameType = true; }
 		else if(a == "--initial-save") { g_strInitialSave = v; i++; }
 		else if(a == "--lua") { o.strLua = v; i++; }
@@ -1041,7 +1044,8 @@ int main(int argc, char** argv)
 		HostSaveLoadOptions kLoad;
 		kLoad.bHumansToAI = !o.bKeepHumans && o.iSeat < 0;
 		kLoad.iSeat = o.iSeat;
-		kLoad.bForceSinglePlayer = !o.bKeepGameType;
+		kLoad.iGameType = o.iGameType;
+		kLoad.bForceSinglePlayer = !o.bKeepGameType && o.iGameType < 0;
 		kLoad.strResaveRaw = o.strResaveRaw;
 		if(!HostSaveFileLoad(o.strLoad, g_pContext, g_pGame, g_pPreGame, kLoad))
 			return 1;
@@ -1087,6 +1091,7 @@ int main(int argc, char** argv)
 			kInitial.bHumansToAI = false;
 			kInitial.bForceSinglePlayer = false;
 			kInitial.iSeat = -1;
+			kInitial.iGameType = -1;
 			if(!HostSaveFileLoad("initial.Civ5Save", g_pContext, g_pGame, g_pPreGame, kInitial))
 				return 1;
 			DumpPreGame("journal initial state");
@@ -1194,6 +1199,7 @@ int main(int argc, char** argv)
 				kReload.bHumansToAI = false;
 				kReload.bForceSinglePlayer = false;
 				kReload.iSeat = -1;
+				kReload.iGameType = -1;
 				HLog("replay: load at update %d from %s (save at update %d, inside %d, autosave call %d)\n", aiInfo[0], szName, aiInfo[8], aiInfo[9], aiInfo[10]);
 				if(!HostSaveFileLoad(szName, g_pContext, g_pGame, g_pPreGame, kReload))
 					return 1;
@@ -1226,6 +1232,8 @@ int main(int argc, char** argv)
 			HostSaveLoadOptions kReload;
 			kReload.bHumansToAI = false;
 			kReload.bForceSinglePlayer = false;
+			kReload.iSeat = -1;
+			kReload.iGameType = -1;
 			HLog("reload at turn %d from %s\n", iTurn, strFile.c_str());
 			if(!HostSaveFileLoad(strFile, g_pContext, g_pGame, g_pPreGame, kReload))
 				return 1;

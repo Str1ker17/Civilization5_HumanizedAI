@@ -5,6 +5,7 @@ struct HostSaveLoadOptions
 	bool bHumansToAI;
 	bool bForceSinglePlayer;
 	int iSeat;
+	int iGameType;
 	std::string strResaveRaw;
 };
 

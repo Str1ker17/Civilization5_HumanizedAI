@@ -798,6 +798,11 @@ bool HostSaveFileLoad(const std::string& strPath, ICvGameContext1* pContext, ICv
 		HLog("load: game type %d switched to single player\n", eSavedType);
 		pPreGame->setGameType(GAME_SINGLE_PLAYER);
 	}
+	if(kOptions.iGameType >= 0 && kOptions.iGameType != eSavedType)
+	{
+		HLog("load: game type %d set to %d\n", eSavedType, kOptions.iGameType);
+		pPreGame->setGameType((GameTypes)kOptions.iGameType);
+	}
 	if(kOptions.bHumansToAI)
 	{
 		for(int i = 0; i < MAX_PLAYERS; i++)
@@ -813,6 +818,14 @@ bool HostSaveFileLoad(const std::string& strPath, ICvGameContext1* pContext, ICv
 	{
 		const PlayerTypes eSeat = (PlayerTypes)kOptions.iSeat;
 		const HandicapTypes eSeatHandicap = pPreGame->handicap(eSeat);
+		for(int i = 0; i < MAX_PLAYERS; i++)
+		{
+			if(pPreGame->slotStatus((PlayerTypes)i) == SS_OBSERVER)
+			{
+				pPreGame->setSlotStatus((PlayerTypes)i, SS_CLOSED);
+				HLog("load: observer slot %d closed\n", i);
+			}
+		}
 		for(int i = 0; i < MAX_PLAYERS; i++)
 		{
 			const PlayerTypes eOld = (PlayerTypes)i;
