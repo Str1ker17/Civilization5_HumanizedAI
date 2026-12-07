@@ -1917,6 +1917,22 @@ void HumanizedWar::DoTurn(CvPlayer& kPlayer)
 	if(kState.m_iStage == 3 && bSameReady)
 	{
 		bReady = kNear.bReadyNow || bWave;
+		if(!bReady && HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_REGROUP_SOON", kPlayer.GetID()))
+		{
+			HumanizedSiege kSoon = kNear;
+			for(size_t i = 0; i < kState.m_aiUnits.size(); i++)
+			{
+				CvUnit* pUnit = kPlayer.getUnit(kState.m_aiUnits[i]);
+				if(pUnit == NULL || std::find(kSoon.aiUnits.begin(), kSoon.aiUnits.end(), kState.m_aiUnits[i]) != kSoon.aiUnits.end())
+					continue;
+				if(HumanizedWar::PathTurns(pUnit, pTarget, NULL) <= 3)
+					kSoon.aiUnits.push_back(kState.m_aiUnits[i]);
+			}
+			SiegeFacts(kPlayer, kSoon, false);
+			bReady = kSoon.bReadyNow;
+			if(bReady)
+				Log(kPlayer, "campaign holds", CvString::format("with units 3 turns away, %d of %d, %s", (int)kSoon.aiUnits.size(), (int)kState.m_aiUnits.size(), SiegeText(kSoon).c_str()), CampaignPower(kPlayer, kState));
+		}
 		if(!bReady && HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_REGROUP_ENROUTE", kPlayer.GetID()))
 		{
 			HumanizedSiege kAll = kNear;
