@@ -1606,9 +1606,31 @@ CvPlot* SafeSettleSite(CvPlayer& kPlayer, CvUnit* pUnit, int& iScore)
 
 bool HumanizedEconomy::IsSlotOption(const char* szOption, PlayerTypes ePlayer)
 {
+	if(ePlayer < 0 || ePlayer >= 32)
+		return false;
 	int iMask = 0;
-	CvPreGame::GetGameOption((GameOptionTypes)FString::Hash(szOption), iMask);
-	return ePlayer >= 0 && ePlayer < 32 && ((iMask >> ePlayer) & 1) != 0;
+	if(CvPreGame::GetGameOption((GameOptionTypes)FString::Hash(szOption), iMask))
+		return ((iMask >> ePlayer) & 1) != 0;
+	int iExplicit = 0;
+	if(CvPreGame::GetGameOption((GameOptionTypes)FString::Hash("GAMEOPTION_HUMANIZED_EXPLICIT"), iExplicit))
+		return false;
+	static const char* const aszDefaultOn[] =
+	{
+		"GAMEOPTION_HUMANIZED_NO_TRADE", "GAMEOPTION_HUMANIZED_RING_RISK", "GAMEOPTION_HUMANIZED_RING_TARGETS", "GAMEOPTION_HUMANIZED_HOLD_WALL",
+		"GAMEOPTION_HUMANIZED_PILLAGE", "GAMEOPTION_HUMANIZED_CHAIN", "GAMEOPTION_HUMANIZED_FOG_PATH", "GAMEOPTION_HUMANIZED_LAND_STEP",
+		"GAMEOPTION_HUMANIZED_NO_ABORT_AT_WALL", "GAMEOPTION_HUMANIZED_FIRE_POSITIONS", "GAMEOPTION_HUMANIZED_AVOID_CS", "GAMEOPTION_HUMANIZED_ROTATE_WOUNDED",
+		"GAMEOPTION_HUMANIZED_RAM_WAVE", "GAMEOPTION_HUMANIZED_RANGED_REACH", "GAMEOPTION_HUMANIZED_RAZE_WON", "GAMEOPTION_HUMANIZED_ROOM_SAFE",
+		"GAMEOPTION_HUMANIZED_HOLD_WALL_SHOOT", "GAMEOPTION_HUMANIZED_DEFENDER_FIRST", "GAMEOPTION_HUMANIZED_CAPTURE_CIVILIANS", "GAMEOPTION_HUMANIZED_OPTICS",
+		"GAMEOPTION_HUMANIZED_CITY_TARGETS", "GAMEOPTION_HUMANIZED_MASS_ATTACK", "GAMEOPTION_HUMANIZED_FOG_SHOT", "GAMEOPTION_HUMANIZED_HEAL_FIRST",
+		"GAMEOPTION_HUMANIZED_RESERVE_WALL", "GAMEOPTION_HUMANIZED_HEAL_CAPTURER", "GAMEOPTION_HUMANIZED_ROTATE", "GAMEOPTION_HUMANIZED_STEP_ASIDE",
+		"GAMEOPTION_HUMANIZED_FORMATION", "GAMEOPTION_HUMANIZED_SAME_READY", "GAMEOPTION_HUMANIZED_REGROUP_SOON"
+	};
+	for(size_t i = 0; i < sizeof(aszDefaultOn) / sizeof(aszDefaultOn[0]); i++)
+	{
+		if(strcmp(szOption, aszDefaultOn[i]) == 0)
+			return true;
+	}
+	return false;
 }
 
 bool HumanizedEconomy::HasSettleSite(CvPlayer& kPlayer)
