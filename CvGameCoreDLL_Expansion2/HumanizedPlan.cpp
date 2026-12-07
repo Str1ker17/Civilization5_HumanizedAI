@@ -331,6 +331,22 @@ bool StartPrepare(CvPlayer& kPlayer, CvHumanizedPlanState& kState, const Victory
 	return true;
 }
 
+bool HoldsAtWall(const CvPlayer& kPlayer, const CvCity* pCity)
+{
+	if(pCity == NULL || !HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_NO_ABORT_AT_WALL", kPlayer.GetID()))
+		return false;
+	const int iRange = HumanizedWar::CityZone(pCity, kPlayer.getTeam()) + 2;
+	if(HumanizedWar::FallTurns(kPlayer, pCity, iRange) > 2)
+		return false;
+	int iLoop = 0;
+	for(const CvUnit* pUnit = kPlayer.firstUnit(&iLoop); pUnit != NULL; pUnit = kPlayer.nextUnit(&iLoop))
+	{
+		if(pUnit->getDomainType() == DOMAIN_LAND && pUnit->IsCombatUnit() && !pUnit->IsCanAttackRanged() && !pUnit->isNoCapture() && plotDistance(pUnit->getX(), pUnit->getY(), pCity->getX(), pCity->getY()) <= iRange)
+			return true;
+	}
+	return false;
+}
+
 void UpdateCampaign(CvPlayer& kPlayer, CvHumanizedPlanState& kState, CvString& strWhy)
 {
 	const CvHumanizedWarState& kWar = kPlayer.GetHumanizedWar();
@@ -344,6 +360,13 @@ void UpdateCampaign(CvPlayer& kPlayer, CvHumanizedPlanState& kState, CvString& s
 	{
 		kState.m_iGap = 0;
 		strWhy = "force holds, " + SiegeText(kSiege);
+		return;
+	}
+	if(HoldsAtWall(kPlayer, pTarget))
+	{
+		kState.m_iGap = 0;
+		ClearOrders(kState);
+		strWhy = "holds at wall, " + SiegeText(kSiege);
 		return;
 	}
 	if(!kSiege.bFeasible)

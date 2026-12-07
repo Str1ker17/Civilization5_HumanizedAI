@@ -1090,6 +1090,25 @@ bool ServesSiege(const CvCity* pCity, const HumanizedSiege& kSiege, const CvUnit
 	return IsArmyUnit(pkUnit) && !kSiege.bSea && pCity->getArea() == kSiege.pTarget->getArea();
 }
 
+int CappedVolley(const HumanizedSiege& kSiege)
+{
+	if(kSiege.iPositions < 0 || (int)kSiege.aiShots.size() * 2 <= kSiege.iPositions)
+		return kSiege.iVolley;
+	std::vector<int> aiShots = kSiege.aiShots;
+	std::sort(aiShots.begin(), aiShots.end(), std::greater<int>());
+	int iShots = 0;
+	int iKept = 0;
+	for(size_t i = 0; i < aiShots.size(); i++)
+	{
+		iShots += aiShots[i];
+		if((int)i * 2 + 2 <= kSiege.iPositions)
+			iKept += aiShots[i];
+		else if((int)i * 2 + 1 == kSiege.iPositions)
+			iKept += aiShots[i] / 2;
+	}
+	return kSiege.iVolley - iShots + iKept;
+}
+
 void FallAndHold(HumanizedSiege& kSiege)
 {
 	kSiege.iFallTurns = MAX_INT;
@@ -1104,8 +1123,9 @@ void FallAndHold(HumanizedSiege& kSiege)
 	for(int iTurn = 1; ; iTurn++)
 	{
 		const bool bShoot = iTurn > kSiege.iApproach;
-		int iField = bShoot ? std::min(kSiege.iFieldVolley, kSiege.iVolley) : 0;
-		int iCity = bShoot ? kSiege.iVolley - iField : 0;
+		const int iVolley = CappedVolley(kSiege);
+		int iField = bShoot ? std::min(kSiege.iFieldVolley, iVolley) : 0;
+		int iCity = bShoot ? iVolley - iField : 0;
 		for(size_t i = 0; i < aiHP.size() && iField > 0; i++)
 		{
 			const int iHit = std::min(iField, aiHP[i]);
@@ -1137,7 +1157,7 @@ void FallAndHold(HumanizedSiege& kSiege)
 			if(iPool < 0)
 				kSiege.iHoldTurns = iTurn - 1;
 		}
-		const bool bFallKnown = kSiege.iFallTurns != MAX_INT || (bShoot && (!bGuards || std::min(kSiege.iFieldVolley, kSiege.iVolley) == 0) && kSiege.iVolley <= kSiege.iHeal);
+		const bool bFallKnown = kSiege.iFallTurns != MAX_INT || (bShoot && (!bGuards || std::min(kSiege.iFieldVolley, iVolley) == 0) && iVolley <= kSiege.iHeal);
 		const bool bHoldKnown = kSiege.iHoldTurns != MAX_INT || iIncoming == 0;
 		if(bFallKnown && bHoldKnown)
 			break;
@@ -1291,15 +1311,20 @@ void AddUnitType(HumanizedSiege& kSiege, UnitTypes eUnit, int iVolley)
 		kSiege.iStrike += CityCounterEstimate(kSiege.pTarget->getStrengthValue(), pkUnit->GetCombat() * (100 + iCityAttack));
 	}
 	else if(pkUnit->GetRangedCombat() > 0)
+	{
 		kSiege.iFieldVolley += iVolley;
+		kSiege.aiShots.push_back(iVolley);
+	}
 }
 
-void SiegeFacts(CvPlayer& kPlayer, HumanizedSiege& kSiege, bool bVirtual)
+void SiegeFacts(CvPlayer& kPlayer, HumanizedSiege& kSiege, bool bVirtual, HumanizedSiege* pReal = NULL)
 {
 	CvCity* pTarget = kSiege.pTarget;
 	const int iReserve = GC.getMAX_HIT_POINTS() * HumanizedTactics::WoundedPercent() / 100;
 	kSiege.iVolley = 0;
 	kSiege.iFieldVolley = 0;
+	kSiege.aiShots.clear();
+	kSiege.iPositions = -1;
 	kSiege.iPool = 0;
 	kSiege.iCapture = 0;
 	kSiege.iIncoming = 0;
@@ -1353,7 +1378,10 @@ void SiegeFacts(CvPlayer& kPlayer, HumanizedSiege& kSiege, bool bVirtual)
 		const int iVolley = CityVolley(pUnit, pTarget);
 		kSiege.iVolley += iVolley;
 		if(pUnit->IsCanAttackRanged())
+		{
 			kSiege.iFieldVolley += iVolley;
+			kSiege.aiShots.push_back(iVolley);
+		}
 		kSiege.iPool += std::max(0, pUnit->GetCurrHitPoints() - iReserve);
 		if(!pUnit->IsCanAttackRanged() && !pUnit->isNoCapture())
 			kSiege.iCapture++;
@@ -1364,6 +1392,18 @@ void SiegeFacts(CvPlayer& kPlayer, HumanizedSiege& kSiege, bool bVirtual)
 		}
 		if(pSample == NULL || (pUnit->IsCanAttackRanged() && !pSample->IsCanAttackRanged()))
 			pSample = pUnit;
+	}
+	if(!kSiege.bSea && HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_FIRE_POSITIONS", kPlayer.GetID()))
+	{
+		const CvUnit* pShooter = pSample && pSample->IsCanAttackRanged() ? pSample : NULL;
+		int iLoop = 0;
+		for(const CvUnit* pUnit = kPlayer.firstUnit(&iLoop); pUnit != NULL && pShooter == NULL; pUnit = kPlayer.nextUnit(&iLoop))
+		{
+			if(pUnit->IsCanAttackRanged() && pUnit->getDomainType() == DOMAIN_LAND && !pUnit->isDelayedDeath())
+				pShooter = pUnit;
+		}
+		if(pShooter)
+			kSiege.iPositions = HumanizedTactics::SafeFirePositions(static_cast<CvPlayerAI&>(kPlayer), pTarget, pShooter, pBuild ? pBuild->plot() : pShooter->plot());
 	}
 	if(pSample)
 	{
@@ -1377,6 +1417,9 @@ void SiegeFacts(CvPlayer& kPlayer, HumanizedSiege& kSiege, bool bVirtual)
 			EstimatedIncoming(kPlayer, kSiege, eFirst);
 	}
 	kSiege.bReadyNow = SiegeWins(kSiege);
+	kSiege.bWithSupply = kSiege.bReadyNow;
+	if(pReal)
+		*pReal = kSiege;
 	if(bVirtual)
 	{
 		int iLoop = 0;
@@ -1388,6 +1431,7 @@ void SiegeFacts(CvPlayer& kPlayer, HumanizedSiege& kSiege, bool bVirtual)
 			iUnits++;
 			AddUnitType(kSiege, eUnit, TypeVolley(kPlayer, eUnit, pTarget));
 		}
+		kSiege.bWithSupply = SiegeWins(kSiege);
 	}
 	while(!SiegeWins(kSiege) && iUnits < CAMPAIGN_MAX_UNITS)
 	{
@@ -1588,7 +1632,20 @@ CvCity* FirstCityMet(CvPlayer& kPlayer, CvCity* pFrom, CvCity* pTarget)
 
 CvString SiegeText(const HumanizedSiege& kSiege)
 {
-	return CvString::format("volley %d heal %d hp %d incoming %d guards %d pool %d fall %d hold %d capture %d units %d missing %d", kSiege.iVolley, kSiege.iHeal, kSiege.iCityHP, kSiege.iIncoming, (int)kSiege.aiGuardHP.size(), kSiege.iPool, kSiege.iFallTurns == MAX_INT ? -1 : kSiege.iFallTurns, kSiege.iHoldTurns == MAX_INT ? -1 : kSiege.iHoldTurns, kSiege.iCapture, (int)kSiege.aiUnits.size(), (int)kSiege.aeMissing.size());
+	return CvString::format("volley %d heal %d hp %d incoming %d guards %d pool %d fall %d hold %d capture %d units %d missing %d field %d strike %d approach %d positions %d", kSiege.iVolley, kSiege.iHeal, kSiege.iCityHP, kSiege.iIncoming, (int)kSiege.aiGuardHP.size(), kSiege.iPool, kSiege.iFallTurns == MAX_INT ? -1 : kSiege.iFallTurns, kSiege.iHoldTurns == MAX_INT ? -1 : kSiege.iHoldTurns, kSiege.iCapture, (int)kSiege.aiUnits.size(), (int)kSiege.aeMissing.size(), kSiege.iFieldVolley, kSiege.iStrike, kSiege.iApproach, kSiege.iPositions < 0 ? -1 : kSiege.iPositions / 2);
+}
+
+CvString UnitsText(CvPlayer& kPlayer, const HumanizedSiege& kSiege)
+{
+	CvString strText;
+	for(size_t i = 0; i < kSiege.aiUnits.size(); i++)
+	{
+		const CvUnit* pUnit = kPlayer.getUnit(kSiege.aiUnits[i]);
+		if(pUnit == NULL || pUnit->isDelayedDeath())
+			continue;
+		strText += CvString::format("%s%s hp %d dist %d volley %d", strText.empty() ? "" : "; ", pUnit->getUnitInfo().GetType(), pUnit->GetCurrHitPoints(), plotDistance(pUnit->getX(), pUnit->getY(), kSiege.pTarget->getX(), kSiege.pTarget->getY()), CityVolley(pUnit, kSiege.pTarget));
+	}
+	return strText;
 }
 }
 
@@ -1681,6 +1738,8 @@ bool HumanizedWar::PrepareSiege(CvPlayer& kPlayer, CvCity* pTarget, HumanizedSie
 	kSiege.iIncoming = 0;
 	kSiege.iStrike = 0;
 	kSiege.iFieldVolley = 0;
+	kSiege.aiShots.clear();
+	kSiege.iPositions = -1;
 	kSiege.aiGuardHP.clear();
 	kSiege.aiGuardHit.clear();
 	kSiege.iPool = 0;
@@ -1811,7 +1870,13 @@ void HumanizedWar::DoTurn(CvPlayer& kPlayer)
 	CvCity* pCity = pTarget ? pTarget->getPlotCity() : NULL;
 	if(pCity == NULL || pCity->getOwner() == kPlayer.GetID())
 	{
-		EndCampaign(kPlayer, kState, pCity ? "captured" : "target gone", pCity != NULL);
+		bool bRazedByUs = false;
+		for(int iU = 0; pCity == NULL && pTarget && iU < pTarget->getNumUnits() && HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_RAZE_WON", kPlayer.GetID()); iU++)
+		{
+			const CvUnit* pOn = pTarget->getUnitByIndex(iU);
+			bRazedByUs = bRazedByUs || (pOn && pOn->getOwner() == kPlayer.GetID() && pOn->IsCombatUnit());
+		}
+		EndCampaign(kPlayer, kState, pCity ? "captured" : (bRazedByUs ? "captured and burned" : "target gone"), pCity != NULL || bRazedByUs);
 		return;
 	}
 	if(pCity->getOwner() != kState.m_iEnemy || !IsEnemy(kPlayer, pCity->getOwner()))
@@ -1827,7 +1892,8 @@ void HumanizedWar::DoTurn(CvPlayer& kPlayer)
 	kNear.bSea = kNear.pSeaRally != NULL && kState.m_iRallyPlot == kState.m_iSeaRallyPlot;
 	kNear.pRally = kNear.bSea ? NULL : CityAt(kState.m_iRallyPlot);
 	kNear.iTravel = 0;
-	const int iRange = kState.m_iStage == 1 ? GATHER_RANGE : STAGE_RANGE;
+	const int iZone = HumanizedWar::CityZone(pCity, kPlayer.getTeam());
+	const int iRange = kState.m_iStage == 1 ? GATHER_RANGE : iZone + (HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_ZONE_EDGE", kPlayer.GetID()) ? 1 : 2);
 	int iDistance = 0;
 	for(size_t i = 0; i < kState.m_aiUnits.size(); i++)
 	{
@@ -1840,12 +1906,34 @@ void HumanizedWar::DoTurn(CvPlayer& kPlayer)
 	}
 	SiegeFacts(kPlayer, kNear, false);
 	bool bReady = kNear.bReadyNow;
-	if(kState.m_iStage == 3)
+	const bool bWave = kState.m_iStage >= 2 && HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_RAM_WAVE", kPlayer.GetID()) && kNear.iCapture > 0 && HumanizedWar::FallTurns(kPlayer, pCity, iZone + 1) <= 2;
+	if(!bReady && kState.m_iStage == 2 && bWave)
+	{
+		bReady = true;
+		Log(kPlayer, "campaign wave", CvString::format("falls in %d with units in %d, %s", HumanizedWar::FallTurns(kPlayer, pCity, iZone + 1), iZone + 1, SiegeText(kNear).c_str()), CampaignPower(kPlayer, kState));
+	}
+	HumanizedSiege kReal = kNear;
+	const bool bSameReady = HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_SAME_READY", kPlayer.GetID());
+	if(kState.m_iStage == 3 && bSameReady)
+	{
+		bReady = kNear.bReadyNow || bWave;
+		if(!bReady && HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_REGROUP_ENROUTE", kPlayer.GetID()))
+		{
+			HumanizedSiege kAll = kNear;
+			kAll.aiUnits = kState.m_aiUnits;
+			SiegeFacts(kPlayer, kAll, false);
+			bReady = kAll.bReadyNow;
+			if(bReady)
+				Log(kPlayer, "campaign holds", CvString::format("with units en route, %s", SiegeText(kAll).c_str()), CampaignPower(kPlayer, kState));
+		}
+	}
+	else if(kState.m_iStage == 3)
 	{
 		HumanizedSiege kAll = kNear;
 		kAll.aiUnits = kState.m_aiUnits;
-		SiegeFacts(kPlayer, kAll, false);
-		bReady = kAll.bReadyNow;
+		const bool bSupply = HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_REGROUP_SUPPLY", kPlayer.GetID());
+		SiegeFacts(kPlayer, kAll, bSupply, &kReal);
+		bReady = kAll.bWithSupply;
 		kNear = kAll;
 	}
 	const bool bStuck = iDistance >= kState.m_iLastDistance;
@@ -1861,7 +1949,7 @@ void HumanizedWar::DoTurn(CvPlayer& kPlayer)
 	{
 		kState.m_iStage = 3;
 		kState.m_iStageTurn = iTurn;
-		Log(kPlayer, "campaign assault", CvString::format("staged %d of %d, %s", (int)kNear.aiUnits.size(), (int)kState.m_aiUnits.size(), SiegeText(kNear).c_str()), CampaignPower(kPlayer, kState));
+		Log(kPlayer, "campaign assault", CvString::format("staged %d of %d zone %d, %s, %s", (int)kNear.aiUnits.size(), (int)kState.m_aiUnits.size(), iZone, SiegeText(kNear).c_str(), UnitsText(kPlayer, kNear).c_str()), CampaignPower(kPlayer, kState));
 	}
 	else if(kState.m_iStage == 2 && bStuck)
 	{
@@ -1880,8 +1968,10 @@ void HumanizedWar::DoTurn(CvPlayer& kPlayer)
 	{
 		kState.m_iStage = 2;
 		kState.m_iStageTurn = iTurn;
-		Log(kPlayer, "campaign regroup", SiegeText(kNear), CampaignPower(kPlayer, kState));
+		Log(kPlayer, "campaign regroup", CvString::format("%s, %s", SiegeText(kReal).c_str(), UnitsText(kPlayer, kReal).c_str()), CampaignPower(kPlayer, kState));
 	}
+	else if(kState.m_iStage == 3)
+		Log(kPlayer, "campaign siege", CvString::format("%s, %s", SiegeText(kReal).c_str(), UnitsText(kPlayer, kReal).c_str()), CampaignPower(kPlayer, kState));
 }
 
 const CvPlot* HumanizedWar::CampaignGoal(const CvPlayer& kPlayer, const CvUnit* pUnit)
@@ -1890,6 +1980,12 @@ const CvPlot* HumanizedWar::CampaignGoal(const CvPlayer& kPlayer, const CvUnit* 
 	if(kState.m_iStage == 0 || std::find(kState.m_aiUnits.begin(), kState.m_aiUnits.end(), pUnit->GetID()) == kState.m_aiUnits.end())
 		return NULL;
 	return kState.m_iStage == 1 ? RallyFor(kState, pUnit) : PlotAt(kState.m_iTargetPlot);
+}
+
+const CvPlot* HumanizedWar::CampaignTargetPlot(const CvPlayer& kPlayer)
+{
+	const CvHumanizedWarState& kState = const_cast<CvPlayer&>(kPlayer).GetHumanizedWar();
+	return kState.m_iStage >= 2 ? PlotAt(kState.m_iTargetPlot) : NULL;
 }
 
 bool HumanizedWar::IsCampaignTarget(const CvPlayer& kPlayer, const CvPlot* pPlot)
@@ -1929,6 +2025,43 @@ int HumanizedWar::PathTurns(CvUnit* pUnit, const CvPlot* pTarget, const CvPlot**
 bool HumanizedWar::IsAssault(const CvPlayer& kPlayer)
 {
 	return const_cast<CvPlayer&>(kPlayer).GetHumanizedWar().m_iStage == 3;
+}
+
+int HumanizedWar::FallTurns(const CvPlayer& kPlayer, const CvCity* pCity, int iRange)
+{
+	int iVolley = 0;
+	int iLoop = 0;
+	for(const CvUnit* pUnit = kPlayer.firstUnit(&iLoop); pUnit != NULL; pUnit = kPlayer.nextUnit(&iLoop))
+	{
+		if(!pUnit->isDelayedDeath() && pUnit->IsCombatUnit() && plotDistance(pUnit->getX(), pUnit->getY(), pCity->getX(), pCity->getY()) <= iRange)
+			iVolley += CityVolley(pUnit, pCity);
+	}
+	const int iNet = iVolley - CityHeal(pCity);
+	const int iHP = pCity->GetMaxHitPoints() - pCity->getDamage();
+	return iNet > 0 ? (iHP + iNet - 1) / iNet : MAX_INT;
+}
+
+int HumanizedWar::CityZone(const CvCity* pCity, TeamTypes eViewer)
+{
+	int iZone = GC.getCITY_ATTACK_RANGE();
+#ifdef BUILDING_CITY_RANGE_MODIFIER
+	iZone += pCity->getCityAttackRangeModifier();
+#endif
+	const CvPlot* pCenter = pCity->plot();
+	for(int iDir = -1; iDir < NUM_DIRECTION_TYPES; iDir++)
+	{
+		const CvPlot* pPlot = iDir < 0 ? pCenter : plotDirection(pCenter->getX(), pCenter->getY(), (DirectionTypes)iDir);
+		if(pPlot == NULL || !pPlot->isVisible(eViewer))
+			continue;
+		const int iDistance = iDir < 0 ? 0 : 1;
+		for(int iU = 0; iU < pPlot->getNumUnits(); iU++)
+		{
+			const CvUnit* pUnit = pPlot->getUnitByIndex(iU);
+			if(pUnit && !pUnit->isDelayedDeath() && pUnit->IsCanAttackRanged() && GET_TEAM(eViewer).isAtWar(pUnit->getTeam()))
+				iZone = std::max(iZone, iDistance + pUnit->GetRange());
+		}
+	}
+	return iZone;
 }
 
 void HumanizedWar::ChooseConquest(CvPlayer& kPlayer, CvCity* pCity)
@@ -2038,6 +2171,18 @@ int HumanizedWar::TechWarValue(CvPlayer& kPlayer, TechTypes eTech)
 		if(IsUniqueUnit(eUnit))
 			iThis += TECH_UNIQUE_VALUE;
 		iValue = std::max(iValue, iThis);
+	}
+	if(GC.getTechInfo(eTech)->IsAllowsEmbarking() && !GET_TEAM(kPlayer.getTeam()).canEmbark() && HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_OPTICS", kPlayer.GetID()))
+	{
+		int iCityLoop = 0;
+		for(CvCity* pCity = kPlayer.firstCity(&iCityLoop); pCity != NULL; pCity = kPlayer.nextCity(&iCityLoop))
+		{
+			if(pCity->isCoastal(GC.getMIN_WATER_SIZE_FOR_OCEAN()))
+			{
+				iValue = std::max(iValue, TECH_MELEE_VALUE / 2);
+				break;
+			}
+		}
 	}
 	return iValue;
 }

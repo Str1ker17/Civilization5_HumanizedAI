@@ -22,6 +22,7 @@
 #include "CvDllInterfaces.h"
 #include "cvStopWatch.h"
 #include "CvUnitMovement.h"
+#include "HumanizedTactics.h"
 
 #define PATH_MOVEMENT_WEIGHT									(1000)
 #define PATH_RIVER_WEIGHT										(100)
@@ -784,6 +785,7 @@ struct UnitPathCacheData
 	bool m_bCanEverEmbark;
 	bool m_bIsEmbarked;
 	bool m_bCanAttack;
+	bool m_bAvoidFog;
 
 	inline int baseMoves(DomainTypes eType) const { return m_aBaseMoves[eType]; }
 	inline int maxMoves() const { return m_iMaxMoves; }
@@ -823,6 +825,7 @@ void UnitPathInitialize(const void* pointer, CvAStar* finder)
 	pCacheData->m_bCanEverEmbark = pUnit->CanEverEmbark();
 	pCacheData->m_bIsEmbarked = pUnit->isEmbarked();
 	pCacheData->m_bCanAttack = pUnit->IsCanAttack();
+	pCacheData->m_bAvoidFog = HumanizedTactics::AvoidsFog(pUnit, finder->GetDestX(), finder->GetDestY(), finder->GetInfo());
 }
 
 //	--------------------------------------------------------------------------------
@@ -1211,6 +1214,9 @@ int PathCost(CvAStarNode* parent, CvAStarNode* node, int data, const void* point
 	}
 
 	FAssert(iCost != MAX_INT);
+
+	if(pCacheData->m_bAvoidFog)
+		iCost += HumanizedTactics::FogPathCost(pToPlot, eUnitTeam, iMovesLeft == 0);
 
 	iCost += PATH_STEP_WEIGHT;
 

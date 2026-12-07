@@ -854,6 +854,23 @@ UnitTypes UnitWithAI(CvCity* pCity, UnitAITypes eUnitAI, int iDomain = NO_DOMAIN
 	return NO_UNIT;
 }
 
+int LandScouts(CvPlayer& kPlayer)
+{
+	int iCount = 0;
+	int iLoop = 0;
+	for(const CvUnit* pUnit = kPlayer.firstUnit(&iLoop); pUnit != NULL; pUnit = kPlayer.nextUnit(&iLoop))
+	{
+		if(pUnit->getDomainType() == DOMAIN_LAND && pUnit->AI_getUnitAIType() == UNITAI_EXPLORE && pUnit->getUnitInfo().GetDefaultUnitAIType() == UNITAI_EXPLORE)
+			iCount++;
+	}
+	for(const CvCity* pCity = kPlayer.firstCity(&iLoop); pCity != NULL; pCity = kPlayer.nextCity(&iLoop))
+	{
+		if(pCity->getProductionUnit() != NO_UNIT && pCity->getProductionUnitAI() == UNITAI_EXPLORE)
+			iCount++;
+	}
+	return iCount;
+}
+
 bool SeaRouteCity(CvPlayer& kPlayer, CvCity* pOnly)
 {
 	int iLoop = 0;
@@ -1650,14 +1667,14 @@ void HumanizedEconomy::ChooseProduction(CvCity* pCity)
 		const CvUnitEntry* pkPlanUnit = GC.getUnitInfo(ePlanUnit);
 		Consider(kBest, CITY_BUILDABLE_UNIT, ePlanUnit, MAX_INT, pkPlanUnit->GetDomainType() == DOMAIN_SEA ? (pkPlanUnit->GetRangedCombat() > 0 ? UNITAI_ASSAULT_SEA : UNITAI_ATTACK_SEA) : NO_UNITAI);
 	}
-	if(pCity->isCapital() && (GC.getGame().getElapsedGameTurns() < 10 || HumanizedWar::NeedsLandScout(kPlayer)) && kPlayer.GetNumUnitsWithUnitAI(UNITAI_EXPLORE, true) == 0)
+	if(pCity->isCapital() && (GC.getGame().getElapsedGameTurns() < 10 || HumanizedWar::NeedsLandScout(kPlayer)) && LandScouts(kPlayer) == 0)
 	{
 		Consider(kBest, CITY_BUILDABLE_UNIT, UnitWithAI(pCity, UNITAI_EXPLORE, DOMAIN_LAND), SCORE_DEFENSE);
 	}
 	if(bEnemyNear && HumanizedWar::LandDefenders(pCity->plot(), kPlayer.GetID()) == 0)
 	{
 		UnitTypes eDefender = HumanizedWar::IsActive(kPlayer) ? HumanizedWar::BestUnitForRole(pCity, ARMY_ROLE_RANGED) : NO_UNIT;
-		Consider(kBest, CITY_BUILDABLE_UNIT, eDefender != NO_UNIT ? eDefender : BestCombatUnit(pCity), SCORE_DEFENSE);
+		Consider(kBest, CITY_BUILDABLE_UNIT, eDefender != NO_UNIT ? eDefender : BestCombatUnit(pCity), SCORE_DEFENSE + (IsSlotOption("GAMEOPTION_HUMANIZED_DEFENDER_FIRST", pCity->getOwner()) ? 1 : 0));
 	}
 
 	if(SettlerWanted(kPlayer, pCity))
