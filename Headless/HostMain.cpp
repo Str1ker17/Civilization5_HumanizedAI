@@ -720,6 +720,8 @@ static void DumpPreGame(const char* szWhere)
 	}
 }
 
+static Database::Connection* g_pGameDb = NULL;
+
 static void SetupPreGame(const Options& o)
 {
 	g_pPreGame->resetSlots();
@@ -741,6 +743,15 @@ static void SetupPreGame(const Options& o)
 
 	g_pPreGame->ResetGameOptions();
 	g_pPreGame->ResetMapOptions();
+	if(g_pGameDb)
+	{
+		Database::Results kDefaults;
+		if(g_pGameDb->Execute(kDefaults, "SELECT Type, \"Default\" FROM GameOptions"))
+		{
+			while(kDefaults.Step())
+				g_pPreGame->SetGameOption(kDefaults.GetText(0), kDefaults.GetInt(1));
+		}
+	}
 	std::vector<bool> victories(g_pContext->GetNumVictoryInfos(), true);
 	g_pPreGame->setVictories(victories);
 	g_pPreGame->setLoadWBScenario(false);
@@ -984,10 +995,12 @@ int main(int argc, char** argv)
 		HLog("cannot open database %s\n", strDbCopy.c_str());
 		return 1;
 	}
+	pDb->Execute("PRAGMA locking_mode=EXCLUSIVE");
 
 	Database::Connection* pLocDb = new Database::Connection();
 	if(!o.strLocDb.empty() && pLocDb->Open(o.strLocDb.c_str(), Database::OPEN_READONLY | Database::OPEN_FULLMUTEX))
 	{
+		pLocDb->Execute("PRAGMA locking_mode=EXCLUSIVE");
 		std::string strIcu = o.strGame + "\\Locale\\icudt44l.dat";
 		std::wstring wstrIcu(strIcu.begin(), strIcu.end());
 		bool bLoc = Localization::Initialize(wstrIcu.c_str(), *pLocDb, "Languages", o.strLanguage.c_str(), false);
@@ -998,6 +1011,7 @@ int main(int argc, char** argv)
 
 	g_pContext->SetDLLIFace(&g_engine);
 	g_pContext->SetGameDatabase(pDb);
+	g_pGameDb = pDb;
 	g_pContext->Init();
 	ICvDLLDatabaseUtility1* pDbUtil = g_pContext->GetDatabaseLoadUtility();
 	pDbUtil->PerformDatabasePostProcessing();
