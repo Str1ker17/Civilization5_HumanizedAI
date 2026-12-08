@@ -51,7 +51,9 @@ def analyze(path, costs):
         return players[p]
 
     first_strike = {}
-    for kind, ints, blob in records:
+    last_record = {}
+    captures = []
+    for i, (kind, ints, blob) in enumerate(records):
         if kind == 10 and ints[2] == 0 and ints[0] >= 0:
             fields = dict(zip(journal.PLAYER_FIELDS, ints[4:]))
             if fields.get('human'):
@@ -64,6 +66,7 @@ def analyze(path, costs):
         elif kind == 10 and ints[2] == 1:
             fields = dict(zip(journal.CITY_FIELDS, ints[4:]))
             cities[(ints[1], fields['city'])] = (fields['x'], fields['y'])
+            last_record[(ints[1], fields['city'])] = i
             if fields['capital'] and ints[1] not in capitals:
                 capitals[ints[1]] = (fields['x'], fields['y'])
         elif kind == 12:
@@ -93,12 +96,7 @@ def analyze(path, costs):
                 key = (dfn, c['defender_id'])
                 first_strike.setdefault(key, c['turn'])
                 if not flags & F_RANGED and c['defender_final'] >= c['defender_max']:
-                    a['captured'] += 1
-                    d['city_lost'] += 1
-                    a['siege_turns'].append(c['turn'] - first_strike[key])
-                    if cities.get(key) is not None and capitals.get(dfn) == cities[key]:
-                        a['capitals_taken'] += 1
-                        d['capital_lost'] += 1
+                    captures.append((i, a, d, key, c['turn'] - first_strike[key]))
                 continue
             if c['defender_final'] >= c['defender_max'] and c['defender_unit'] >= 0:
                 cost = costs.get(c['defender_unit'], (0, ''))[0]
@@ -113,6 +111,15 @@ def analyze(path, costs):
                 a['lost_cost'] += cost
                 d['kills'] += 1
                 d['kill_cost'] += cost
+    for i, a, d, key, siege in captures:
+        if last_record.get(key, -1) > i:
+            continue
+        a['captured'] += 1
+        d['city_lost'] += 1
+        a['siege_turns'].append(siege)
+        if cities.get(key) is not None and capitals.get(key[0]) == cities[key]:
+            a['capitals_taken'] += 1
+            d['capital_lost'] += 1
     return info, players, last_turn
 
 
