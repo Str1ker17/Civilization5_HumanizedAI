@@ -1,7 +1,7 @@
 #!/bin/sh
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
-REPO=$(cd "$HERE/.." && pwd)
+REPO=$(cd "$HERE/../../.." && pwd)
 NAME=${1:?usage: roundtrip.sh NAME SEED SAVETURN ENDTURN [start|end]}
 SEED=${2:?} S=${3:?} E=${4:?} AT=${5:-end}
 R=${HWORK:-$REPO/runs/headless}/rt
@@ -16,7 +16,7 @@ host() {
 	part=$1 turns=$2
 	shift 2
 	rm -rf "${R:?}/$NAME-$part"
-	RUN=$R/$NAME-$part nice -n 19 ionice -c 3 timeout 3600 "$HERE/run.sh" --seed "$SEED" --turns "$turns" \
+	RUN=$R/$NAME-$part nice -n 19 ionice -c 3 timeout 3600 "$REPO/Headless/run.sh" --seed "$SEED" --turns "$turns" \
 		--map "$MAP" --worldsize WORLDSIZE_TINY --speed GAMESPEED_STANDARD --handicap HANDICAP_PRINCE \
 		--civs CIVILIZATION_ROME,CIVILIZATION_GREECE,CIVILIZATION_EGYPT,CIVILIZATION_CHINA --minors 4 \
 		--mistakes "$MISTAKES" --options "$OPTS" --quiet "$@" > "$R/$NAME-$part.out" 2>&1 || echo "host exit $?" >> "$R/$NAME-$part.out"
@@ -27,4 +27,4 @@ host c "$E" --save-turn "$S" --save-at "$AT" --save "$(win "$R/$NAME-c.Civ5Save"
 wait $pa
 host b "$E" --load "$(win "$R/$NAME-a.Civ5Save")"
 grep -h -E '^(save|load): (wrote|header)|done turn|host exit' "$R/$NAME-a.out" "$R/$NAME-c.out" "$R/$NAME-b.out"
-python3 -I "$HERE/tools/save/rtcmp.py" "$R/$NAME-c/Logs" "$R/$NAME-a/Logs" "$R/$NAME-b/Logs"
+python3 -I "$REPO/Headless/tools/save/rtcmp.py" "$R/$NAME-c/Logs" "$R/$NAME-a/Logs" "$R/$NAME-b/Logs"

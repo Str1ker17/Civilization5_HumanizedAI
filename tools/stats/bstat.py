@@ -1,5 +1,5 @@
 import os, re, sys, collections
-R = os.environ.get('RUNS') or os.path.join(os.path.dirname(os.path.abspath(__file__)), 'runs')
+R = os.environ.get('RUNS') or os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'runs')
 MAJ = {'Рим', 'Греция', 'Египет', 'Китай'}
 NAMES = ['Овин', 'Амбар', 'Маяк', 'Водяная мельница', 'Висячие сады', 'Храм Артемиды', 'Арена', 'Цирк', 'Термы', 'Храм', 'Рабочие', 'Рабочая лодка', 'Поселенцы']
 TURNS = [75, 100, 199]

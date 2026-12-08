@@ -3,7 +3,7 @@ set -eu
 REPO=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$REPO"
 DLL=${DLL:?set DLL to a build with trace/instrumentation.diff applied}
-./slotgame.sh p10 "$DLL"
+tools/game/slotgame.sh p10 "$DLL"
 SLOT=p10
 XVFB_DISPLAY=:109
 SEED=${SEED:-5}
@@ -16,4 +16,4 @@ GAMEOPTIONS="GAMEOPTION_AI_TWEAKS=0 GAMEOPTION_NO_BARBARIANS=1 GAMEOPTION_NO_ESP
 MISTAKES=1=HANDICAP_DEITY,2=HANDICAP_DEITY,3=HANDICAP_DEITY,4=HANDICAP_DEITY
 OUT=${OUT:-${HWORK:-$REPO/runs/headless}/trace-s$SEED-t$TURNS}
 export SLOT XVFB_DISPLAY SEED TURNS WORLDSIZE MAPSCRIPT CIVS MINORCIVS GAMEOPTIONS MISTAKES OUT
-exec ./autoplay.sh
+exec tools/game/autoplay.sh

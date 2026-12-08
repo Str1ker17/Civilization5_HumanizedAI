@@ -202,7 +202,7 @@ def game(args):
 
 def main():
     pref = sys.argv[1] if len(sys.argv) > 1 else 'hunU8'
-    snaps = sys.argv[2] if len(sys.argv) > 2 else os.path.expanduser('~/tmp/claude/civ5-tools/cand6-U8')
+    snaps = sys.argv[2] if len(sys.argv) > 2 else os.path.expanduser('~/tmp/claude/civ5/tools/cand6-U8')
     files = sorted(glob.glob(os.path.join(snaps, '*.json')))
     with Pool(12) as pool:
         rows = pool.map(snap_ranges, files, chunksize=50)

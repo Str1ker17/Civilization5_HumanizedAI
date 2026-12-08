@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-ROOT=$(cd "$(dirname "$0")" && pwd)
+ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 SRC=$ROOT/CvGameCoreDLL_Expansion2
 PROJ=$SRC/_build_gh_actions.vcxproj
 TC=$ROOT/.toolchain

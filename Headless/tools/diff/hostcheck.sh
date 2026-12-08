@@ -1,7 +1,7 @@
 #!/bin/sh
 set -u
 SELF=$(readlink -f "$0")
-REPO=$(cd "$(dirname "$SELF")/.." && pwd)
+REPO=$(cd "$(dirname "$SELF")/../../.." && pwd)
 H=${HWORK:-$REPO/runs/headless}
 DLL=${DLL:-$REPO/CvGameCoreDLL_Expansion2/BuildOutput/VS2013_ModWin32/CvGameCore_Expansion2.dll}
 HOST=${HOST:-$REPO/Headless/out/Headless.exe}
@@ -51,10 +51,10 @@ if [ "${1:-}" = __real ]; then
 	old=$(sed -n 's/^RandLog = \(.*\)\r$/\1/p' "$MYGAMES/config.ini")
 	trap 'ini_set "$MYGAMES/config.ini" RandLog "$old"' EXIT
 	ini_set "$MYGAMES/config.ini" RandLog "$RANDLOG"
-	"$REPO/slotgame.sh" "$SLOT" "$dll" || exit 1
+	"$REPO/tools/game/slotgame.sh" "$SLOT" "$dll" || exit 1
 	SLOT=$SLOT XVFB_DISPLAY=$XVFB_DISPLAY SEED=$seed TURNS=$turns WORLDSIZE=WORLDSIZE_TINY \
 		MAPSCRIPT=$(mapscript "$map") CIVS=$CIVS MINORCIVS=4 GAMEOPTIONS=$(options "$mode") MISTAKES=$MISTAKES OUT=$out \
-		"$REPO/autoplay.sh"
+		"$REPO/tools/game/autoplay.sh"
 	exit $?
 fi
 
@@ -116,4 +116,4 @@ if [ $rc -ne 0 ] || ! grep -q "done turn $TURNS " "$OUT/host.out"; then
 	exit 2
 fi
 
-python3 -I "$REPO/Headless/tools/hostdiff.py" "$RDIR" "$OUT/host" "$TURNS"
+python3 -I "$REPO/Headless/tools/diff/hostdiff.py" "$RDIR" "$OUT/host" "$TURNS"

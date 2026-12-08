@@ -1,5 +1,5 @@
 import csv, os, sys, collections
-R = os.environ.get('RUNS') or os.path.join(os.path.dirname(os.path.abspath(__file__)), 'runs')
+R = os.environ.get('RUNS') or os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'runs')
 COLS = ['Pop', 'Net Happiness', 'Production', 'Science', 'Culture', '# Cities', 'Total Income', 'Trade Routes established', 'GPT - Connects']
 EARLY = [int(x) for x in os.environ.get('VS_TURNS', '50,100').split(',')]
 NMAJ = 4

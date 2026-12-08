@@ -1,5 +1,5 @@
 #!/bin/sh
-cd "$(dirname "$0")" || exit 1
+cd "$(dirname "$0")/../.." || exit 1
 NAME=${1:?usage: bench.sh NAME}
 SLOTS=${SLOTS:-4}
 SEEDS=${SEEDS:-"1 2 3 4 5 6 7 8"}
@@ -13,7 +13,7 @@ run_slot() {
 	slot=$1
 	for s in $2; do
 		if SLOT=p$slot XVFB_DISPLAY=:$((99 + slot)) SEED=$s TURNS=$TURNS MISTAKES=$MISTAKES GAMEOPTIONS="$GAMEOPTIONS" OUT=runs/b8-$NAME-s$s \
-			./autoplay.sh >> "$LOGDIR/$NAME-p$slot.log" 2>&1; then
+			tools/game/autoplay.sh >> "$LOGDIR/$NAME-p$slot.log" 2>&1; then
 			echo "seed $s done (p$slot)"
 		else
 			echo "seed $s failed (p$slot)"

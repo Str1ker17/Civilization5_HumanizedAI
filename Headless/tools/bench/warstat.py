@@ -3,7 +3,7 @@ import re
 import sqlite3
 import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'journal'))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'journal'))
 import journal
 
 RUNS = os.environ.get('RUNS', '/projects/personal/civ5_humanized_ai/runs')

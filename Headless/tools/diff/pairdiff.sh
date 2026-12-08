@@ -3,7 +3,7 @@ set -u
 NAME=${1:?usage: pairdiff.sh NAME [MAXTURN]}
 T=${2:-199}
 D=$(cd "$(dirname "$0")" && pwd)
-R=${RUNS:-$D/../runs}
+R=${RUNS:-$D/../../../runs}
 same=0
 diff=0
 miss=0
@@ -16,7 +16,7 @@ for mode in dueln duelr; do
 				miss=$((miss + 1))
 				continue
 			fi
-			if res=$(python3 -I "$D/tools/hostdiff.py" "$a" "$b" "$T"); then
+			if res=$(python3 -I "$D/hostdiff.py" "$a" "$b" "$T"); then
 				same=$((same + 1))
 				echo "$mode $m s$s $res"
 			else

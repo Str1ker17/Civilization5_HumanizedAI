@@ -1,5 +1,5 @@
 import csv, sys, glob, os
-R = os.environ.get('RUNS') or os.path.join(os.path.dirname(os.path.abspath(__file__)), 'runs')
+R = os.environ.get('RUNS') or os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'runs')
 cols = ['# Cities', 'Pop', 'Production', '# Workers', 'Trade Routes established', 'Trade Routes available', 'GPT - Connects', 'Unit Maint', 'Total Income', 'Net Happiness', 'Treasury']
 turns = [int(t) for t in os.environ.get('TURNS', '25,50,75,100,150').split(',')]
 nmaj = int(os.environ.get('NMAJ', '4'))

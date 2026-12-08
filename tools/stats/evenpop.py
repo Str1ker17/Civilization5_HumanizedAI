@@ -1,5 +1,5 @@
 import csv, os, sys, collections, statistics as st
-R = os.environ.get('RUNS') or os.path.join(os.path.dirname(os.path.abspath(__file__)), 'runs')
+R = os.environ.get('RUNS') or os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'runs')
 MAJ = {'Рим', 'Греция', 'Египет', 'Китай'}
 TURNS = [75, 100, 150, 199]
 

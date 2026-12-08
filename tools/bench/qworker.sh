@@ -2,7 +2,7 @@
 set -u
 N=${1:?usage: qworker.sh SLOTNUMBER}
 R=$(cd "$(dirname "$0")" && pwd)
-RUNS=${RUNS:-$R/runs}
+RUNS=${RUNS:-$R/../../runs}
 QDIR=${QDIR:-$RUNS/queue}
 Q=$QDIR/day-queue.txt
 MOD="Assets/DLC/Tournament Mod V12.3a + HumanizedAI/CvGameCore_Expansion2.dll"
@@ -44,12 +44,12 @@ JOB
 	[ "$name" = van ] && mistakes=
 	want=$(md5sum < "$dll" | cut -d' ' -f1)
 	if [ "$(md5sum < "$HOME/snap/steam/common/civ5-par/p$N/game/$MOD" | cut -d' ' -f1)" != "$want" ]; then
-		"$R/slotgame.sh" "p$N" "$dll" > /dev/null
+		"$R/../game/slotgame.sh" "p$N" "$dll" > /dev/null
 	fi
 	out=$RUNS/b8-$name-$mode-$map-s$seed
 	if XVFB_ENV="$base_env DXVK_CONFIG=$dx" GAMEVIEW=$gv WINDOW_X=$wx WINDOW_Y=$wy SLOT=p$N XVFB_DISPLAY=:$((99 + N)) SEED=$seed TURNS=200 WORLDSIZE=WORLDSIZE_TINY MAPSCRIPT="$script" \
 		CIVS=CIVILIZATION_ROME,CIVILIZATION_GREECE,CIVILIZATION_EGYPT,CIVILIZATION_CHINA MINORCIVS=4 \
-		MISTAKES="$mistakes" GAMEOPTIONS="$opts" OUT="$out" "$R/autoplay.sh" >> "$RUNS/bench-logs/$name-$mode-$map-p$N.log" 2>&1; then
+		MISTAKES="$mistakes" GAMEOPTIONS="$opts" OUT="$out" "$R/../game/autoplay.sh" >> "$RUNS/bench-logs/$name-$mode-$map-p$N.log" 2>&1; then
 		echo "$name $mode $map seed $seed done (p$N) ${prof:-base}"
 	else
 		echo "$name $mode $map seed $seed failed (p$N) ${prof:-base}"

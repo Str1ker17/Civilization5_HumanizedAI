@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-ROOT=$(cd "$(dirname "$0")" && pwd)
+ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 GAME=${GAME:-"$HOME/snap/steam/common/.local/share/Steam/steamapps/common/Sid Meier's Civilization V"}
 DEST="$GAME/Assets/DLC/Tournament Mod V12.3a + HumanizedAI"
 OUT=$ROOT/CvGameCoreDLL_Expansion2/BuildOutput/VS2013_ModWin32

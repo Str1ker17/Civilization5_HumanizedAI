@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-ROOT=$(cd "$(dirname "$0")" && pwd)
+ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 SLOT=${SLOT:-}
 if [ -n "$SLOT" ]; then
 	PFX=${PFX:-"$HOME/snap/steam/common/civ5-par/$SLOT/pfx"}
@@ -275,8 +275,8 @@ prepare() {
 	echo "game=${GAMEDIR:-$MAINGAME} gamedll=$(md5sum < "${GAMEDIR:-$MAINGAME}/Assets/DLC/Tournament Mod V12.3a + HumanizedAI/CvGameCore_Expansion2.dll" | cut -d' ' -f1)"
 } > "$OUT/run.txt"
 
-if [ -n "$SLOT" ] && ! cmp -s "$ROOT/steam-direct-launch.sh" "$LAUNCHER"; then
-	cp "$ROOT/steam-direct-launch.sh" "$LAUNCHER.$$"
+if [ -n "$SLOT" ] && ! cmp -s "$ROOT/tools/game/steam-direct-launch.sh" "$LAUNCHER"; then
+	cp "$ROOT/tools/game/steam-direct-launch.sh" "$LAUNCHER.$$"
 	chmod +x "$LAUNCHER.$$"
 	mv "$LAUNCHER.$$" "$LAUNCHER"
 fi
