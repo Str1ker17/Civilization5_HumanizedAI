@@ -3,7 +3,6 @@ from multiprocessing import Pool
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import lossmap
 R = lossmap.R
-KV = re.compile(r'(\w+)=(-?\d+)')
 RISK = re.compile(r'^(\d+), 1, tactics, risk accepted, \S+ (\d+) at ')
 CITY = re.compile(r'"cities":\[(.*?)\],"', re.S)
 
@@ -27,12 +26,6 @@ def game(d):
     if res is None:
         return []
     name = os.path.basename(d)[3:]
-    rows = {}
-    for l in open(d + '/HumanizedUnitLog.csv', encoding='utf-8', errors='replace'):
-        x = l.split(', ')
-        if len(x) < 9 or x[2] != '1' or x[1] != 'end' or 'combat=1' not in l:
-            continue
-        rows[(int(x[0]), x[4], x[3])] = (int(x[6]), int(x[7]), dict(KV.findall(l)))
     risk = set()
     tl = d + '/HumanizedTacticsLog.csv'
     if os.path.exists(tl):
@@ -40,21 +33,12 @@ def game(d):
             m = RISK.match(l)
             if m:
                 risk.add((int(m.group(1)), m.group(2)))
-    lastend = {}
-    for (t, typ, uid) in rows:
-        if lastend.get(uid, (-1,))[0] < t:
-            lastend[uid] = (t, typ)
     out = []
-    used = set()
-    for cat, typ, t, hp in res:
-        uid = next((u for u, (tt, ty) in lastend.items() if tt == t and ty == 'UNIT_' + typ and u not in used), None)
-        if uid is None:
-            continue
-        used.add(uid)
-        x, y, kv = rows[(t, 'UNIT_' + typ, uid)]
+    for cat, typ, t, hp, uid, ex in res:
+        kv = ex['kv']
         vis = int(kv.get('nearestvis', 99))
-        out.append(dict(game=name, turn=t, uid=uid, typ=typ, x=x, y=y, cat=cat, why=reason(cat, (t, uid) in risk, vis), vis=vis,
-                        hp=int(kv.get('hp', 0)), own=kv.get('own') == '1', alone=int(kv.get('friends1', 0)) == 0))
+        out.append(dict(game=name, turn=t, uid=uid, typ=typ, x=ex['x'], y=ex['y'], cat=cat, why=reason(cat, (t, uid) in risk, vis), vis=vis,
+                        hp=int(kv.get('hp', 0)), own=kv.get('own') == '1', alone=int(kv.get('friends1', 0)) == 0, death=ex['death'], phase=ex['phase']))
     return out
 
 
