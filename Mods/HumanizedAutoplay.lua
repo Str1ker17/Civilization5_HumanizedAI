@@ -859,6 +859,20 @@ function HumanizedAutoplayInGame()
 		if tonumber( AutoplayGet( "View" ) ) == 1 then
 			finished = true;
 			AutoplayLog( "view mode at turn " .. turn );
+			local lx, ly = string.match( AutoplayGet( "LookAt" ) or "", "^(%d+),(%d+)$" );
+			local plot = lx and Map.GetPlot( tonumber( lx ), tonumber( ly ) );
+			if plot then
+				UI.LookAt( plot, 0 );
+				AutoplayLog( "look at " .. lx .. "," .. ly );
+			end
+			local zoom = tonumber( AutoplayGet( "Zoom" ) ) or 0;
+			for i = 1, math.abs( zoom ) do
+				if zoom > 0 then
+					Events.SerialEventCameraOut( Vector2( 0.5, 0.5 ) );
+				else
+					Events.SerialEventCameraIn( Vector2( 0.5, 0.5 ) );
+				end
+			end
 			return;
 		end
 		if DumpActive() then

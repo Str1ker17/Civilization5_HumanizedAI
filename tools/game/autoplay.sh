@@ -59,6 +59,8 @@ DUMP=${DUMP:-}
 DUMP_FROM=${DUMP_FROM:-0}
 DUMP_TO=${DUMP_TO:-0}
 VIEW=${VIEW:-0}
+LOOKAT=${LOOKAT:-}
+ZOOM=${ZOOM:-0}
 FAKEHUMAN=${FAKEHUMAN:-}
 BUILDERLOG=${BUILDERLOG:-0}
 START_TIMEOUT=${START_TIMEOUT:-600}
@@ -244,7 +246,7 @@ ini_set "$CONFIG" SyncRandSeed "$SEED"
 ini_set "$CONFIG" MapRandSeed "$SEED"
 ini_set "$CONFIG" AILog 1
 ini_set "$CONFIG" BuilderAILog "$BUILDERLOG"
-if [ -n "$SLOT" ]; then
+if [ -n "$SLOT" ] && [ "${SLOT_LOWGFX:-1}" = 1 ]; then
 	ini_set "$GFX" ShadowLevel 0
 	ini_set "$GFX" TerrainDetailLevel 0
 fi
@@ -259,7 +261,7 @@ prepare() {
 	db set AutoplayTurns "$TURNS" Status pending Turn -1 WorldSize "$WORLDSIZE" GameSpeed "$GAMESPEED" \
 		Handicap "$HANDICAP" MapScript "$MAPSCRIPT" Civs "$CIVS" MinorCivs "$MINORCIVS" GameOptions "$GAMEOPTIONS" Mistakes "$MISTAKES" \
 		SaveAs "$SAVEAS" LoadFile "$LOAD" Supervise "$SUPERVISE" SuperviseNotes 0 Coach "$COACH" CoachReplay 0 \
-		Dump "$DUMP" DumpFrom "$DUMP_FROM" DumpTo "$DUMP_TO" DumpIndex "$DUMP_FROM" View "$VIEW" GameView "$GAMEVIEW" FakeHuman "$FAKEHUMAN"
+		Dump "$DUMP" DumpFrom "$DUMP_FROM" DumpTo "$DUMP_TO" DumpIndex "$DUMP_FROM" View "$VIEW" LookAt "$LOOKAT" Zoom "$ZOOM" GameView "$GAMEVIEW" FakeHuman "$FAKEHUMAN"
 	: > "$marker"
 }
 {
