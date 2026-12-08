@@ -284,34 +284,60 @@ def export_units(packs, bundle, types):
     return units, missing
 
 
+def gr2_models(packs, bundle, fname, prefix, group):
+    data = packs.get(fname)
+    if data is None:
+        return []
+    g = gr2.load(data)
+    r = g.root()
+    g2, r2, ms = model3d.meshes(data)
+    byname = {m['name']: (m, mr) for m, mr in zip(ms, r['Meshes'])}
+    names = []
+    for mo in r['Models']:
+        parts = []
+        for mb in mo['MeshBindings']:
+            m, mr = byname.get(mb['Mesh']['Name'], (None, None))
+            if m is None:
+                continue
+            tex, kind = mesh_material(mr, [])
+            if kind == 'skip':
+                continue
+            info = bundle.texture(packs, tex) if tex else None
+            parts.append(dict(m, pos=to_three(m['pos']), nrm=None if m['nrm'] is None else to_three(m['nrm']), tex=info['file'] if info else None, kind=kind))
+        if not parts:
+            continue
+        parts.sort(key=lambda p: p['kind'] != 'decal')
+        name = prefix + mo['Name'].lower()
+        bundle.add(name, parts, group)
+        names.append(name)
+    return names
+
+
+CITY_ERAS = ['anc', 'ren', 'ind', 'mod']
+CASTLES = {'euro': 'euro', 'asia': 'asian', 'afri': 'african', 'amer': 'american', 'medit': 'medit'}
+
+
 def export_cities(packs, bundle):
     out = {}
     for c in CULTURES:
-        data = packs.get('%s_anc_city.gr2' % c)
-        if data is None:
-            continue
-        g = gr2.load(data)
-        r = g.root()
-        g2, r2, ms = model3d.meshes(data)
-        byname = {m['name']: (m, mr) for m, mr in zip(ms, r['Meshes'])}
-        names = []
-        for mo in r['Models']:
-            parts = []
-            for mb in mo['MeshBindings']:
-                m, mr = byname.get(mb['Mesh']['Name'], (None, None))
-                if m is None:
-                    continue
-                tex, kind = mesh_material(mr, [])
-                if kind == 'skip':
-                    continue
-                info = bundle.texture(packs, tex) if tex else None
-                parts.append(dict(m, pos=to_three(m['pos']), nrm=None if m['nrm'] is None else to_three(m['nrm']), tex=info['file'] if info else None, kind=kind))
-            parts.sort(key=lambda p: p['kind'] != 'decal')
-            name = 'c_' + mo['Name'].lower()
-            bundle.add(name, parts, 'cities')
-            names.append(name)
-        out[c] = names
+        for era in CITY_ERAS:
+            names = gr2_models(packs, bundle, '%s_%s_city.gr2' % (c, era), 'c_', 'cities' if era == 'anc' else 'cities-' + era)
+            if names:
+                out[c if era == 'anc' else c + '_' + era] = names
     return out
+
+
+def export_walls(packs, bundle):
+    walls, castles = {}, {}
+    for c in CULTURES:
+        names = gr2_models(packs, bundle, '%s_walls.gr2' % c, 'w_', 'walls')
+        kinds = {k: n for n in names for k in ('gate', 'wall', 'tower') if n.startswith('w_' + k)}
+        if len(kinds) == 3:
+            walls[c] = kinds
+        names = gr2_models(packs, bundle, '%s_castle.gr2' % CASTLES[c], 'k_', 'walls')
+        if names:
+            castles[c] = names[0]
+    return walls, castles
 
 
 def civ_cultures(packs):
@@ -431,6 +457,19 @@ def terrain_file(packs, bundle, name, key, group):
     bio = io.BytesIO()
     rgba.save(bio, 'WEBP', quality=98, alpha_quality=100, method=4)
     return bundle.add_raw(key, bio.getvalue(), 'image/webp', im.width, im.height, group)
+
+
+def export_clouds(packs, bundle):
+    out = []
+    for i in (1, 2, 3):
+        data = packs.get('fogcloudtile_dif_%02d.dds' % i)
+        if data is None:
+            continue
+        im = Image.open(io.BytesIO(data)).convert('RGBA')
+        bio = io.BytesIO()
+        im.save(bio, 'WEBP', quality=98, alpha_quality=100, method=4)
+        out.append(bundle.add_raw('cloud_%d' % i, bio.getvalue(), 'image/webp', im.width, im.height, 'clouds'))
+    return out
 
 
 def export_terrain(packs, bundle):
@@ -562,15 +601,17 @@ if __name__ == '__main__':
     bundle = Bundle(out)
     units, missing = export_units(packs, bundle, types)
     cities = export_cities(packs, bundle)
+    walls, castles = export_walls(packs, bundle)
     forests = export_forests(packs, bundle)
     rows = landmark_rows(packs)
     improvements = export_improvements(packs, bundle, imps, rows)
     resources = export_resources(packs, bundle, rows, ress)
     terrain = export_terrain(packs, bundle)
+    terrain['clouds'] = export_clouds(packs, bundle)
     crops = export_crops(packs, bundle)
     pieces = export_pieces()
     alpha = [e['overlay'] for k, v in forests.items() if k != 'tiles' for e in v.values() if e['overlay']]
-    n = bundle.save(alpha_files=alpha, extra={'units': units, 'cities': cities, 'forests': forests, 'improvements': improvements, 'resources': resources, 'terrain': terrain, 'crops': crops, 'pieces': pieces, 'cultures': civ_cultures(packs)})
+    n = bundle.save(alpha_files=alpha, extra={'units': units, 'cities': cities, 'walls': walls, 'castles': castles, 'forests': forests, 'improvements': improvements, 'resources': resources, 'terrain': terrain, 'crops': crops, 'pieces': pieces, 'cultures': civ_cultures(packs)})
     print('pieces', {c: {k: len(v) for k, v in t.items()} for c, t in pieces.items()})
     print('improvements', {k: (v['layout'], len(v['built']), len(v['pillaged'])) for k, v in improvements.items()}, 'missing', sorted(imps - set(improvements)))
     print('units', len(units), 'of', len(types), 'models', len(bundle.models), 'bytes', n, 'textures', sum(1 for v in bundle.textures.values() if v))
