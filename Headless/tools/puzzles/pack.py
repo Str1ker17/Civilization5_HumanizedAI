@@ -1,4 +1,4 @@
-import json, os, sys
+import json, os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from addafter import after_for
 
@@ -11,10 +11,62 @@ def unit(t):
     return n[:1].lower() + n[1:]
 
 
-def title(r):
+RUNS = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'runs')
+PLAN = re.compile(r'^(\d+), (\d+), plan, (?:prepare dropped, \S+ at|campaign lost, target) (\d+):(\d+)')
+MODE = re.compile(r'^(\d+), (\d+), plan, mode, \w+ -> (\w+)')
+
+
+def dropped(game, player, turn, target):
+    path = os.path.join(RUNS, 'h8-' + game, 'HumanizedPlanLog.csv')
+    if not os.path.exists(path):
+        return None
+    mode, event, latest = None, None, -1
+    for l in open(path, encoding='utf-8', errors='replace'):
+        p = l.split(', ')
+        if len(p) < 4 or p[1] != str(player) or p[2] != 'plan' or not p[0].isdigit() or int(p[0]) > turn:
+            continue
+        if p[3] in ('mode', 'prepare dropped', 'campaign lost', 'campaign won'):
+            latest = int(p[0])
+        m = MODE.match(l)
+        if m:
+            mode = m.group(3)
+        m = PLAN.match(l)
+        if m:
+            event = (int(m.group(1)), 'подготовка отменена' if 'prepare dropped' in l else 'поход проигран', [int(m.group(3)), int(m.group(4))])
+    if mode in ('prepare', 'campaign') or event is None or event[2] != list(target) or event[0] != latest:
+        return None
+    return event
+
+
+def title(r, s):
     hp = '%s на %d HP' % (r['city'], r['hp']) if r['city'] else ''
     place = {'siege': hp, 'battle': 'Бой в поле', 'defense': 'Оборона: %s' % r['city']}[r['kind']]
     cat = r['cat']
+    if cat == 'loss-cell':
+        tc = next((c['name'] for c in s['cities'] if [c['x'], c['y']] == list(s['target'])), None)
+        goal = {'siege': 'Осада', 'defense': 'Оборона'}.get(r['kind'])
+        goal = '%s: %s' % (goal, tc) if goal and tc else goal or 'Бой в поле'
+        if r['kind'] == 'battle' and tc:
+            ev = dropped(r['game'], s['player'], s['turn'], s['target'])
+            if ev:
+                goal = 'Отход: цель %s, %s (ход %d)' % (tc, ev[1], ev[0])
+        ongoal = 'goal_dist' in r
+        ctx = r['ctx']
+        if ctx == 'у вражеского города':
+            extra = 'город %d HP' % r['hp'] if ongoal else 'у города %s, %d HP' % (r['city'], r['hp'])
+        elif ctx == 'оборона своего города':
+            extra = '' if ongoal else 'у своего города %s' % r['city']
+        elif ctx == 'у чужого города':
+            extra = 'у чужого города %s' % r['city']
+        elif ctx == 'поле':
+            extra = '' if r['kind'] == 'battle' else 'в поле'
+        elif ctx in ('осада, в стороне от города', 'оборона, в стороне от города'):
+            extra = 'в %d клетках от города' % r['goal_dist']
+        else:
+            extra = ctx
+        why = r['why'][len(r['cat_ru']) + 2:] if r['why'].startswith(r['cat_ru'] + ', ') else r['why']
+        parts = ['ход %d' % s['turn'], goal, r['cat_ru'].replace('атака: ', ''), extra, why, 'потеря: ' + unit('UNIT_' + r['typ'])]
+        return ', '.join(x for x in parts if x)
     if cat == 'siege-missed':
         return hp + ', взятие было, ИИ не взял'
     if cat == 'siege-capture':
@@ -55,7 +107,9 @@ for r in picked:
     p = json.load(open(r['file']))
     s = p['snapshot']
     s['kind'] = r['kind']
-    p['title'] = title(r)
+    p['title'] = title(r, s)
+    if r['cat'] == 'loss-cell':
+        p['doomed'] = [int(r['uid'])]
     p['after'] = after_for(p)
     json.dump(p, open(os.path.join(site, 'puzzles', r['id'] + '.json'), 'w'), ensure_ascii=False, separators=(',', ':'))
     idx.append({'id': r['id'], 'title': p['title'], 'kind': r['kind'], 'turn': s['turn'], 'city': r['city'], 'hp': r['hp'], 'maxhp': r['maxhp'], 'ours': len([u for u in s['units'] if u['owner'] == s['player'] and not u['civilian']]), 'game': p['game']})
