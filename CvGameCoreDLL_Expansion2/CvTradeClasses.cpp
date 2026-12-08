@@ -1441,7 +1441,15 @@ bool CvGameTrade::StepUnit (int iIndex)
 	CvUnit *pkUnit = GetVis(iIndex);
 	if (pkUnit)
 	{
+		const int iUnitID = kTradeConnection.m_unitID;
+		kTradeConnection.m_unitID = -1;
 		pkUnit->setXY(kTradeConnection.m_aPlotList[kTradeConnection.m_iTradeUnitLocationIndex].m_iX, kTradeConnection.m_aPlotList[kTradeConnection.m_iTradeUnitLocationIndex].m_iY, true, false, true, true);
+		if (IsTradeRouteIndexEmpty(iIndex))
+		{
+			pkUnit->kill(false);
+			return false;
+		}
+		kTradeConnection.m_unitID = iUnitID;
 	}
 
 	// auto-pillage when a trade unit moves under an enemy unit
