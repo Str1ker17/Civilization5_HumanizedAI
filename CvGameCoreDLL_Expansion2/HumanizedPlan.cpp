@@ -371,6 +371,7 @@ void UpdateCampaign(CvPlayer& kPlayer, CvHumanizedPlanState& kState, CvString& s
 	}
 	if(!kSiege.bFeasible)
 	{
+		Log(kPlayer, "force limit", SiegeText(kSiege), iMissing);
 		HumanizedWar::AbortCampaign(kPlayer, "force limit");
 		return;
 	}

@@ -73,6 +73,9 @@ struct HumanizedSiege
 	int iTravel;
 	std::vector<int> aiUnits;
 	std::vector<UnitTypes> aeMissing;
+	std::vector<int> aiClose;
+	int iClosePositions;
+	int iNeedCapture;
 };
 
 struct HumanizedArmyPlan
@@ -101,6 +104,7 @@ void DoPurchases(CvPlayer& kPlayer);
 void DoTurn(CvPlayer& kPlayer);
 const CvPlot* CampaignGoal(const CvPlayer& kPlayer, const CvUnit* pUnit);
 bool IsCampaignTarget(const CvPlayer& kPlayer, const CvPlot* pPlot);
+bool FreeArmyUnit(const CvPlayer& kPlayer, const CvUnit* pUnit);
 const CvPlot* CampaignTargetPlot(const CvPlayer& kPlayer);
 bool IsAssault(const CvPlayer& kPlayer);
 int CityZone(const CvCity* pCity, TeamTypes eViewer);

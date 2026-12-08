@@ -1623,7 +1623,9 @@ bool HumanizedEconomy::IsSlotOption(const char* szOption, PlayerTypes ePlayer)
 		"GAMEOPTION_HUMANIZED_HOLD_WALL_SHOOT", "GAMEOPTION_HUMANIZED_DEFENDER_FIRST", "GAMEOPTION_HUMANIZED_CAPTURE_CIVILIANS", "GAMEOPTION_HUMANIZED_OPTICS",
 		"GAMEOPTION_HUMANIZED_CITY_TARGETS", "GAMEOPTION_HUMANIZED_MASS_ATTACK", "GAMEOPTION_HUMANIZED_FOG_SHOT", "GAMEOPTION_HUMANIZED_HEAL_FIRST",
 		"GAMEOPTION_HUMANIZED_RESERVE_WALL", "GAMEOPTION_HUMANIZED_HEAL_CAPTURER", "GAMEOPTION_HUMANIZED_ROTATE", "GAMEOPTION_HUMANIZED_STEP_ASIDE",
-		"GAMEOPTION_HUMANIZED_FORMATION", "GAMEOPTION_HUMANIZED_SAME_READY", "GAMEOPTION_HUMANIZED_REGROUP_SOON", "GAMEOPTION_HUMANIZED_CAPTURE_STEP"
+		"GAMEOPTION_HUMANIZED_FORMATION", "GAMEOPTION_HUMANIZED_SAME_READY", "GAMEOPTION_HUMANIZED_REGROUP_SOON", "GAMEOPTION_HUMANIZED_CAPTURE_STEP",
+		"GAMEOPTION_HUMANIZED_GIFT_FRIEND", "GAMEOPTION_HUMANIZED_MIXED_ARMY", "GAMEOPTION_HUMANIZED_FOCUS_THREAT", "GAMEOPTION_HUMANIZED_AVOID_HOSTILE_CS",
+		"GAMEOPTION_HUMANIZED_CS_BLOCKER", "GAMEOPTION_HUMANIZED_CS_LUX_PILLAGE", "GAMEOPTION_HUMANIZED_SAFE_PILLAGE", "GAMEOPTION_HUMANIZED_SCOUT_SAFE"
 	};
 	for(size_t i = 0; i < sizeof(aszDefaultOn) / sizeof(aszDefaultOn[0]); i++)
 	{
@@ -2643,11 +2645,88 @@ PlayerTypes GiftTarget(CvPlayer& kPlayer, CvUnit* pUnit)
 	return eBest;
 }
 
+bool OperationFacts(CvPlayer& kPlayer, HumanizedSiege& kSiege, int& iTurns)
+{
+	const HumanizedPlanMode eMode = HumanizedPlan::Mode(kPlayer);
+	const CvPlot* pTarget = HumanizedPlan::Target(kPlayer);
+	CvCity* pCity = pTarget ? pTarget->getPlotCity() : NULL;
+	if((eMode != PLAN_MODE_PREPARE && eMode != PLAN_MODE_CAMPAIGN) || pCity == NULL)
+	{
+		return false;
+	}
+	if(!HumanizedWar::PrepareSiege(kPlayer, pCity, kSiege) || !kSiege.bFeasible || kSiege.iFallTurns == MAX_INT)
+	{
+		return false;
+	}
+	const int iReady = eMode == PLAN_MODE_PREPARE ? std::max(kSiege.iTravel, kPlayer.GetHumanizedPlan().m_iReadyTurn - GC.getGame().getGameTurn()) : kSiege.iTravel;
+	iTurns = iReady + kSiege.iFallTurns;
+	return true;
+}
+
+bool DeficitCovered(CvPlayer& kPlayer)
+{
+	HumanizedSiege kSiege;
+	int iTurns = 0;
+	if(!OperationFacts(kPlayer, kSiege, iTurns))
+	{
+		return false;
+	}
+	const int iNet = kPlayer.GetTreasury()->CalculateBaseNetGold();
+	if(kPlayer.GetTreasury()->GetGold() + iNet * iTurns >= 0)
+	{
+		return true;
+	}
+	return iNet > GC.getDEFICIT_UNIT_DISBANDING_THRESHOLD() && kSiege.iFallTurns < kSiege.iHoldTurns;
+}
+
+bool TreasuryLasts(CvPlayer& kPlayer)
+{
+	HumanizedSiege kSiege;
+	int iTurns = 0;
+	if(!OperationFacts(kPlayer, kSiege, iTurns))
+	{
+		iTurns = 1;
+	}
+	return kPlayer.GetTreasury()->GetGold() + kPlayer.GetTreasury()->CalculateBaseNetGold() * std::max(1, iTurns) >= 0;
+}
+
+PlayerTypes FriendGiftTarget(CvPlayer& kPlayer, CvUnit* pUnit)
+{
+	const PlayerTypes eMe = kPlayer.GetID();
+	PlayerTypes eBest = NO_PLAYER;
+	int iBestRank = 0;
+	for(int iMinor = MAX_MAJOR_CIVS; iMinor < MAX_CIV_PLAYERS; iMinor++)
+	{
+		CvPlayer& kMinor = GET_PLAYER((PlayerTypes)iMinor);
+		if(!MinorUsable(kPlayer, kMinor) || !pUnit->CanDistanceGift(kMinor.GetID()))
+		{
+			continue;
+		}
+		CvMinorCivAI* pMinorAI = kMinor.GetMinorCivAI();
+		if(!pMinorAI->IsFriends(eMe) && !pMinorAI->IsAllies(eMe))
+		{
+			continue;
+		}
+		const int iRank = MinorRank(kPlayer, kMinor);
+		if(eBest == NO_PLAYER || iRank > iBestRank)
+		{
+			iBestRank = iRank;
+			eBest = (PlayerTypes)iMinor;
+		}
+	}
+	return eBest;
+}
+
 void DisbandObsolete(CvPlayer& kPlayer)
 {
 	CvCity* pCapital = kPlayer.getCapitalCity();
 	if(pCapital == NULL || kPlayer.GetTreasury()->CalculateBaseNetGold() >= 0)
 	{
+		return;
+	}
+	if(HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_KEEP_ARMY", kPlayer.GetID()) && DeficitCovered(kPlayer))
+	{
+		Log(kPlayer, "keep army", "deficit covered", CvString::format("net gold %d, treasury %d", kPlayer.GetTreasury()->CalculateBaseNetGold(), kPlayer.GetTreasury()->GetGold()).c_str(), 0);
 		return;
 	}
 	const UnitTypes eBest = BestCombatUnit(pCapital);
@@ -2673,11 +2752,23 @@ void DisbandObsolete(CvPlayer& kPlayer)
 			pWorst = pUnit;
 		}
 	}
-	if(pWorst)
+	if(pWorst == NULL)
 	{
-		Log(kPlayer, "disband", pWorst->getUnitInfo().GetType(), CvString::format("obsolete, net gold %d", kPlayer.GetTreasury()->CalculateBaseNetGold()).c_str(), pWorst->GetPower());
-		pWorst->scrap();
+		return;
 	}
+	if(HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_GIFT_FRIEND", kPlayer.GetID()) && TreasuryLasts(kPlayer))
+	{
+		const PlayerTypes eMinor = FriendGiftTarget(kPlayer, pWorst);
+		if(eMinor != NO_PLAYER)
+		{
+			CvPlayer& kMinor = GET_PLAYER(eMinor);
+			Log(kPlayer, "gift unit", pWorst->getUnitInfo().GetType(), kMinor.getCivilizationShortDescription(), kMinor.GetMinorCivAI()->GetEffectiveFriendshipWithMajor(kPlayer.GetID()));
+			kMinor.DoDistanceGift(kPlayer.GetID(), pWorst);
+			return;
+		}
+	}
+	Log(kPlayer, "disband", pWorst->getUnitInfo().GetType(), CvString::format("obsolete, net gold %d", kPlayer.GetTreasury()->CalculateBaseNetGold()).c_str(), pWorst->GetPower());
+	pWorst->scrap();
 }
 
 void TrimArmy(CvPlayer& kPlayer)
