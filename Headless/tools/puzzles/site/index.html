@@ -1819,13 +1819,27 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
     if (prog) { prog.stage('decode', 1); await paint3d(); }
   }
   function cityCulture3d(c) { return T3.man.cultures[player(c.owner).civ || ''] || ['euro', 'medit', 'asia', 'afri'][(c.x * 7 + c.y * 3) % 4]; }
+  function cityBlocks3d(c) {
+    const cul = cityCulture3d(c), era = player(c.owner).era, C = T3.man.cities;
+    const suf = era == null ? '' : era >= 5 ? '_mod' : era === 4 ? '_ind' : era === 3 ? '_ren' : '';
+    return C[cul + suf] || C[cul] || C.euro || [];
+  }
+  function cityWalls3d(c) {
+    const cul = cityCulture3d(c), W = T3.man.walls || {}, K = T3.man.castles || {};
+    return { walls: c.walls ? W[cul] || W.euro : null, castle: c.castle ? K[cul] || K.euro : null };
+  }
   function needGroups3d(seen) {
-    const M = T3.man, need = new Set(['terrain-common', 'terrain-' + T3.cont, 'terrain-euro']), s = S();
+    const M = T3.man, need = new Set(['terrain-common', 'terrain-' + T3.cont, 'terrain-euro', 'clouds']), s = S();
     const addTex = k => { const t = k && M.textures[k]; if (t) need.add(t.g); };
     const addModel = n => { const m = M.models[n]; if (!m) return; need.add(m.g); for (const p of m.parts) addTex(p.tex); };
     for (const u of s.units) { const info = unitModel3d(u.type); if (info) for (const [n] of info.members) addModel(n); }
     for (const k of ['UNIT_GALLEY', 'UNIT_TRIREME']) { const i = M.units[k]; if (i) for (const [n] of i.members) addModel(n); }
-    for (const c of s.cities) { const cul = cityCulture3d(c); for (const n of (M.cities[cul] || M.cities.euro || [])) addModel(n); }
+    for (const c of s.cities) {
+      cityBlocks3d(c).forEach(addModel);
+      const w = cityWalls3d(c);
+      if (w.walls) Object.values(w.walls).forEach(addModel);
+      if (w.castle) addModel(w.castle);
+    }
     const FC = (M.forests || {})[T3.cont] || (M.forests || {}).euro || {}, ress = M.resources || {}, imps = M.improvements || {};
     for (const p of st.g.list) {
       if (!seen(p)) continue;
@@ -1951,6 +1965,52 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
         vFogW = (modelMatrix * fw).xz;
       }`);
     sh.fragmentShader = 'uniform sampler2D tFog;\nuniform vec2 fogS;\nvarying vec2 vFogW;\n' + sh.fragmentShader.replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );', 'outgoingLight = mix(outgoingLight, vec3(.162, .218, .285), .55 * texture2D(tFog, vFogW * fogS).r);\ngl_FragColor = vec4( outgoingLight, diffuseColor.a );');
+  }
+  function cloudMat3d() {
+    const THREE = window.THREE, cl = (T3.man.terrain || {}).clouds || [];
+    const tx = i => { const t = cl[i] ? tex3d(cl[i].file) : T3.blank; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t; };
+    const mask = new THREE.CanvasTexture(document.createElement('canvas'));
+    mask.flipY = false; mask.generateMipmaps = false; mask.minFilter = THREE.LinearFilter;
+    T3.cloudU = { value: mask };
+    T3.cloudT = { value: new THREE.Vector4(0, 0, 1, 1) };
+    return new THREE.ShaderMaterial({
+      uniforms: { t1: { value: tx(0) }, t2: { value: tx(1) }, t3: { value: tx(2) }, tMask: T3.cloudU, mT: T3.cloudT },
+      vertexShader: 'varying vec2 vW;\nvoid main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xz; gl_Position = projectionMatrix * viewMatrix * w; }',
+      fragmentShader: `uniform sampler2D t1; uniform sampler2D t2; uniform sampler2D t3; uniform sampler2D tMask; uniform vec4 mT; varying vec2 vW;
+        void main() {
+          float m = texture2D(tMask, (vW - mT.xy) * mT.zw).g;
+          if (m < .004) discard;
+          vec4 b = texture2D(t2, vW / 520.0), c1 = texture2D(t1, vW / 430.0 + vec2(.13, .31)), c3 = texture2D(t3, vW / 610.0 + vec2(.57, .09));
+          vec3 col = mix(b.rgb, c1.rgb, c1.a);
+          col = mix(col, c3.rgb, c3.a * .8);
+          gl_FragColor = vec4(col, smoothstep(0.0, 1.0, m));
+        }`,
+      transparent: true, depthWrite: false
+    });
+  }
+  function cloudMap3d(vis) {
+    if (!T3.cloudU) return;
+    const g = st.g, key = g.list.map(p => p.rev || vis.has(p.i) ? 1 : 0).join('');
+    if (T3.cloudKey === key + st.pz.id) return;
+    T3.cloudKey = key + st.pz.id;
+    const M = R3 * 4, k = 4 / R3, maxX = (g.maxX - g.minX + 1.5) * SQ3 * R3, maxZ = ((g.maxY - g.minY) * 1.5 + 2) * R3;
+    const cv = T3.cloudU.value.image, tmp = document.createElement('canvas');
+    cv.width = tmp.width = Math.ceil((maxX + 2 * M) * k); cv.height = tmp.height = Math.ceil((maxZ + 2 * M) * k);
+    const t = tmp.getContext('2d');
+    t.fillStyle = '#fff'; t.fillRect(0, 0, tmp.width, tmp.height);
+    t.fillStyle = '#000';
+    for (const p of g.list) {
+      if (!p.rev && !vis.has(p.i)) continue;
+      const [X, Z] = hexW(p.x, p.y);
+      t.beginPath();
+      for (let i = 0; i < 6; i++) { const a = Math.PI / 3 * i + Math.PI / 6; t.lineTo((X + M + Math.cos(a) * R3 * 1.04) * k, (Z + M + Math.sin(a) * R3 * 1.04) * k); }
+      t.fill();
+    }
+    const c = cv.getContext('2d');
+    c.fillStyle = '#fff'; c.fillRect(0, 0, cv.width, cv.height);
+    c.filter = 'blur(2px)'; c.drawImage(tmp, 0, 0); c.filter = 'none';
+    T3.cloudU.value.needsUpdate = true;
+    T3.cloudT.value.set(-M, -M, 1 / (cv.width / k), 1 / (cv.height / k));
   }
   function fogMap3d(vis) {
     const THREE = window.THREE, g = st.g, maxX = (g.maxX - g.minX + 1.5) * SQ3 * R3, maxZ = ((g.maxY - g.minY) * 1.5 + 2) * R3, k = 8 / R3;
@@ -2307,6 +2367,18 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
     else { gw = {}; yield* groundGeo3d(gw); }
     T3.geoC.set(gk, gw);
     for (const [k, v] of T3.geoC) { if (T3.geoC.size <= 8) break; T3.geoC.delete(k); v.geo.dispose(); v.wgeo.dispose(); }
+    if (!T3.clouds) {
+      const cg = new THREE.PlaneGeometry(1, 1);
+      cg.rotateX(-Math.PI / 2);
+      T3.clouds = new THREE.Mesh(cg, cloudMat3d());
+      T3.clouds.renderOrder = 3;
+      T3.clouds.frustumCulled = false;
+      T3.scene.add(T3.clouds);
+    }
+    {
+      const ext = 60 * R3, cx = (g.maxX - g.minX + 1.5) * SQ3 * R3 / 2, cz = ((g.maxY - g.minY) * 1.5 + 2) * R3 / 2;
+      T3.clouds.scale.set(ext * 2, 1, ext * 2); T3.clouds.position.set(cx, 34, cz);
+    }
     if (!T3.ground) {
       T3.ground = new THREE.Mesh(gw.geo, groundMat3d());
       T3.ground.receiveShadow = true;
@@ -2345,8 +2417,7 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
     for (const c of S().cities) {
       const p = g.plots.get(key(c.x, c.y));
       if (!p || !seen(p)) continue;
-      const cul = cityCulture3d(c);
-      const all = T3.man.cities[cul] || T3.man.cities.euro;
+      const all = cityBlocks3d(c);
       const kind = k => all.filter(n => n.indexOf('c_' + k + '_') === 0);
       const [X, Z] = hexW(c.x, c.y);
       const n = 16 + Math.round((c.pop || 1) * 4), reach = R3 * (.6 + Math.min(.3, (c.pop || 1) * .025));
@@ -2358,6 +2429,17 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
         const names = kind(k).length ? kind(k) : all;
         cities.push({ model: names[Math.floor(rand3(c.x, c.y, i) * names.length)], X: bx, Y: by, Z: bz, s: CITY_K * (.9 + .2 * rand3(c.y, c.x, i)), yaw: Math.floor(rand3(i, c.x, c.y) * 6) * Math.PI / 3, hex: [c.x, c.y] });
       }
+      const w = cityWalls3d(c);
+      if (w.walls) {
+        const rx = reach * 1.1, rz = reach * 1.02, seg = 66 * CITY_K;
+        const per = Math.PI * (3 * (rx + rz) - Math.sqrt((3 * rx + rz) * (rx + 3 * rz))), m = Math.max(12, Math.round(per / seg));
+        for (let i = 0; i < m; i++) {
+          const a = Math.PI / 2 + i / m * 2 * Math.PI, wx = X + Math.cos(a) * rx, wz = Z + Math.sin(a) * rz, wy = height3d(wx, wz);
+          if (wy < WATER + 1) continue;
+          cities.push({ model: i === 0 ? w.walls.gate : i % 6 === 3 ? w.walls.tower : w.walls.wall, X: wx, Y: wy, Z: wz, s: CITY_K, yaw: Math.atan2(-Math.cos(a) * rz, -Math.sin(a) * rx) + Math.PI / 2, hex: [c.x, c.y] });
+        }
+      }
+      if (w.castle) { const cx = X - reach * .3, cz = Z - reach * .25; cities.push({ model: w.castle, X: cx, Y: height3d(cx, cz), Z: cz, s: CITY_K, yaw: 0, hex: [c.x, c.y] }); }
     }
     yield .8;
     add3dInstances(T3.world, trees, 'tree', true, false);
@@ -2526,6 +2608,7 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
     const usig = st.view + '|' + [...byPlot].map(([k, l]) => k + ':' + l.map(u => u.id + '/' + state.hp.get(u.id)).join(',')).join(';');
     if (usig !== T3.usig) { buildUnits3d(state, byPlot); T3.usig = usig; }
     fogMap3d(visibleSet(state));
+    cloudMap3d(visibleSet(state));
     T3.state = state; T3.byPlot = byPlot; T3.seen = seenPlot;
     T3.groundTex.repeat.set(st.r / (R3 * st.cssW), st.r / (R3 * st.cssH));
     T3.groundTex.offset.set(PAD / st.cssW, PAD / st.cssH);
