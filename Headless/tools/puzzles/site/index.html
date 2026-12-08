@@ -80,10 +80,20 @@ button { cursor: pointer; }
 .unitbar .ub-body { background: rgba(13, 21, 29, .94); border: 1px solid var(--gold-dim); border-radius: 6px; padding: 7px 10px; box-shadow: 0 4px 16px rgba(0,0,0,.5); pointer-events: auto; max-width: 240px; }
 .ai-toggle { position: absolute; left: 12px; top: 12px; z-index: 20; width: 42px; height: 42px; border-radius: 50%; border: 2px solid var(--gold); background: radial-gradient(circle at 35% 30%, #2c3e52, #121c26 70%); color: #f2deaa; font-family: var(--font-ui); font-weight: 700; font-size: 22px; line-height: 1; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.6); padding: 0; }
 .ai-toggle[aria-pressed="true"] { background: var(--gold); color: #1a1408; }
-.threat-toggle { top: 62px; }
-.relief-toggle { top: 112px; font-size: 16px; }
-.alt-toggle { top: 162px; }
-.threat-toggle[aria-pressed="true"] { background: #d4402e; border-color: #ffb09e; color: #fff4e8; }
+.relief-toggle { top: 62px; font-size: 16px; }
+.alt-toggle { top: 112px; }
+.three-toggle { left: auto; right: 12px; top: 12px; font-size: 15px; }
+.board .gl3d, .board .ov3d { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: none; }
+.board.three .gl3d, .board.three .ov3d { display: block; }
+.board .gl3d { z-index: 1; touch-action: none; }
+.board .ov3d { z-index: 2; pointer-events: none; }
+.load3d { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; background: rgba(7, 12, 17, .88); }
+.load3d .box { width: min(440px, 86vw); padding: 18px 20px 16px; border: 1px solid #2c3d4f; border-radius: 10px; background: #0d1620; color: #eadfc4; font: 700 16px "PT Sans Narrow", sans-serif; letter-spacing: .04em; text-transform: uppercase; }
+.load3d .bar { height: 10px; margin: 14px 0 10px; border-radius: 5px; background: #1b2734; overflow: hidden; }
+.load3d .bar i { display: block; height: 100%; width: 0; background: #e2b955; transition: width .12s linear; }
+.load3d .row { display: flex; justify-content: space-between; gap: 14px; font: 400 14px "PT Sans", sans-serif; letter-spacing: 0; text-transform: none; color: #b9c4cf; }
+.load3d .row b { color: #eadfc4; font-variant-numeric: tabular-nums; }
+.board.three #cv { opacity: 0; pointer-events: none; }
 .tab svg { width: 11px; height: 11px; margin-left: 3px; vertical-align: -1px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .summary { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 30; width: min(440px, calc(100% - 40px)); background: rgba(13, 21, 29, .97); border: 1px solid var(--gold); border-radius: 8px; padding: 14px 16px; box-shadow: 0 8px 30px rgba(0,0,0,.7); }
 .summary h3 { margin: 0 0 10px; font-family: var(--font-ui); color: var(--gold); font-size: 17px; letter-spacing: .04em; text-transform: uppercase; }
@@ -94,7 +104,7 @@ button { cursor: pointer; }
 .summary td.ai { color: #f6d8a8; }
 .summary .later { margin: 10px 0 12px; color: var(--fg); font-size: 14px; }
 .summary .row { display: flex; justify-content: flex-end; }
-.zoom-note { position: absolute; right: 12px; top: 12px; z-index: 20; background: rgba(13, 21, 29, .9); border: 1px solid var(--gold-dim); border-radius: 4px; padding: 3px 8px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; pointer-events: none; }
+.zoom-note { position: absolute; right: 12px; top: 62px; z-index: 20; background: rgba(13, 21, 29, .9); border: 1px solid var(--gold-dim); border-radius: 4px; padding: 3px 8px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; pointer-events: none; }
 .board canvas { transform-origin: 0 0; }
 .unitbar .ub-name { font-family: var(--font-ui); font-weight: 600; color: var(--gold); font-size: 15px; }
 .unitbar .ub-info { color: var(--muted); font-size: 12px; margin-top: 2px; font-variant-numeric: tabular-nums; }
@@ -175,9 +185,9 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
   h2 { font-size: 13px; }
   .btn { padding: 5px 10px; font-size: 14px; }
   .ai-toggle { left: 8px; top: 8px; width: 34px; height: 34px; font-size: 18px; }
-  .threat-toggle { top: 48px; }
-  .relief-toggle { top: 88px; font-size: 13px; }
-  .alt-toggle { top: 128px; }
+  .relief-toggle { top: 48px; font-size: 13px; }
+  .alt-toggle { top: 88px; }
+  .three-toggle { left: auto; right: 8px; top: 8px; }
   .unitbar { left: 52px; bottom: 8px; flex-direction: column-reverse; align-items: flex-start; gap: 6px; }
   .unitbar .ub-acts { flex-direction: row; gap: 4px; }
   .unitbar .ub-icon { width: 34px; height: 34px; }
@@ -210,11 +220,12 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
     <div class="board" id="board">
       <canvas id="cv" aria-label="Карта позиции"></canvas>
       <button class="ai-toggle relief-toggle" id="reliefToggle" type="button" aria-pressed="true" title="Пометки рельефа: холмы, лес, джунгли, болото и бонус защиты">▲</button>
+      <button class="ai-toggle three-toggle" id="threeToggle" type="button" aria-pressed="false" title="Объёмный вид, как в игре. Колесо: масштаб, Shift и колесо: наклон камеры">3D</button>
       <button class="ai-toggle alt-toggle" id="altToggle" type="button" aria-pressed="false" title="Второй вариант решения: начать с исходной позиции, первое решение сохранится" hidden>2</button>
-      <button class="ai-toggle threat-toggle" id="threatToggle" type="button" aria-pressed="false" title="Карта угроз: сколько урона прилетит в ход противника">!</button>
       <div class="summary" id="summary" hidden></div>
       <button class="ai-toggle" id="aiToggle" type="button" aria-pressed="false" title="Показать ход нашего ИИ (только просмотр, твой ход сохранится)">?</button>
       <div class="zoom-note" id="zoomNote" hidden></div>
+      <div class="load3d" id="load3d" hidden role="status" aria-live="polite"><div class="box"><div id="load3dTitle"></div><div class="bar"><i id="load3dBar"></i></div><div class="row"><span id="load3dStage"></span><b id="load3dPct">0%</b></div></div></div>
       <div class="tip" id="tip" hidden></div>
       <div class="duel" id="duel" hidden></div>
       <button class="btn primary fab" id="nextBtn" type="button" hidden>Следующий отряд</button>
@@ -299,8 +310,8 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
 
   const el = id => document.getElementById(id);
   const cv = el('cv');
-  const ctx = cv.getContext('2d');
-  const st = { style: 'normal', tex: null, terrain: null, atlas: null, img: null, index: [], pz: null, g: null, plan: [], sel: null, view: 'mine', db: null, answers: {}, tint: new Map(), r: 30, centers: [], cache: null };
+  let ctx = cv.getContext('2d');
+  const st = { style: 'normal', tex: null, terrainBy: {}, tcBy: {}, atlas: null, img: null, index: [], pz: null, g: null, plan: [], sel: null, view: 'mine', db: null, answers: {}, tint: new Map(), r: 30, centers: [], cache: null };
 
   const gameName = (kind, type) => (st.names && st.names[kind] && st.names[kind][type]) || null;
   const unitName = type => { const g = gameName('unit', type); if (g) return g; const k0 = String(type || '').replace(/^UNIT_/, ''); if (/^BARBARIAN_/.test(k0)) return unitName('UNIT_' + k0.replace(/^BARBARIAN_/, '')); return UNIT_RU[k0] || k0.toLowerCase().replace(/_/g, ' '); };
@@ -353,7 +364,7 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
     const un = x => { if (!s.wrapx) return x; const d = x - tx; return d > W / 2 ? x - W : d < -W / 2 ? x + W : x; };
     const plots = new Map(), list = [];
     s.plots.forEach((p, i) => {
-      const o = { i, x: p[0], y: p[1], ux: un(p[0]), ter: p[2], feat: p[3], hills: p[4], mtn: p[5], riv: p[6], route: p[7], imp: p[8], owner: p[9], vis: p[10], rev: p.length > 11 ? p[11] : 1, stat: p.length > 12 ? p[12] : p[10], pil: p.length > 13 ? p[13] : 0 };
+      const o = { i, x: p[0], y: p[1], ux: un(p[0]), ter: p[2], feat: p[3], hills: p[4], mtn: p[5], riv: p[6], route: p[7], imp: p[8], owner: p[9], vis: p[10], rev: p.length > 11 ? p[11] : 1, stat: p.length > 12 ? p[12] : p[10], pil: p.length > 13 ? p[13] : 0, pdone: p.length > 16 ? p[16] || 0 : 0, cont: p.length > 14 ? p[14] : null, res: p.length > 15 ? p[15] || '' : '' };
       plots.set(key(o.x, o.y), o);
       list.push(o);
     });
@@ -362,6 +373,7 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
     return { s, plots, list, un, minX, maxX, minY, maxY, W };
   }
   function center(x, y) {
+    if (st.proj) return st.proj(x, y);
     const g = st.g, r = st.r, w = SQ3 * r;
     return [PAD + (g.un(x) - g.minX + ((y & 1) ? 0.5 : 0) + 0.5) * w, PAD + (g.maxY - y) * 1.5 * r + r];
   }
@@ -372,6 +384,10 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
     ctx.closePath();
   }
   function neighbor(x, y, d) {
+    const [nx, ny] = neighborXY(x, y, d);
+    return st.g.plots.get(key(nx, ny)) || null;
+  }
+  function neighborXY(x, y, d) {
     const g = st.g, odd = y & 1;
     let nx = x, ny = y;
     if (d === 0) { nx = x + (odd ? 1 : 0); ny = y + 1; }
@@ -381,8 +397,27 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
     else if (d === 4) nx = x - 1;
     else { nx = x - (odd ? 0 : 1); ny = y + 1; }
     if (g.s.wrapx) nx = (nx + g.W) % g.W;
-    return g.plots.get(key(nx, ny)) || null;
+    return [nx, ny];
   }
+  function fogNear(state, p, r) {
+    const seen = new Set([key(p.x, p.y)]);
+    let ring = [[p.x, p.y]], n = 0;
+    for (let k = 0; k < r; k++) {
+      const next = [];
+      for (const [x, y] of ring) for (let d = 0; d < 6; d++) {
+        const [nx, ny] = neighborXY(x, y, d), id = key(nx, ny);
+        if (seen.has(id)) continue;
+        seen.add(id);
+        next.push([nx, ny]);
+        const q = st.g.plots.get(id);
+        if (!q || !q.rev) n++;
+        else if (!plotVisible(state, nx, ny) && !q.mtn && !/COAST|OCEAN/.test(q.ter)) n++;
+      }
+      ring = next;
+    }
+    return n;
+  }
+  function cellsRu(n) { const t = n % 10, h = n % 100; return n + ' ' + (t === 1 && h !== 11 ? 'клетка' : t >= 2 && t <= 4 && (h < 12 || h > 14) ? 'клетки' : 'клеток'); }
   function hexDistance(x1, y1, x2, y2) {
     const g = st.g;
     const hx1 = g.un(x1) - (y1 >> 1), hx2 = g.un(x2) - (y2 >> 1);
@@ -395,9 +430,26 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
   const S = () => st.pz.snapshot;
   const player = id => S().players.find(p => p.id === id) || { c1: [40, 40, 40], c2: [200, 200, 200], civ: '', war: 0 };
   const atWar = owner => owner !== S().player && !!player(owner).war;
+  const civName = id => { const pc = player(id).civ || ''; return gameName('civ', pc) || pc.replace('CIVILIZATION_', '').toLowerCase(); };
+  function csInfo(owner) {
+    const pl = player(owner);
+    if ((pl.civ || '') !== 'CIVILIZATION_MINOR') return null;
+    const me = S().player, has = pl.inf != null, allyId = has && pl.ally != null && pl.ally >= 0 ? pl.ally : -1;
+    const allyText = allyId >= 0 ? 'союзник ' + (allyId === me ? 'наш' : civName(allyId)) : '';
+    const scale = has ? Math.max(1, pl.allyAt || 60) : 60, tick = has && pl.friendAt ? pl.friendAt / scale : null;
+    const infText = has ? 'влияние ' + pl.inf + ' (друг с ' + pl.friendAt + ', союзник с ' + pl.allyAt + ')' : '';
+    if (atWar(owner)) return { col: '#d8412f', frac: 1, label: 'война' + (allyId >= 0 && allyId !== me ? ', ' + allyText : ''), tip: 'воюет с нами' + (allyText ? ', ' + allyText : '') + (infText ? ', ' + infText : '') };
+    if (!has) return { col: null, frac: 0, label: 'нет данных о влиянии', tip: 'не воюет, нет данных о влиянии' };
+    if (allyId === me) return { col: '#4fa3ff', frac: 1, tick, label: 'наш союзник', tip: 'наш союзник, ' + infText };
+    if (allyId >= 0 && atWar(allyId)) return { col: '#e8a33a', frac: Math.max(0, pl.inf) / scale, tick, label: 'союзник врага: ' + civName(allyId), tip: 'не воюет, но ' + allyText + ' (воюет с нами), ' + infText };
+    if (pl.friend) return { col: '#59c25a', frac: pl.inf / scale, tick, label: 'друг', tip: 'друг, ' + infText + (allyText ? ', ' + allyText : '') };
+    if (pl.inf < 0) return { col: '#e0703f', frac: -pl.inf / scale, label: 'недоволен нами ' + pl.inf, tip: 'не воюет, недоволен нами, ' + infText + (allyText ? ', ' + allyText : '') };
+    return { col: '#c9d2da', frac: pl.inf / scale, tick, label: 'нейтрален ' + pl.inf + '/' + pl.friendAt, tip: 'не воюет, нейтрален, ' + infText + (allyText ? ', ' + allyText : '') };
+  }
   const ours = u => u.owner === S().player;
   const opt = id => S().options.find(o => o.id === id) || null;
   const unitById = id => S().units.find(u => u.id === id);
+  const isDoomed = u => !!(st.pz && st.pz.doomed && st.pz.doomed.indexOf(u.id) >= 0);
   function teamEmbarks() {
     const s = S();
     if (s.teamEmbark != null) return s.teamEmbark;
@@ -408,9 +460,10 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
     });
     return s.teamEmbark;
   }
+  function canMove(u, state) { return !state.dead.has(u.id) && (!state.attacked.has(u.id) || !!u.mal) && state.moves.get(u.id) > 0; }
   function embarkBlocked(u, state) {
     const o = u ? opt(u.id) : null;
-    if (!o || !o.move || o.synth || u.sea || u.embarked || state.dead.has(u.id) || state.attacked.has(u.id) || state.moves.get(u.id) <= 0) return [];
+    if (!o || !o.move || o.synth || u.sea || u.embarked || !canMove(u, state)) return [];
     const pos = state.pos.get(u.id), home = st.g.plots.get(key(pos[0], pos[1]));
     const codes = home ? o.move[home.i] : null;
     if (!codes) return [];
@@ -513,24 +566,33 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
       const dmg = e.length > 4 ? (gOn ? e[4] : e[3]) : e[3];
       if (kind === 0) {
         const ck = key(a, b);
-        if (!state.cityOwner.has(ck) || !atWar(state.cityOwner.get(ck))) continue;
+        if (state.cityOwner.has(ck) && !atWar(state.cityOwner.get(ck))) continue;
         const c = S().cities.find(q => q.x === a && q.y === b);
-        out.push({ city: true, name: 'город ' + (c ? c.name : a + ':' + b), dmg, from: [a, b] });
+        out.push({ city: true, name: 'город ' + (c ? c.name : a + ':' + b + ' (за краем карты задачи)'), dmg, from: [a, b] });
       } else {
         const e = S().units.find(q => q.owner === a && (q.engineId != null ? q.engineId === b : q.id === b));
         if (!e || state.dead.has(e.id)) continue;
-        out.push({ city: false, name: unitName(e.type) + ' ' + state.pos.get(e.id).join(':'), dmg, hurt: state.hurt.has(e.id), from: state.pos.get(e.id).slice() });
+        const ep = state.pos.get(e.id);
+        if (ep[0] === x && ep[1] === y) continue;
+        out.push({ city: false, name: unitName(e.type) + ' ' + ep.join(':'), dmg, hurt: state.hurt.has(e.id), from: ep.slice() });
       }
     }
     return out;
   }
+  function healAtEnd(u, state, x, y) {
+    if (!u.heal) return 0;
+    const pos = state.pos.get(u.id);
+    if (pos[0] !== x || pos[1] !== y || x !== u.x || y !== u.y) return 0;
+    if (!u.ah && (state.acted.has(u.id) || u.moves !== u.maxmoves)) return 0;
+    return Math.max(0, Math.min(u.heal, (u.maxhp || 100) - state.hp.get(u.id)));
+  }
   function danger(u, state, x, y) {
     const list = dangerList(u, state, x, y);
     if (!list) return null;
-    const hp = state.hp.get(u.id);
+    const heal = healAtEnd(u, state, x, y), hp = state.hp.get(u.id) + heal;
     const units = list.filter(d => !d.city).reduce((a, d) => a + d.dmg, 0);
     const city = list.filter(d => d.city).reduce((a, d) => Math.max(a, d.dmg), 0);
-    return { list, hp, units, city, total: units + city, dies: units >= hp ? 'units' : units + city >= hp ? 'city' : '' };
+    return { list, hp, heal, units, city, total: units + city, dies: units >= hp ? 'units' : units + city >= hp ? 'city' : '' };
   }
   function dangerText(u, state, x, y) {
     const d = danger(u, state, x, y);
@@ -538,7 +600,7 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
     if (!d.list.length) return ['В ход противника: сюда никто не достаёт'];
     const parts = d.list.map(q => q.name + ' -' + q.dmg + (q.city ? ' (стреляет раз за ход, выберет одну цель)' : '') + (q.hurt ? ' (ранен, ударит слабее)' : ''));
     const verdict = d.dies === 'units' ? 'погибнет и без города' : d.dies === 'city' ? 'погибнет, если город выстрелит в него' : 'переживёт';
-    const lines = ['В ход противника: ' + parts.join('; '), 'Итого до -' + d.total + ' из ' + d.hp + ' HP: ' + verdict];
+    const lines = ['В ход противника: ' + parts.join('; '), 'Итого до -' + d.total + ' из ' + d.hp + ' HP' + (d.heal ? ' (' + (d.hp - d.heal) + ' + ' + d.heal + ' лечения в конце хода)' : '') + ': ' + verdict];
     const o = opt(u.id), pos = state.pos.get(u.id);
     const hold = state.holdKind.get(u.id);
     if (o && o.fortgain > 0 && x === u.x && y === u.y && pos[0] === x && pos[1] === y && !state.acted.has(u.id) && hold !== 'fortify' && hold !== 'heal') {
@@ -892,12 +954,13 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
     const box = el('board').clientWidth || 800;
     const cols = g.maxX - g.minX + 1.5;
     const rows = g.maxY - g.minY;
-    st.r = Math.max(18, Math.min(46, (box - 2 * PAD) / (cols * SQ3))) * (st.zoom || 1);
-    if (st.renderZoom && st.renderZoom !== (st.zoom || 1) && st.pan) { const k = (st.zoom || 1) / st.renderZoom; st.pan.x += PAD * (k - 1); st.pan.y += PAD * (k - 1); }
+    st.baseR = Math.max(18, Math.min(46, (box - 2 * PAD) / (cols * SQ3)));
+    st.r = T3.on ? R2D3 : st.baseR * (st.zoom || 1);
+    if (!T3.on && st.renderZoom && st.renderZoom !== (st.zoom || 1) && st.pan) { const k = (st.zoom || 1) / st.renderZoom; st.pan.x += PAD * (k - 1); st.pan.y += PAD * (k - 1); }
     st.renderZoom = st.zoom || 1;
     const w = Math.ceil(2 * PAD + cols * SQ3 * st.r);
     const h = Math.ceil(2 * PAD + rows * 1.5 * st.r + 2 * st.r);
-    const dpr = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt((matchMedia('(pointer: coarse)').matches ? 16e6 : 1e9) / (w * h)));
+    const dpr = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt((matchMedia('(pointer: coarse)').matches ? 16e6 : 1e9) / (w * h)), T3.on ? Math.min(1, 4096 / w, 4096 / h) : 9);
     st.dpr = dpr;
     cv.width = Math.round(w * dpr);
     cv.height = Math.round(h * dpr);
@@ -919,7 +982,7 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
     const out = {};
     await Promise.all(Object.entries(TEX).map(async ([k, src]) => { try { out[k] = await loadImage(src); } catch (e) { } }));
     st.tex = out;
-    st.terrain = null;
+    st.terrainBy = {};
     if (st.g) draw();
   }
   const GROUND = [
@@ -1028,15 +1091,17 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
   }
   function terrainLayer() {
     const g = st.g, r = st.r, dpr = st.dpr || 1, W = cv.width, H = cv.height;
-    const id = st.pz.id + '|' + W + '|' + H + '|' + r;
-    if (st.terrain && st.terrain.id === id) return st.terrain.c;
-    st.layerC = st.layerC || [0, 1, 2].map(() => document.createElement('canvas'));
-    const [tc, mc, lc] = st.layerC;
-    for (const c of st.layerC) { c.width = W; c.height = H; }
+    const id = st.pz.id + '|' + W + '|' + H + '|' + r + '|' + (T3.on ? 3 : 2);
+    const mode = T3.on ? 3 : 2, hit = st.terrainBy[mode];
+    if (hit && hit.id === id) return hit.c;
+    st.layerC = st.layerC || [0, 1].map(() => document.createElement('canvas'));
+    st.tcBy[mode] = st.tcBy[mode] || document.createElement('canvas');
+    const tc = st.tcBy[mode], [mc, lc] = st.layerC;
+    for (const c of [tc, mc, lc]) { c.width = W; c.height = H; }
     const t = tc.getContext('2d'), m = mc.getContext('2d'), l = lc.getContext('2d');
     const cls = new Map(g.list.map(p => [p.i, groundClass(p)]));
     const pts = g.list.map(p => [p, center(p.x, p.y)]);
-    for (const layer of GROUND) {
+    for (const layer of T3.on ? [] : GROUND) {
       const mine = pts.filter(([p]) => cls.get(p.i) === layer.cls);
       if (!mine.length) continue;
       m.setTransform(1, 0, 0, 1, 0, 0); m.clearRect(0, 0, W, H); m.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -1061,22 +1126,22 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
     m.setTransform(1, 0, 0, 1, 0, 0); m.clearRect(0, 0, W, H); m.setTransform(dpr, 0, 0, dpr, 0, 0);
     m.fillStyle = '#000';
     for (const [, [cx, cy]] of pts) { hexOn(m, cx, cy, r * 1.01); m.fill(); }
-    t.globalCompositeOperation = 'destination-in'; t.drawImage(mc, 0, 0); t.globalCompositeOperation = 'source-over';
+    if (!T3.on) { t.globalCompositeOperation = 'destination-in'; t.drawImage(mc, 0, 0); t.globalCompositeOperation = 'source-over'; }
     t.setTransform(dpr, 0, 0, dpr, 0, 0);
-    for (const [p, [cx, cy]] of pts) { hexOn(t, cx, cy, r); t.strokeStyle = 'rgba(0,0,0,.2)'; t.lineWidth = 1; t.stroke(); }
-    for (const [p, [cx, cy]] of pts) {
+    for (const [p, [cx, cy]] of pts) { hexOn(t, cx, cy, r); t.strokeStyle = T3.on ? 'rgba(255,255,255,.16)' : 'rgba(0,0,0,.2)'; t.lineWidth = 1; t.stroke(); }
+    for (const [p, [cx, cy]] of T3.on ? [] : pts) {
       if (p.mtn) drawMountain(t, cx, cy, r, p.ter === 'TERRAIN_SNOW');
       else if (p.hills) drawHills(t, cx, cy, r, p.x, p.y);
     }
     drawRoads(t, g, r);
     const maps = st.atlas.maps;
     for (const [p, [cx, cy]] of pts) {
-      if (p.feat === 'FEATURE_FOREST') drawTrees(t, st.tex.forest, cx, cy, r, p.x, p.y, !p.hills);
-      else if (p.feat === 'FEATURE_JUNGLE') drawTrees(t, st.tex.jungle, cx, cy, r, p.x, p.y, !p.hills);
+      if (p.feat === 'FEATURE_FOREST') { if (!T3.on) drawTrees(t, st.tex.forest, cx, cy, r, p.x, p.y, !p.hills); }
+      else if (p.feat === 'FEATURE_JUNGLE') { if (!T3.on) drawTrees(t, st.tex.jungle, cx, cy, r, p.x, p.y, !p.hills); }
       else if (p.feat && !/MARSH|FLOOD_PLAINS|ICE/.test(p.feat) && maps.feature[p.feat]) spriteOn(t, maps.feature[p.feat], cx - r * .6, cy - r * .6, r * 1.2, r * 1.2);
-      if (p.imp && maps.improvement[p.imp]) spriteOn(t, maps.improvement[p.imp], cx + r * .1, cy + r * .08, r * .66, r * .66);
+      if (p.imp && maps.improvement[p.imp] && !(T3.on && T3.man && T3.man.improvements && T3.man.improvements[p.imp])) spriteOn(t, maps.improvement[p.imp], cx + r * .1, cy + r * .08, r * .66, r * .66);
     }
-    st.terrain = { id, c: tc };
+    st.terrainBy[mode] = { id, c: tc };
     return tc;
   }
   function shieldPath(x, y, w, h) {
@@ -1122,6 +1187,7 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
     ctx.lineWidth = Math.max(2.5, r * .1); ctx.strokeStyle = 'rgba(0,0,0,.75)'; ctx.stroke();
     ctx.lineWidth = Math.max(1.5, r * .055); ctx.strokeStyle = rgb(pl.c2, .95); ctx.stroke();
     if (sel) { flagPath(kind, cx, cy, w + r * .3, h + r * .3); ctx.lineWidth = 3; ctx.strokeStyle = '#ffd56a'; ctx.stroke(); }
+    if (isDoomed(u)) { ctx.save(); ctx.setLineDash([Math.max(4, r * .16), Math.max(3, r * .1)]); flagPath(kind, cx, cy, w + r * .5, h + r * .5); ctx.lineWidth = Math.max(2.5, r * .09); ctx.strokeStyle = '#ff5ad1'; ctx.stroke(); ctx.restore(); }
     const hp = state.hp.has(u.id) ? state.hp.get(u.id) : (u.maxhp || 100), max = u.maxhp || 100;
     if (!u.civilian && hp < max) {
       const bw = Math.max(4, r * .13), bh = h * .9, bx = cx - w / 2 - bw - r * .05, by = cy - bh / 2;
@@ -1130,7 +1196,7 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
       ctx.fillStyle = f > .5 ? '#7fd36a' : f > .25 ? '#e8c34a' : '#e0603f';
       ctx.fillRect(bx, by + bh * (1 - f), bw, bh * f);
     }
-    if (ours(u) && st.view === 'mine' && (state.attacked.has(u.id) || state.moves.get(u.id) <= 0 || state.held.has(u.id))) {
+    if (ours(u) && st.view === 'mine' && (!canMove(u, state) || state.held.has(u.id))) {
       flagPath(kind, cx, cy, w, h); ctx.fillStyle = 'rgba(10,16,22,.42)'; ctx.fill();
     }
     if (ours(u) && !u.civilian && u.id >= 0) {
@@ -1145,6 +1211,7 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
   function normalView() { return st.style === 'normal' && !!st.tex; }
 
   function applyPan() {
+    if (T3.on) { st.pan = st.pan || { x: 0, y: 0 }; camera3d(); return; }
     const b = el('board'), bw = b.clientWidth, bh = b.clientHeight;
     const p = st.pan || { x: 0, y: 0 };
     const k = (st.zoom || 1) / (st.renderZoom || 1), w = st.cssW * k, h = st.cssH * k;
@@ -1156,9 +1223,11 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
   function onWheel(e) {
     if (!st.g) return;
     e.preventDefault();
-    const z0 = st.zoom || 1;
+    if (T3.on && e.shiftKey) { T3.tiltAdd = Math.min(20, Math.max(-14, (T3.tiltAdd || 0) + (e.deltaY < 0 ? -2 : 2))); camera3d(); return; }
+    const z0 = T3.on ? T3.zoom : st.zoom || 1;
     const z1 = Math.min(2, Math.max(.5, z0 * (e.deltaY < 0 ? 1.12 : 1 / 1.12)));
     if (Math.abs(z1 - z0) < 1e-6) return;
+    if (T3.on && T3.scene) { zoom3d(e.clientX, e.clientY, z1); zoomNote3d(z1); return; }
     const br = el('board').getBoundingClientRect();
     const mx = e.clientX - br.left, my = e.clientY - br.top;
     const k0 = z0 / (st.renderZoom || 1), k1 = z1 / (st.renderZoom || 1);
@@ -1180,19 +1249,19 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
     const state = viewState();
     ctx.clearRect(0, 0, st.cssW, st.cssH);
     ctx.fillStyle = '#070c11';
-    ctx.fillRect(0, 0, st.cssW, st.cssH);
+    if (!T3.on) ctx.fillRect(0, 0, st.cssW, st.cssH);
     st.centers = [];
     const maps = st.atlas.maps;
     const vis = visibleSet(state);
     const seenPlot = p => p.rev || vis.has(p.i);
-    const normal = normalView();
+    const normal = normalView() || T3.on;
     if (normal) {
       ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(terrainLayer(), 0, 0); ctx.restore();
       for (const p of g.list) {
         const [cx, cy] = center(p.x, p.y);
         st.centers.push([cx, cy, p]);
         if (!seenPlot(p)) { hexPath(cx, cy, r * 1.02); ctx.fillStyle = '#070c11'; ctx.fill(); hexPath(cx, cy, r); ctx.strokeStyle = 'rgba(255,255,255,.04)'; ctx.lineWidth = 1; ctx.stroke(); }
-        else if (!vis.has(p.i)) { hexPath(cx, cy, r); ctx.fillStyle = 'rgba(12,16,22,.5)'; ctx.fill(); }
+        else if (!vis.has(p.i) && !T3.on) { hexPath(cx, cy, r); ctx.fillStyle = 'rgba(12,16,22,.5)'; ctx.fill(); }
       }
     }
     for (const p of normal ? [] : g.list) {
@@ -1212,12 +1281,12 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
         if (name) drawSprite(name, cx - r * .85, cy - r * .85, r * 1.7, r * 1.7);
       }
       if (p.imp && maps.improvement[p.imp]) drawSprite(maps.improvement[p.imp], cx + r * .12, cy + r * .1, r * .7, r * .7);
-      if (!vis.has(p.i)) { hexPath(cx, cy, r); ctx.fillStyle = 'rgba(4,8,12,.45)'; ctx.fill(); }
+      if (!vis.has(p.i) && !T3.on) { hexPath(cx, cy, r); ctx.fillStyle = 'rgba(4,8,12,.45)'; ctx.fill(); }
       hexPath(cx, cy, r); ctx.strokeStyle = 'rgba(0,0,0,.28)'; ctx.lineWidth = 1; ctx.stroke();
     }
     ctx.lineCap = 'round';
     for (const [cx, cy, p] of st.centers) {
-      if (!seenPlot(p) || p.owner < 0) continue;
+      if (!seenPlot(p) || p.owner < 0 || T3.on) continue;
       hexPath(cx, cy, r);
       ctx.fillStyle = rgb(borderColor(player(p.owner)), normal ? .1 : .13);
       ctx.fill();
@@ -1230,9 +1299,9 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
           const n = neighbor(p.x, p.y, dir);
           if (n && n.owner === p.owner) continue;
           const a = corner(cx, cy, dir, r * .9), b = corner(cx, cy, (dir + 1) % 6, r * .9);
-          ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = Math.max(5, r * .19);
+          ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = T3.on ? r * .06 : Math.max(5, r * .19);
           ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
-          ctx.strokeStyle = rgb(col, 1); ctx.lineWidth = Math.max(3, r * .11);
+          ctx.strokeStyle = rgb(col, 1); ctx.lineWidth = T3.on ? r * .032 : Math.max(3, r * .11);
           ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
         }
       }
@@ -1245,7 +1314,7 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
         }
       }
     }
-    for (const c of s.cities) {
+    for (const c of T3.on ? [] : s.cities) {
       if (!g.plots.has(key(c.x, c.y)) || !seenPlot(g.plots.get(key(c.x, c.y)))) continue;
       const [cx, cy] = center(c.x, c.y);
       const size = c.pop <= 4 ? 'small' : c.pop <= 9 ? 'medium' : 'large';
@@ -1258,17 +1327,66 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
       const zone = fireZone(sel, state);
       for (const i of zone) { const p = g.list[i], [cx, cy] = center(p.x, p.y); hexPath(cx, cy, r); ctx.fillStyle = 'rgba(235,40,25,.13)'; ctx.fill(); }
       glowRegion(zone, [255, 30, 20]);
-    } else if (sel && !state.attacked.has(sel.id) && state.moves.get(sel.id) > 0) {
-      const o = opt(sel.id);
+    } else if (sel && canMove(sel, state)) {
       const zone = spots(sel, state);
       const zoneSet = new Set(zone.map(sp => st.g.plots.get(key(sp.x, sp.y)).i));
       const sp0 = state.pos.get(sel.id), home = st.g.plots.get(key(sp0[0], sp0[1]));
       if (home) zoneSet.add(home.i);
       for (const sp of zone) { const [cx, cy] = center(sp.x, sp.y); hexPath(cx, cy, r); ctx.fillStyle = sp.left > 0 ? 'rgba(100,185,245,.2)' : 'rgba(100,185,245,.09)'; ctx.fill(); }
       glowRegion(zoneSet, [100, 185, 245]);
-      for (const sp of zone) {
+      if (!normal) for (const sp of zone) { const [cx, cy] = center(sp.x, sp.y); drawSprite('sv_movementnodeoneturn', cx - r * .24, cy - r * .24, r * .48, r * .48, sp.left > 0 ? .95 : .55); }
+    }
+    drawRings(state, sel);
+    if (st.flash) {
+      const age = (Date.now() - st.flash.start) / 500;
+      if (age < 1 && g.plots.has(st.flash.k)) {
+        const [fx, fy] = st.flash.k.split(',').map(Number);
+        const [cx, cy] = center(fx, fy);
+        hexPath(cx, cy, r); ctx.fillStyle = 'rgba(255,213,106,' + (0.75 * (1 - age)).toFixed(3) + ')'; ctx.fill();
+      }
+    }
+    if (st.selCity && st.view === 'mine') {
+      const [ccx, ccy] = st.selCity.split(',').map(Number);
+      const [qx, qy] = center(ccx, ccy);
+      hexPath(qx, qy, r * .95); ctx.lineWidth = 3; ctx.strokeStyle = '#ffd56a'; ctx.stroke();
+      for (const t of cityTargets(st.selCity, state)) {
+        const [tx, ty] = center(t.tx, t.ty);
+        hexPath(tx, ty, r * .9); ctx.fillStyle = 'rgba(230,70,50,.22)'; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = '#ff6a4a'; ctx.stroke();
+      }
+    }
+    if (!normal && !fire) for (const k of selAttacks) { const [cx, cy] = center(k.tx, k.ty); drawSprite('sv_movementnodeattack', cx - r * .42, cy - r * .42, r * .84, r * .84, .85); }
+    const byPlot = new Map();
+    for (const u of s.units) {
+      if (state.dead.has(u.id) || !known(state, u)) continue;
+      const pos = state.pos.get(u.id), k = key(pos[0], pos[1]);
+      if (!g.plots.has(k)) continue;
+      if (!byPlot.has(k)) byPlot.set(k, []);
+      byPlot.get(k).push(u);
+    }
+    if (T3.on) { sync3d(state, byPlot, seenPlot); return; }
+    hud(state, 1, () => {
+      for (const c of s.cities) {
+        if (!g.plots.has(key(c.x, c.y)) || !seenPlot(g.plots.get(key(c.x, c.y)))) continue;
+        drawBanner(c, state.cityHp.get(key(c.x, c.y)), state.cityOwner.get(key(c.x, c.y)));
+      }
+      for (const [k, list] of byPlot) {
+        const [x, y] = k.split(',').map(Number);
+        const [cx, cy] = center(x, y);
+        const city = s.cities.some(c => c.x === x && c.y === y);
+        list.filter(u => !u.civilian).forEach((u, i) => drawToken(u, cx + (city ? r * .5 : 0) + i * r * .3, cy - (city ? r * .45 : 0) + i * r * .2, city ? .78 : 1, state));
+        list.filter(u => u.civilian).forEach((u, i) => drawToken(u, cx - r * .45 + i * r * .18, cy + r * .42, .62, state));
+      }
+    });
+  }
+  function hud(state, tk, tokens) {
+    const g = st.g, s = S(), r = st.r, normal = normalView() || T3.on;
+    const sel = st.view === 'mine' && st.sel != null ? unitById(st.sel) : null;
+    const selAttacks = sel ? attacks(sel, state) : [];
+    const fire = !!sel && !sel.civilian && fireOn();
+    if (!fire && sel && canMove(sel, state)) {
+      const o = opt(sel.id);
+      for (const sp of spots(sel, state)) {
         const [cx, cy] = center(sp.x, sp.y);
-        if (!normal) drawSprite('sv_movementnodeoneturn', cx - r * .24, cy - r * .24, r * .48, r * .48, sp.left > 0 ? .95 : .55);
         const dz = danger(sel, state, sp.x, sp.y);
         if (dz && dz.total > 0) dangerBadge(cx + r * .32, cy + r * .5, '-' + dz.total, dz.dies);
         if (sp.left > 0 && o && o.fight && o.fight.some(e => e[0] === sp.x && e[1] === sp.y && (anyEnemyAt(state, e[2], e[3]) || enemyCityAt(state, e[2], e[3])))) {
@@ -1279,60 +1397,21 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
       for (const b of embarkBlocked(sel, state)) { const [cx, cy] = center(b.x, b.y); redCross(cx, cy, r); }
     }
     if (sel && (fire || normal)) for (const t of fire ? fireTargets(sel, state) : selAttacks.map(a => ({ tx: a.tx, ty: a.ty, now: true }))) { const [cx, cy] = center(t.tx, t.ty); targetRing(cx, cy, r, t.now); }
-    for (const c of s.cities) {
-      if (!g.plots.has(key(c.x, c.y)) || !seenPlot(g.plots.get(key(c.x, c.y)))) continue;
-      drawBanner(c, state.cityHp.get(key(c.x, c.y)), state.cityOwner.get(key(c.x, c.y)));
-    }
-    if (sel && st.hover && st.rmb && !state.attacked.has(sel.id) && state.moves.get(sel.id) > 0) drawPath(sel, state, st.hover);
-    if (st.threat && st.view === 'mine') drawThreat(state);
-    drawRings(state, sel);
+    if (sel && st.hover && st.rmb && canMove(sel, state)) drawPath(sel, state, st.hover);
     if (st.relief !== false) drawRelief(state);
-    if (st.flash) {
-      const age = (Date.now() - st.flash.start) / 500;
-      if (age < 1 && g.plots.has(st.flash.k)) {
-        const [fx, fy] = st.flash.k.split(',').map(Number);
-        const [cx, cy] = center(fx, fy);
-        hexPath(cx, cy, r); ctx.fillStyle = 'rgba(255,213,106,' + (0.75 * (1 - age)).toFixed(3) + ')'; ctx.fill();
-      }
-    }
-    const byPlot = new Map();
-    for (const u of s.units) {
-      if (state.dead.has(u.id) || !known(state, u)) continue;
-      const pos = state.pos.get(u.id), k = key(pos[0], pos[1]);
-      if (!g.plots.has(k)) continue;
-      if (!byPlot.has(k)) byPlot.set(k, []);
-      byPlot.get(k).push(u);
-    }
-    for (const [k, list] of byPlot) {
-      const [x, y] = k.split(',').map(Number);
-      const [cx, cy] = center(x, y);
-      const city = s.cities.some(c => c.x === x && c.y === y);
-      list.filter(u => !u.civilian).forEach((u, i) => drawToken(u, cx + (city ? r * .5 : 0) + i * r * .3, cy - (city ? r * .45 : 0) + i * r * .2, city ? .78 : 1, state));
-      list.filter(u => u.civilian).forEach((u, i) => drawToken(u, cx - r * .45 + i * r * .18, cy + r * .42, .62, state));
-    }
+    tokens();
     for (const m of s.memory || []) {
       const live = s.units.find(u => u.id === m.id);
       if ((live && known(state, live)) || plotVisible(state, m.x, m.y) || !g.plots.has(key(m.x, m.y))) continue;
       const [cx, cy] = center(m.x, m.y);
       ctx.globalAlpha = .45;
-      drawToken(Object.assign({}, live || {}, { id: -1, owner: m.owner, type: m.type, civilian: 0, maxhp: 100 }), cx, cy, .9, state);
+      drawToken(Object.assign({}, live || {}, { id: -1, owner: m.owner, type: m.type, civilian: 0, maxhp: 100 }), cx, cy, .9 * tk, state);
       ctx.globalAlpha = 1;
-      label(cx, cy - r * .55, '?', '#ffe7a8');
+      label(cx, cy - r * .55 * tk, '?', '#ffe7a8');
     }
-    if (st.selCity && st.view === 'mine') {
-      const [ccx, ccy] = st.selCity.split(',').map(Number);
-      const [qx, qy] = center(ccx, ccy);
-      hexPath(qx, qy, r * .95); ctx.lineWidth = 3; ctx.strokeStyle = '#ffd56a'; ctx.stroke();
-      for (const t of cityTargets(st.selCity, state)) {
-        const [tx, ty] = center(t.tx, t.ty);
-        hexPath(tx, ty, r * .9); ctx.fillStyle = 'rgba(230,70,50,.22)'; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = '#ff6a4a'; ctx.stroke();
-        label(tx, ty + r * .62, '-' + t.dealt, '#ffd2c4');
-      }
-    }
-
+    if (st.selCity && st.view === 'mine') for (const t of cityTargets(st.selCity, state)) { const [tx, ty] = center(t.tx, t.ty); label(tx, ty + r * .62, '-' + t.dealt, '#ffd2c4'); }
     for (const k of selAttacks) {
       const [cx, cy] = center(k.tx, k.ty);
-      if (!normal && !fire) drawSprite('sv_movementnodeattack', cx - r * .42, cy - r * .42, r * .84, r * .84, .85);
       label(cx, cy + (state.cityOwner.has(key(k.tx, k.ty)) ? -r * .92 : r * .62), '-' + k.dealt + (k.taken ? ' / -' + k.taken : '') + (k.capture ? ' взять' : ''), '#ffd2c4');
     }
     if (st.view === 'mine') drawThreatArrows(state);
@@ -1388,7 +1467,7 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
     }
     const home = st.g.plots.get(key(pos[0], pos[1]));
     if (home) out.add(home.i);
-    if (!state.attacked.has(u.id) && state.moves.get(u.id) > 0) for (const sp of spots(u, state)) if (sp.left > 0) out.add(st.g.plots.get(key(sp.x, sp.y)).i);
+    if (canMove(u, state)) for (const sp of spots(u, state)) if (sp.left > 0) out.add(st.g.plots.get(key(sp.x, sp.y)).i);
     return out;
   }
   function fireTargets(u, state) {
@@ -1482,9 +1561,10 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
     const r = st.r, vis = visibleSet(state);
     const cityAt = new Set(S().cities.map(c => key(c.x, c.y)));
     const sz = Math.max(14, r * .42);
-    for (const [cx, cy, p] of st.centers) {
+    for (const p of st.g.list) {
       if (!(p.rev || vis.has(p.i)) || p.mtn || p.ter === 'TERRAIN_OCEAN' || p.ter === 'TERRAIN_COAST' || cityAt.has(key(p.x, p.y))) continue;
-      const pillaged = state.pillaged.has(p.i);
+      const [cx, cy] = center(p.x, p.y);
+      const pillaged = state.pillaged.has(p.i) || !!p.pdone;
       const kinds = [];
       if (p.hills) kinds.push('hill');
       const fk = { FEATURE_FOREST: 'forest', FEATURE_JUNGLE: 'jungle', FEATURE_MARSH: 'marsh', FEATURE_FLOOD_PLAINS: 'flood', FEATURE_OASIS: 'oasis' }[p.feat];
@@ -1528,37 +1608,6 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
     const left = best.get(tgt.i), [ex, ey] = pts[pts.length - 1];
     label(ex, ey - st.r * .62, left > 0 ? 'осталось ' + (left / 60).toFixed(1).replace('.0', '') : 'ход кончится', left > 0 ? '#cfe9ff' : '#ffd2c4');
   }
-  function drawThreat(state) {
-    const sel = st.sel != null ? unitById(st.sel) : null;
-    const o = sel && !sel.civilian ? opt(sel.id) : null;
-    if (o && o.danger) {
-      const pos = state.pos.get(sel.id);
-      const ks = new Set(o.danger.map(d => key(d[0], d[1]))); ks.add(key(pos[0], pos[1]));
-      for (const k of ks) {
-        const [x, y] = k.split(',').map(Number);
-        if (!st.g.plots.has(k)) continue;
-        const dz = danger(sel, state, x, y);
-        if (!dz || !dz.total) continue;
-        const [cx, cy] = center(x, y);
-        hexPath(cx, cy, st.r);
-        ctx.fillStyle = dz.dies === 'units' ? 'rgba(200,30,20,.5)' : dz.dies === 'city' ? 'rgba(235,110,20,.45)' : dz.total * 2 >= dz.hp ? 'rgba(240,160,40,.32)' : 'rgba(240,220,80,.22)';
-        ctx.fill();
-      }
-      return;
-    }
-    const cnt = new Map();
-    for (const op of S().options) for (const d of (op.danger || [])) {
-      const alive = d[2].filter(e => e[0] === 0 ? atWar(state.cityOwner.get(key(e[1], e[2]))) : S().units.some(q => q.owner === e[1] && (q.engineId != null ? q.engineId === e[2] : q.id === e[2]) && !state.dead.has(q.id))).length;
-      const k = key(d[0], d[1]);
-      if (alive) cnt.set(k, Math.max(cnt.get(k) || 0, alive));
-    }
-    for (const [k, n] of cnt) {
-      if (!st.g.plots.has(k)) continue;
-      const [x, y] = k.split(',').map(Number);
-      const [cx, cy] = center(x, y);
-      hexPath(cx, cy, st.r); ctx.fillStyle = 'rgba(220,50,30,' + (.12 + .08 * Math.min(n, 4)) + ')'; ctx.fill();
-    }
-  }
   function borderColor(pl) {
     const score = c => { const mx = Math.max(c[0], c[1], c[2]), mn = Math.min(c[0], c[1], c[2]); return (mx - mn) * 2 + mx; };
     let c = score(pl.c2) >= score(pl.c1) ? pl.c2 : pl.c1;
@@ -1582,6 +1631,22 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
     ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(x + 2, y + h - 3, w - 4, 2);
     ctx.fillStyle = frac > .5 ? '#7fd36a' : frac > .2 ? '#e8c34a' : '#e0603f';
     ctx.fillRect(x + 2, y + h - 3, (w - 4) * frac, 2);
+    const cs = csInfo(owner);
+    if (cs) loyaltyBar(cs, cx, y + h + 1, w, r);
+  }
+  function loyaltyBar(cs, cx, top, bw, r) {
+    const bh = Math.max(11, r * .3), fs = Math.max(9, Math.round(bh * .74));
+    ctx.font = '700 ' + fs + 'px "PT Sans Narrow", sans-serif';
+    const w = Math.max(bw, ctx.measureText(cs.label).width + fs), x = cx - w / 2, y = top;
+    ctx.fillStyle = 'rgba(8,12,16,.88)'; roundRect(x, y, w, bh, 2); ctx.fill();
+    ctx.save(); roundRect(x + 1, y + 1, w - 2, bh - 2, 1.5); ctx.clip();
+    if (cs.col) { ctx.fillStyle = cs.col; ctx.fillRect(x + 1, y + 1, (w - 2) * Math.max(0, Math.min(1, cs.frac)), bh - 2); }
+    else { ctx.strokeStyle = 'rgba(160,172,184,.45)'; ctx.lineWidth = 2; ctx.beginPath(); for (let k = -bh; k < w + bh; k += 6) { ctx.moveTo(x + k, y + bh); ctx.lineTo(x + k + bh, y); } ctx.stroke(); }
+    ctx.restore();
+    if (cs.tick != null && cs.tick > 0 && cs.tick < 1) { ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.fillRect(x + 1 + (w - 2) * cs.tick - .75, y, 1.5, bh); }
+    ctx.strokeStyle = 'rgba(0,0,0,.85)'; ctx.lineWidth = 1; roundRect(x, y, w, bh, 2); ctx.stroke();
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.8)';
+    ctx.strokeText(cs.label, cx, y + bh / 2); ctx.fillStyle = '#fff'; ctx.fillText(cs.label, cx, y + bh / 2);
   }
   function drawUnit(u, cx, cy, scale, state) {
     const r = st.r * scale, pl = player(u.owner);
@@ -1590,6 +1655,7 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
     const ic = tinted(st.atlas.maps.unit[u.type] || 'sv_unit', pl.c1, pl.c2);
     const br = r * .62;
     if (st.view === 'mine' && st.sel === u.id) { ctx.strokeStyle = '#ffd56a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(cx, cy, br * 1.08, 0, 7); ctx.stroke(); }
+    if (isDoomed(u)) { ctx.save(); ctx.setLineDash([Math.max(4, r * .16), Math.max(3, r * .1)]); ctx.strokeStyle = '#ff5ad1'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(cx, cy, br * 1.28, 0, 7); ctx.stroke(); ctx.restore(); }
     if (b) ctx.drawImage(b, cx - br, cy - br, br * 2, br * 2);
     if (ic) ctx.drawImage(ic, cx - br * .78, cy - br * .78, br * 1.56, br * 1.56);
     const hp = state.hp.has(u.id) ? state.hp.get(u.id) : (u.maxhp || 100), max = u.maxhp || 100;
@@ -1600,7 +1666,7 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
       ctx.fillStyle = f > .5 ? '#7fd36a' : f > .25 ? '#e8c34a' : '#e0603f';
       ctx.fillRect(x, y, w * f, Math.max(4, r * .1));
     }
-    if (ours(u) && st.view === 'mine' && (state.attacked.has(u.id) || state.moves.get(u.id) <= 0 || state.held.has(u.id))) {
+    if (ours(u) && st.view === 'mine' && (!canMove(u, state) || state.held.has(u.id))) {
       ctx.fillStyle = 'rgba(10,16,22,.45)'; ctx.beginPath(); ctx.arc(cx, cy, br, 0, 7); ctx.fill();
     }
     if (ours(u) && !u.civilian && u.id >= 0) {
@@ -1657,6 +1723,1027 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
     });
   }
 
+  /* ---------- 3D ---------- */
+  const T3 = { on: false, ready: null, dom: null, scene: null, zoom: 1, texTotal: 0, texDone: 0, tm: {} };
+  const R3 = 74, R2D3 = 64, FOV = 26, UNIT_K = 2.7, TREE_K = 1.4, TREES3 = 360, TREE_GAP3 = 3.5, CITY_K = .1, IMP_K = 2, WATER = -3, ZOOM3 = 2.2, MTN_H = 125, BUMP3 = .7;
+  const LAYER3 = { TERRAIN_GRASS: 0, TERRAIN_PLAINS: 1, TERRAIN_DESERT: 2, TERRAIN_TUNDRA: 3, TERRAIN_SNOW: 4, TERRAIN_COAST: 6, TERRAIN_OCEAN: 7 };
+  const boardHandlers = [];
+  function boardOn(type, fn, opts) {
+    boardHandlers.push([type, fn, opts]);
+    cv.addEventListener(type, fn, opts);
+    if (T3.dom) T3.dom.addEventListener(type, fn, opts);
+  }
+  function loadScript(src) {
+    return new Promise((ok, bad) => { const sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = bad; document.head.append(sc); });
+  }
+  const paint3d = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
+  function progress3d(title, stages) {
+    const total = stages.reduce((a, q) => a + q[1], 0), box = el('load3d'), t0 = performance.now();
+    let cur = null, since = t0;
+    el('load3dTitle').textContent = title;
+    box.hidden = false;
+    const show = (pct, text) => { el('load3dBar').style.width = pct.toFixed(1) + '%'; el('load3dPct').textContent = Math.floor(pct) + '%'; el('load3dStage').textContent = text; };
+    show(0, stages[0][2]);
+    return {
+      stage(key, frac) {
+        const i = stages.findIndex(q => q[0] === key);
+        if (i < 0) return;
+        const now = performance.now();
+        if (cur !== key) { if (cur) T3.tm[cur] = Math.round(now - since); cur = key; since = now; }
+        const base = stages.slice(0, i).reduce((a, q) => a + q[1], 0), part = frac == null ? 0 : stages[i][1] * Math.max(0, Math.min(1, frac));
+        show(100 * (base + part) / total, stages[i][2] + (frac == null ? ' (без оценки)' : ''));
+      },
+      done() { if (cur) T3.tm[cur] = Math.round(performance.now() - since); T3.tm.total = Math.round(performance.now() - t0); show(100, 'Готово'); box.hidden = true; }
+    };
+  }
+  async function fetchText3d(url, size, onp) {
+    const r = await fetch(url);
+    if (!r.ok) throw new Error(url);
+    if (!r.body || !r.body.getReader || !size) { onp(null); return r.text(); }
+    const rd = r.body.getReader(), parts = [];
+    let got = 0;
+    for (;;) {
+      const { done, value } = await rd.read();
+      if (done) break;
+      parts.push(value); got += value.length;
+      onp(got / size);
+    }
+    const all = new Uint8Array(got);
+    let o = 0;
+    for (const q of parts) { all.set(q, o); o += q.length; }
+    return new TextDecoder().decode(all);
+  }
+  function load3d(prog) {
+    if (!T3.ready) T3.ready = (async () => {
+      if (!window.THREE) { prog.stage('engine', null); await loadScript('https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js'); }
+      prog.stage('models', 0);
+      const man = await fetch('m3d/models.json').then(r => r.json());
+      T3.man = man; T3.gbuf = {}; T3.gload = {};
+      const b64u8 = t => Uint8Array.from(atob(t), ch => ch.charCodeAt(0));
+      T3.ftiles = ((man.forests || {}).tiles || []).map(b64u8);
+      T3.pieces = {};
+      for (const [c, t] of Object.entries(man.pieces || {})) { T3.pieces[c] = {}; for (const [k, l] of Object.entries(t)) T3.pieces[c][k] = l.map(x => ({ n: x.n, top: x.top, h: b64u8(x.h), hb: b64u8(x.hb), tb: b64u8(x.tb) })); }
+      T3.alpha = new Map(Object.entries(man.textures).map(([k, t]) => [k, t.alpha]));
+      init3d();
+    })();
+    T3.ready.catch(() => { T3.ready = null; });
+    return T3.ready;
+  }
+  function b64bytes(t) {
+    t = t.trim();
+    const n = Math.floor(t.length / 4) * 3 - (t.endsWith('==') ? 2 : t.endsWith('=') ? 1 : 0), u8 = new Uint8Array(n), CH = 1 << 20;
+    let o = 0;
+    for (let i = 0; i < t.length; i += CH) {
+      const raw = atob(t.slice(i, i + CH));
+      for (let k = 0; k < raw.length; k++) u8[o++] = raw.charCodeAt(k);
+    }
+    return u8;
+  }
+  async function ensureGroups3d(list, prog) {
+    const G = T3.man.groups || {}, todo = list.filter(g => G[g] && !T3.gbuf[g]);
+    if (!todo.length) return;
+    const total = todo.reduce((a, g) => a + G[g].b64len, 0);
+    let got = 0;
+    await Promise.all(todo.map(g => {
+      if (!T3.gload[g]) T3.gload[g] = (async () => {
+        let last = 0;
+        const text = await fetchText3d('m3d/' + G[g].file, G[g].b64len, f => {
+          if (f == null) return;
+          const now = f * G[g].b64len; got += now - last; last = now;
+          if (prog) prog.stage('models', got / total);
+        });
+        T3.gbuf[g] = b64bytes(text);
+      })().catch(e => { delete T3.gload[g]; });
+      return T3.gload[g];
+    }));
+    if (prog) { prog.stage('decode', 1); await paint3d(); }
+  }
+  function cityCulture3d(c) { return T3.man.cultures[player(c.owner).civ || ''] || ['euro', 'medit', 'asia', 'afri'][(c.x * 7 + c.y * 3) % 4]; }
+  function needGroups3d(seen) {
+    const M = T3.man, need = new Set(['terrain-common', 'terrain-' + T3.cont, 'terrain-euro']), s = S();
+    const addTex = k => { const t = k && M.textures[k]; if (t) need.add(t.g); };
+    const addModel = n => { const m = M.models[n]; if (!m) return; need.add(m.g); for (const p of m.parts) addTex(p.tex); };
+    for (const u of s.units) { const info = unitModel3d(u.type); if (info) for (const [n] of info.members) addModel(n); }
+    for (const k of ['UNIT_GALLEY', 'UNIT_TRIREME']) { const i = M.units[k]; if (i) for (const [n] of i.members) addModel(n); }
+    for (const c of s.cities) { const cul = cityCulture3d(c); for (const n of (M.cities[cul] || M.cities.euro || [])) addModel(n); }
+    const FC = (M.forests || {})[T3.cont] || (M.forests || {}).euro || {}, ress = M.resources || {}, imps = M.improvements || {};
+    for (const p of st.g.list) {
+      if (!seen(p)) continue;
+      if (/FOREST|JUNGLE/.test(p.feat || '')) { const set = FC[p.feat === 'FEATURE_JUNGLE' ? 'jungle' : 'forest']; if (set) { set.models.forEach(addModel); addTex(set.overlay); } }
+      const R = p.res ? ress[p.res] : null, e = p.imp ? (R && R[p.imp]) || imps[p.imp] : R && R.NONE;
+      if (e) { e.built.forEach(addModel); if (p.pdone & 1) e.pillaged.forEach(addModel); if (e.layout === 'FARM') ((M.crops || {})[T3.cont] || (M.crops || {}).euro || []).concat(p.pdone & 1 ? (M.crops || {}).pillaged || [] : []).forEach(addTex); }
+    }
+    return [...need].filter(g => (M.groups || {})[g]);
+  }
+  function tex3d(key) {
+    const THREE = window.THREE, t = new THREE.Texture(), info = T3.man.textures[key], u8 = info && T3.gbuf[info.g];
+    T3.texTotal++;
+    const fin = () => { T3.texDone++; render3d(); if (T3.onTex) T3.onTex(); };
+    if (!u8) { setTimeout(fin, 0); return t; }
+    const url = URL.createObjectURL(new Blob([u8.subarray(info.off, info.off + info.len)], { type: info.mime })), img = new Image();
+    img.onload = () => { t.image = img; t.needsUpdate = true; URL.revokeObjectURL(url); fin(); };
+    img.onerror = () => { URL.revokeObjectURL(url); fin(); };
+    img.src = url;
+    return t;
+  }
+  function texWait3d(prog) {
+    return new Promise(res => {
+      const t = setTimeout(() => { T3.onTex = null; res(); }, 120000);
+      const check = () => {
+        prog.stage('textures', T3.texTotal ? T3.texDone / T3.texTotal : 1);
+        if (T3.texDone >= T3.texTotal) { clearTimeout(t); T3.onTex = null; res(); }
+      };
+      T3.onTex = check;
+      check();
+    });
+  }
+  function init3d() {
+    const THREE = window.THREE;
+    const rd = new THREE.WebGLRenderer({ antialias: true });
+    rd.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    rd.shadowMap.enabled = true;
+    rd.shadowMap.type = THREE.PCFSoftShadowMap;
+    rd.setClearColor(0x070c11);
+    const dom = rd.domElement;
+    dom.style.display = '';
+    dom.className = 'gl3d';
+    dom.setAttribute('aria-label', 'Объёмная карта позиции');
+    cv.after(dom);
+    const ov = document.createElement('canvas');
+    ov.className = 'ov3d';
+    dom.after(ov);
+    Object.assign(T3, { rd, dom, ov, ovc: ov.getContext('2d'), geo: new Map(), mat: new Map(), tex: new Map() });
+    for (const [type, fn, opts] of boardHandlers) dom.addEventListener(type, fn, opts);
+    T3.scene = new THREE.Scene();
+    T3.scene.fog = new THREE.Fog(0x070c11, 6000, 16000);
+    T3.cam = new THREE.PerspectiveCamera(FOV, 1, 20, 40000);
+    T3.scene.add(new THREE.HemisphereLight(0xe4edff, 0x52442f, .45));
+    const sun = new THREE.DirectionalLight(0xfff0d6, 1.2);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.bias = -.0004;
+    sun.shadow.normalBias = 1.5;
+    T3.scene.add(sun, sun.target);
+    T3.sun = sun;
+    T3.world = new THREE.Group();
+    T3.units = new THREE.Group();
+    T3.scene.add(T3.world, T3.units);
+    T3.ray = new THREE.Raycaster();
+    T3.fogU = { value: new THREE.CanvasTexture(document.createElement('canvas')) };
+    T3.fogS = { value: new THREE.Vector2(1, 1) };
+    T3.fogU.value.generateMipmaps = false;
+    T3.fogU.value.flipY = false;
+    T3.fogU.value.minFilter = THREE.LinearFilter;
+    T3.groundTex = new THREE.CanvasTexture(cv);
+    T3.groundTex.flipY = false;
+    T3.groundTex.premultiplyAlpha = true;
+    T3.groundTex.minFilter = THREE.LinearFilter;
+    T3.groundTex.generateMipmaps = false;
+    T3.groundTex.anisotropy = Math.min(8, rd.capabilities.getMaxAnisotropy());
+  }
+  function geo3d(part) {
+    const gk = part.g + ':' + part.pos;
+    if (T3.geo.has(gk)) return T3.geo.get(gk);
+    const u8 = T3.gbuf[part.g];
+    if (!u8) return null;
+    const THREE = window.THREE, b = u8.buffer, g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(b, part.pos, part.n * 3), 3));
+    const n8 = new Int8Array(b, part.nrm, part.n * 4), nf = new Float32Array(part.n * 3);
+    for (let i = 0; i < part.n; i++) for (let k = 0; k < 3; k++) nf[i * 3 + k] = n8[i * 4 + k] / 127;
+    g.setAttribute('normal', new THREE.BufferAttribute(nf, 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(b, part.uv, part.n * 2), 2));
+    g.setIndex(new THREE.BufferAttribute(part.i32 ? new Uint32Array(b, part.idx, part.m) : new Uint16Array(b, part.idx, part.m), 1));
+    g.computeBoundingSphere();
+    T3.geo.set(gk, g);
+    return g;
+  }
+  function mat3d(file, kind) {
+    const id = file + '|' + kind;
+    if (T3.mat.has(id)) return T3.mat.get(id);
+    const THREE = window.THREE;
+    let map = null;
+    if (file) {
+      map = T3.tex.get(file);
+      if (!map) {
+        map = tex3d(file);
+        map.flipY = false;
+        map.anisotropy = 4;
+        T3.tex.set(file, map);
+      }
+    }
+    const cut = kind === 'cut' || (kind === 'tree' && T3.alpha.get(file));
+    const m = new THREE.MeshLambertMaterial({ map, color: map ? 0xffffff : 0x8a8a8a, side: kind === 'unit' ? THREE.FrontSide : THREE.DoubleSide, alphaTest: cut ? .45 : 0, transparent: kind === 'plane', depthWrite: kind !== 'plane' });
+    m.onBeforeCompile = fogify3d;
+    if (kind === 'plane') { m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -2; }
+    if (kind === 'field') { m.polygonOffset = true; m.polygonOffsetFactor = -1; m.polygonOffsetUnits = -1; }
+    T3.mat.set(id, m);
+    return m;
+  }
+  function fogify3d(sh) {
+    sh.uniforms.tFog = T3.fogU;
+    sh.uniforms.fogS = T3.fogS;
+    sh.vertexShader = 'varying vec2 vFogW;\n' + sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+      {
+        vec4 fw = vec4(transformed, 1.0);
+        #ifdef USE_INSTANCING
+        fw = instanceMatrix * fw;
+        #endif
+        vFogW = (modelMatrix * fw).xz;
+      }`);
+    sh.fragmentShader = 'uniform sampler2D tFog;\nuniform vec2 fogS;\nvarying vec2 vFogW;\n' + sh.fragmentShader.replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );', 'outgoingLight = mix(outgoingLight, vec3(.162, .218, .285), .55 * texture2D(tFog, vFogW * fogS).r);\ngl_FragColor = vec4( outgoingLight, diffuseColor.a );');
+  }
+  function fogMap3d(vis) {
+    const THREE = window.THREE, g = st.g, maxX = (g.maxX - g.minX + 1.5) * SQ3 * R3, maxZ = ((g.maxY - g.minY) * 1.5 + 2) * R3, k = 8 / R3;
+    const key = g.list.map(p => p.rev && !vis.has(p.i) ? 1 : 0).join('');
+    if (T3.fogKey === key) return;
+    T3.fogKey = key;
+    const cv = T3.fogU.value.image;
+    cv.width = Math.ceil(maxX * k); cv.height = Math.ceil(maxZ * k);
+    const c = cv.getContext('2d');
+    c.fillStyle = '#000'; c.fillRect(0, 0, cv.width, cv.height);
+    c.fillStyle = '#fff';
+    for (const p of g.list) {
+      if (!p.rev || vis.has(p.i)) continue;
+      const [X, Z] = hexW(p.x, p.y);
+      c.beginPath();
+      for (let i = 0; i < 6; i++) { const a = Math.PI / 3 * i + Math.PI / 6; c.lineTo((X + Math.cos(a) * R3 * 1.01) * k, (Z + Math.sin(a) * R3 * 1.01) * k); }
+      c.fill();
+    }
+    T3.fogU.value.needsUpdate = true;
+    T3.fogS.value.set(1 / (cv.width / k), 1 / (cv.height / k));
+  }
+  function texFile3d(file) {
+    let t = T3.tex.get(file);
+    if (!t) { t = tex3d(file); t.flipY = false; t.anisotropy = 4; T3.tex.set(file, t); }
+    return t;
+  }
+  function treeMat3d(file, ov) {
+    const id = file + '|' + ov + '|tree';
+    if (T3.mat.has(id)) return T3.mat.get(id);
+    const THREE = window.THREE, m = new THREE.MeshLambertMaterial({ map: file ? texFile3d(file) : null, side: THREE.DoubleSide, alphaTest: .45 });
+    if (ov) {
+      const ot = texFile3d(ov);
+      ot.wrapS = ot.wrapT = THREE.RepeatWrapping;
+      m.onBeforeCompile = sh => {
+        sh.uniforms.tOv = { value: ot };
+        sh.uniforms.tGround = { value: T3.groundTex };
+        sh.uniforms.gRep = { value: T3.groundTex.repeat };
+        sh.uniforms.gOff = { value: T3.groundTex.offset };
+        sh.vertexShader = 'varying vec2 vOvUv;\nvarying vec2 vTw;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+          vec4 ovw = vec4(transformed, 1.0);
+          #ifdef USE_INSTANCING
+          ovw = instanceMatrix * ovw;
+          #endif
+          ovw = modelMatrix * ovw;
+          vOvUv = ovw.xz / 128.0;
+          vTw = ovw.xz;`);
+        fogify3d(sh);
+        sh.fragmentShader = 'uniform sampler2D tOv;\nuniform sampler2D tGround;\nuniform vec2 gRep;\nuniform vec2 gOff;\nvarying vec2 vOvUv;\nvarying vec2 vTw;\n' + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\nvec4 ovc = texture2D(tOv, vOvUv);\ndiffuseColor.rgb = mix(diffuseColor.rgb, ovc.rgb, ovc.a * .6) * vec3(.76, .79, .65);\nvec4 gov = texture2D(tGround, vTw * gRep + gOff);\ndiffuseColor.rgb = diffuseColor.rgb * (1.0 - gov.a) + gov.rgb;');
+      };
+      m.customProgramCacheKey = () => 'tree-overlay';
+    }
+    T3.mat.set(id, m);
+    return m;
+  }
+  function hexW(x, y) {
+    const g = st.g;
+    return [(g.un(x) - g.minX + ((y & 1) ? .5 : 0) + .5) * SQ3 * R3, ((g.maxY - y) * 1.5 + 1) * R3];
+  }
+  function relief3d(seen) {
+    const B = R3 * 2, buckets = new Map();
+    T3.relief = st.g.list.map(p => {
+      const [X, Z] = hexW(p.x, p.y), show = !!seen(p), sea = /COAST|OCEAN/.test(p.ter);
+      const q = { X, Z, x: p.x, y: p.y, show, water: show && sea ? (p.ter === 'TERRAIN_OCEAN' ? 2 : 1) : 0, mtn: show && !!p.mtn, hill: show && !!p.hills && !p.mtn, layer: p.feat === 'FEATURE_MARSH' ? 5 : LAYER3[p.ter] != null ? LAYER3[p.ter] : 0, forest: /FOREST|JUNGLE/.test(p.feat || '') };
+      q.pc = show && (p.mtn || p.hills) ? piece3d(p) : null;
+      q.rocky = /TUNDRA|SNOW/.test(p.ter);
+      if (q.pc) { const a = Math.floor(rand3(p.y, p.x, 13) * 6) * Math.PI / 3; q.rc = Math.cos(a); q.rs = Math.sin(a); q.flip = rand3(p.x, p.y, 17) > .5; }
+      const k = Math.floor(X / B) * 4096 + Math.floor(Z / B);
+      if (!buckets.has(k)) buckets.set(k, []);
+      buckets.get(k).push(q);
+      return q;
+    });
+    T3.buckets = buckets; T3.bucket = B; T3.nearC = new Map();
+    const PB = PW3 / 2, pb = new Map();
+    for (const q of T3.relief) if (q.pc) { const k = Math.floor(q.X / PB) * 4096 + Math.floor(q.Z / PB); if (!pb.has(k)) pb.set(k, []); pb.get(k).push(q); }
+    T3.pbuckets = pb; T3.pbucket = PB; T3.pnearC = new Map();
+  }
+  function nearPiece3d(X, Z, fn) {
+    const l = nearList3d(T3.pnearC, T3.pbuckets, T3.pbucket, X, Z);
+    for (let i = 0; i < l.length; i++) fn(l[i]);
+  }
+  const HILL_TYPE = { TERRAIN_GRASS: 'Grass Hill', TERRAIN_PLAINS: 'Plains Hill', TERRAIN_DESERT: 'Plains Hill', TERRAIN_TUNDRA: 'Tundra Hill', TERRAIN_SNOW: 'Tundra Hill' }, PW3 = 2 * SQ3 * R3, PIECE_K = MTN_H / 47802, CONT3 = ['', 'amer', 'asia', 'afri', 'euro'];
+  function cont3d() {
+    const p = st.g.plots.get(key(S().target[0], S().target[1])), k = p && p.cont != null ? CONT3[p.cont] : '';
+    return k && T3.pieces[k] ? k : 'euro';
+  }
+  function piece3d(p) {
+    const P = T3.pieces[T3.cont] || T3.pieces.euro || {}, E = T3.pieces.euro || {};
+    const key = p.mtn ? 'mtn:Mountain' : 'hill:' + (HILL_TYPE[p.ter] || 'Grass Hill');
+    const list = P[key] || (p.mtn ? null : P['hill:Grass Hill']) || E[key] || [];
+    return list.length ? list[Math.floor(rand3(p.x, p.y, 11) * list.length)] : null;
+  }
+  function sampleP(pc, arr, u, v) {
+    if (u <= 0 || v <= 0 || u >= 1 || v >= 1) return 0;
+    const n = pc.n, x = u * (n - 1), y = v * (n - 1), x0 = x | 0, y0 = y | 0, fx = x - x0, fy = y - y0, i = y0 * n + x0;
+    return ((arr[i] * (1 - fx) + arr[i + 1] * fx) * (1 - fy) + (arr[i + n] * (1 - fx) + arr[i + n + 1] * fx) * fy) / 255;
+  }
+  function pieceUV(q, X, Z) {
+    const dx = X - q.X, dz = Z - q.Z;
+    const lx = (dx * q.rc + dz * q.rs) * (q.flip ? -1 : 1), lz = -dx * q.rs + dz * q.rc;
+    return [.5 + lx / PW3, .5 + lz / PW3];
+  }
+  function masks3d(X, Z) {
+    let m = 0, hl = 0, mt = 0;
+    nearPiece3d(X, Z, q => {
+      const [u, v] = pieceUV(q, X, Z), hb = sampleP(q.pc, q.pc.hb, u, v);
+      if (hb <= 0) return;
+      if (q.mtn) { m = Math.max(m, hb); mt = Math.max(mt, sampleP(q.pc, q.pc.tb, u, v) * hb); }
+      else if (q.rocky) hl = Math.max(hl, Math.max(0, (sampleP(q.pc, q.pc.tb, u, v) - .45) / .55) * hb);
+    });
+    return [m, hl, mt];
+  }
+  function nearList3d(cache, buckets, B, X, Z) {
+    const bx = Math.floor(X / B), bz = Math.floor(Z / B), k = bx * 4096 + bz;
+    let l = cache.get(k);
+    if (!l) {
+      l = [];
+      for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const b = buckets.get((bx + i) * 4096 + bz + j); if (b) for (const q of b) l.push(q); }
+      cache.set(k, l);
+    }
+    return l;
+  }
+  function near3d(X, Z, fn) {
+    const l = nearList3d(T3.nearC, T3.buckets, T3.bucket, X, Z);
+    for (let i = 0; i < l.length; i++) fn(l[i]);
+  }
+  function height3d(X, Z) {
+    let ws = 0, ww = 0, h = 0, os = 0, ow = 0;
+    const RR = R3 * R3 * 1.44, RO = R3 * R3 * 3.6;
+    near3d(X, Z, q => {
+      const dx = X - q.X, dz = Z - q.Z, d2 = dx * dx + dz * dz, t = d2 / RR;
+      if (d2 < RO) { const ko = (1 - d2 / RO) * (1 - d2 / RO); os += ko; ow += ko * (q.water > 1 ? 1 : 0); }
+      if (t >= 1) return;
+      const k = (1 - t) * (1 - t);
+      ws += k; ww += k * Math.min(1, q.water);
+    });
+    nearPiece3d(X, Z, q => {
+      const [u, v] = pieceUV(q, X, Z), hb = sampleP(q.pc, q.pc.hb, u, v);
+      if (hb > 0) h += sampleP(q.pc, q.pc.h, u, v) * q.pc.top * PIECE_K * hb;
+    });
+    const wet = ws ? ww / ws : 0;
+    return h - 14 * wet - (os ? 16 * wet * ow / os : 0);
+  }
+  function weights3d(X, Z, out, o) {
+    const px = X + R3 * (.1 * Math.sin(X * .029 + Z * .019) + .07 * Math.sin(X * .061 - Z * .047 + 1.7) + .06 * Math.sin(X * .13 + Z * .11 + 4.1) + .05 * Math.sin(X * .23 - Z * .19 + 2.9) + .03 * Math.sin(X * .41 + Z * .37));
+    const pz = Z + R3 * (.1 * Math.sin(Z * .027 - X * .021 + 2.3) + .07 * Math.sin(Z * .058 + X * .044) + .06 * Math.sin(Z * .14 - X * .12 + .7) + .05 * Math.sin(Z * .25 + X * .17 + 5.1) + .03 * Math.sin(Z * .43 - X * .39 + 1.3));
+    let dmin = 1e9, sum = 0;
+    near3d(px, pz, q => { const d = Math.hypot(px - q.X, pz - q.Z); if (d < dmin) dmin = d; });
+    for (let i = 0; i < 12; i++) out[o + i] = 0;
+    if (dmin > R3 * 1.05) { out[o + 11] = 1; return; }
+    near3d(px, pz, q => {
+      const w = Math.exp(-(Math.hypot(px - q.X, pz - q.Z) - dmin) / (R3 * .12));
+      if (w < .01) return;
+      out[o + q.layer] += w;
+      if (q.mtn) out[o + 8] += w;
+      if (q.hill) out[o + 9] += w;
+      if (q.forest) out[o + 10] += w;
+      if (!q.show) out[o + 11] += w;
+      sum += w;
+    });
+    for (let i = 0; i < 12; i++) out[o + i] /= sum;
+  }
+  function terrTex3d(k) {
+    const THREE = window.THREE, all = T3.man.terrain || {}, info = all[T3.cont + '_' + k] || all['euro_' + k] || all[k];
+    if (!info) return null;
+    T3.terrCache = T3.terrCache || new Map();
+    if (T3.terrCache.has(info.file)) return T3.terrCache.get(info.file);
+    const t = tex3d(info.file);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.anisotropy = T3.rd.capabilities.getMaxAnisotropy();
+    T3.terrCache.set(info.file, t);
+    return t;
+  }
+  function setCont3d() {
+    for (const k of SPLAT3) T3.splatU['t_' + k].value = terrTex3d(k) || T3.blank;
+    T3.rockS.value = 2 / ({ amer: .07, asia: .09, afri: .04, euro: .15 }[T3.cont] || .1);
+  }
+  const SPLAT3 = ['grass', 'plains', 'desert', 'tundra', 'snow', 'marsh', 'shallow', 'deep', 'rock', 'peak', 'hill', 'beach'];
+  function groundMat3d() {
+    const THREE = window.THREE, m = new THREE.MeshPhongMaterial({ map: T3.groundTex, specular: 0x000000, shininess: 2 });
+    T3.blank = new THREE.DataTexture(new Uint8Array([128, 128, 128, 80]), 1, 1);
+    T3.blank.needsUpdate = true;
+    m.extensions = { derivatives: true };
+    T3.splatU = {};
+    T3.rockS = { value: 20 };
+    for (const k of SPLAT3) T3.splatU['t_' + k] = { value: T3.blank };
+    setCont3d();
+    m.onBeforeCompile = sh => {
+      for (const k of SPLAT3) sh.uniforms['t_' + k] = T3.splatU['t_' + k];
+      sh.uniforms.wLevel = { value: WATER };
+      sh.uniforms.bumpK = { value: BUMP3 };
+      sh.uniforms.rockS = T3.rockS;
+      sh.vertexShader = 'attribute vec4 tw0;\nattribute vec4 tw1;\nattribute vec4 tw2;\nattribute float mtop;\nvarying vec4 vT0;\nvarying vec4 vT1;\nvarying vec4 vT2;\nvarying float vMt;\nvarying vec3 vWp;\nvarying vec3 vNw;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvT0 = tw0; vT1 = tw1; vT2 = tw2; vMt = mtop; vWp = position; vNw = normal;');
+      sh.fragmentShader = SPLAT3.map(k => 'uniform sampler2D t_' + k + ';').join('\n') + '\nuniform float wLevel;\nuniform float bumpK;\nuniform float rockS;\nvarying float vMt;\nvarying vec4 vT0;\nvarying vec4 vT1;\nvarying vec4 vT2;\nvarying vec3 vWp;\nvarying vec3 vNw;\n' + sh.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        {
+          vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition);
+          vec3 r1 = cross(sy, normal), r2 = cross(normal, sx);
+          float det = dot(sx, r1);
+          float fp = length(fwidth(vWp.xz));
+          vec2 dh = vec2(dFdx(bumpH), dFdy(bumpH)) * bumpK * clamp(1.6 - fp, 0.0, 1.0);
+          normal = normalize(abs(det) * normal - sign(det) * (dh.x * r1 + dh.y * r2));
+        }
+      `).replace('#include <map_fragment>', `
+        vec2 q = vWp.xz;
+        vec4 c0 = texture2D(t_grass, q / 143.0), c1 = texture2D(t_plains, q / 143.0), c2 = texture2D(t_desert, q / 143.0), c3 = texture2D(t_tundra, q / 143.0);
+        vec4 c4 = texture2D(t_snow, q / 143.0), c5 = texture2D(t_marsh, q / 154.0), c6 = texture2D(t_shallow, q / 500.0), c7 = texture2D(t_deep, q / 20.0);
+        const vec3 LUM = vec3(.3, .59, .11);
+        vec4 aA = vec4(c0.a, c1.a, c2.a, c3.a), aB = vec4(c4.a, c5.a, c6.a, c7.a);
+        vec4 hA = vT0 + aA * .6 * min(vT0 * 20.0, 1.0);
+        vec4 hB = vT1 + aB * .6 * min(vT1 * 20.0, 1.0);
+        vec4 mx = max(hA, hB);
+        float hm = max(max(mx.x, mx.y), max(mx.z, mx.w)) - .14;
+        vec4 bA = max(hA - hm, 0.0), bB = max(hB - hm, 0.0);
+        float bSum = max(dot(bA, vec4(1.0)) + dot(bB, vec4(1.0)), 1e-4);
+        vec3 col = (c0.rgb * bA.x + c1.rgb * bA.y + c2.rgb * bA.z + c3.rgb * bA.w + c4.rgb * bB.x + c5.rgb * bB.y + c6.rgb * bB.z + c7.rgb * bB.w) / bSum;
+        float bumpH = (dot(aA, bA) + dot(aB, bB)) / bSum;
+        col *= vec3(.73, .76, .83);
+        vec3 nw = normalize(vNw), an = abs(nw);
+        an /= an.x + an.y + an.z;
+        float steep = 1.0 - smoothstep(.7, .93, nw.y);
+        vec4 cr = texture2D(t_rock, vWp.zy / rockS) * an.x + texture2D(t_rock, vWp.xz / rockS) * an.y + texture2D(t_rock, vWp.xy / rockS) * an.z;
+        vec4 ch = texture2D(t_hill, q / 36.0), cp = texture2D(t_peak, q / 20.0), cb = texture2D(t_beach, q / 12.0);
+        float hl = dot(ch.rgb, LUM), rl = dot(cr.rgb, LUM);
+        float cliff = clamp((1.0 - smoothstep(.74, .9, nw.y)) * 1.4 + (rl - .5) * .9 - .2, 0.0, 1.0) * (1.0 - clamp(vT2.w, 0.0, 1.0));
+        float wH = clamp(vT2.y * (.55 + hl * .6), 0.0, 1.0), wR = clamp(vT2.x * (.8 + .4 * steep) + cliff, 0.0, 1.0), wP = clamp((vMt - .5) * 3.0 + (rl - .5) * 2.4 + .5, 0.0, 1.0) * vT2.x;
+        col = mix(col, ch.rgb * .8, wH); bumpH = mix(bumpH, ch.a, wH);
+        col = mix(col, cr.rgb * .92, wR); bumpH = mix(bumpH, cr.a, wR);
+        col = mix(col, cp.rgb * .66, wP); bumpH = mix(bumpH, cp.a, wP);
+        col = mix(col, cb.rgb * vec3(.7, .7, .8), (1.0 - vT2.x) * (1.0 - smoothstep(wLevel + .5, wLevel + 2.5, vWp.y)) * smoothstep(wLevel - 10.0, wLevel - 4.0, vWp.y) * .8);
+        col = mix(col, col * vec3(.42, .5, .3) + vec3(.02, .05, .01), clamp(vT2.z, 0.0, 1.0) * .85);
+        col *= mix(1.0, .55, smoothstep(0.0, 24.0, wLevel - vWp.y));
+        col = mix(col, vec3(.027, .047, .067), clamp(vT2.w, 0.0, 1.0));
+        vec4 ov = texture2D(map, vUv);
+        col = col * (1.0 - ov.a) + ov.rgb;
+        diffuseColor.rgb *= col;
+      `);
+      fogify3d(sh);
+    };
+    return m;
+  }
+  function waterMat3d() {
+    const THREE = window.THREE, info = T3.man.terrain && T3.man.terrain.waternrm;
+    const nm = info ? tex3d(info.file) : null;
+    if (nm) { nm.wrapS = nm.wrapT = THREE.RepeatWrapping; nm.anisotropy = 4; }
+    const m = new THREE.MeshPhongMaterial({ color: 0xffffff, specular: 0xe6efe8, shininess: 55, transparent: true, depthWrite: false, normalMap: nm, normalScale: new THREE.Vector2(1.6, 1.6) });
+    m.onBeforeCompile = sh => {
+      sh.vertexShader = 'attribute float depth;\nvarying float vDepth;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvDepth = depth;');
+      sh.fragmentShader = 'varying float vDepth;\n' + sh.fragmentShader.replace('#include <color_fragment>', `
+        float dk = smoothstep(0.0, 24.0, vDepth);
+        diffuseColor.rgb = mix(vec3(.4, .58, .48), vec3(.16, .28, .31), dk);
+        diffuseColor.a = mix(.55, .94, smoothstep(0.0, 10.0, vDepth)) * smoothstep(-1.5, .5, vDepth);
+      `).replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );', `
+        vec3 glintL = normalize((viewMatrix * vec4(-.25, .5, -1.0, 0.0)).xyz);
+        float glint = pow(max(dot(reflect(-glintL, normal), normalize(vViewPosition)), 0.0), 140.0);
+        outgoingLight += vec3(1.0, .97, .9) * glint * 1.6;
+        gl_FragColor = vec4( outgoingLight, diffuseColor.a );
+      `);
+      fogify3d(sh);
+    };
+    return m;
+  }
+  function clear3d(group) {
+    for (const o of [...group.children]) { group.remove(o); if (o.isInstancedMesh) o.dispose(); }
+  }
+  function add3dInstances(group, list, kind, shadow, pick) {
+    const THREE = window.THREE;
+    const byPart = new Map();
+    for (const it of list) {
+      const mod = T3.man.models[it.model];
+      if (!mod) continue;
+      for (const part of mod.parts) {
+        const k = part.pos + '|' + (it.kind || kind) + '|' + part.kind + '|' + (it.ov || '');
+        if (!byPart.has(k)) byPart.set(k, { part, kind: it.kind || kind, items: [] });
+        byPart.get(k).items.push(it);
+      }
+    }
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+    for (const { part, kind: kd, items } of byPart.values()) {
+      if (!geo3d(part)) continue;
+      const plane = part.kind === 'decal';
+      const mesh = new THREE.InstancedMesh(geo3d(part), kd === 'tree' ? treeMat3d(part.tex, items[0].ov) : mat3d(part.tex, plane ? 'plane' : part.kind === 'cut' ? 'cut' : kd), items.length);
+      if (plane) mesh.renderOrder = 1;
+      items.forEach((it, i) => {
+        q.setFromAxisAngle(up, it.yaw || 0);
+        m4.compose(new THREE.Vector3(it.X, it.Y, it.Z), q, new THREE.Vector3(it.s, it.s, it.s));
+        mesh.setMatrixAt(i, m4);
+      });
+      mesh.castShadow = shadow && !plane;
+      mesh.receiveShadow = true;
+      if (pick) mesh.userData.hex = items.map(it => it.hex);
+      group.add(mesh);
+    }
+  }
+  function rand3(x, y, i) { const h = Math.sin(x * 12.9898 + y * 78.233 + i * 37.719) * 43758.5453; return h - Math.floor(h); }
+  function buildWorld3d(seen) {
+    T3.cont = cont3d();
+    const miss = needGroups3d(seen).filter(g => !T3.gbuf[g]);
+    if (miss.length) ensureGroups3d(miss, null).then(() => { T3.vis = null; T3.usig = null; if (T3.on) draw(); });
+    for (const f of world3d(seen)) { }
+  }
+  function* groundGeo3d(box) {
+    const THREE = window.THREE, g = st.g, step = R3 / 6;
+    const x0 = -R3 * 2, x1 = (g.maxX - g.minX + 2) * SQ3 * R3 + R3 * 2, z0 = -R3, z1 = ((g.maxY - g.minY) * 1.5 + 3) * R3;
+    const nx = Math.ceil((x1 - x0) / step) + 1, nz = Math.ceil((z1 - z0) / step) + 1, n = nx * nz;
+    const pos = new Float32Array(n * 3), uv = new Float32Array(n * 2), idx = new Uint32Array((nx - 1) * (nz - 1) * 6);
+    const tw = [0, 1, 2].map(() => new Float32Array(n * 4)), w12 = new Float32Array(12), mtop = new Float32Array(n);
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+      const X = x0 + i * step, Z = z0 + j * step, v = j * nx + i;
+      pos[v * 3] = X; pos[v * 3 + 1] = height3d(X, Z); pos[v * 3 + 2] = Z;
+      uv[v * 2] = X; uv[v * 2 + 1] = Z;
+      weights3d(X, Z, w12, 0);
+      const [mm, hm, mt] = masks3d(X, Z);
+      w12[8] = mm; w12[9] = hm; mtop[v] = mt;
+      for (let k = 0; k < 12; k++) tw[k >> 2][v * 4 + (k & 3)] = w12[k];
+      if (i === nx - 1 && j % 6 === 5) yield .75 * j / nz;
+    }
+    let t = 0;
+    for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) {
+      const a = j * nx + i, b = a + 1, c = a + nx, d = c + 1;
+      idx[t++] = a; idx[t++] = c; idx[t++] = b; idx[t++] = b; idx[t++] = c; idx[t++] = d;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    tw.forEach((a, k) => geo.setAttribute('tw' + k, new THREE.BufferAttribute(a, 4)));
+    geo.setAttribute('mtop', new THREE.BufferAttribute(mtop, 1));
+    geo.setIndex(new THREE.BufferAttribute(idx, 1));
+    geo.computeVertexNormals();
+    const wp = [], wd = [], wuv = [], wi = [], wmap = new Int32Array(n).fill(-1);
+    const wet = v => WATER - pos[v * 3 + 1] > -2;
+    const wv = v => { if (wmap[v] < 0) { wmap[v] = wd.length; wp.push(pos[v * 3], WATER, pos[v * 3 + 2]); wd.push(WATER - pos[v * 3 + 1]); wuv.push(pos[v * 3] / 80, pos[v * 3 + 2] / 80); } return wmap[v]; };
+    for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) {
+      const a = j * nx + i, b = a + 1, c = a + nx, d = c + 1;
+      if (!(wet(a) || wet(b) || wet(c) || wet(d))) continue;
+      wi.push(wv(a), wv(c), wv(b), wv(b), wv(c), wv(d));
+    }
+    const wgeo = new THREE.BufferGeometry();
+    wgeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(wp), 3));
+    wgeo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(wd.length * 3).map((_, i) => i % 3 === 1 ? 1 : 0), 3));
+    wgeo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(wuv), 2));
+    wgeo.setAttribute('depth', new THREE.BufferAttribute(new Float32Array(wd), 1));
+    wgeo.setIndex(new THREE.BufferAttribute(new Uint32Array(wi), 1));
+    box.geo = geo; box.wgeo = wgeo;
+  }
+  function* world3d(seen) {
+    const THREE = window.THREE;
+    clear3d(T3.world);
+    T3.cont = cont3d();
+    if (T3.splatU) setCont3d();
+    relief3d(seen);
+    const g = st.g, gk = st.pz.id + '|' + g.list.map(p => seen(p) ? 1 : 0).join('');
+    T3.geoC = T3.geoC || new Map();
+    let gw = T3.geoC.get(gk);
+    if (gw) T3.geoC.delete(gk);
+    else { gw = {}; yield* groundGeo3d(gw); }
+    T3.geoC.set(gk, gw);
+    for (const [k, v] of T3.geoC) { if (T3.geoC.size <= 8) break; T3.geoC.delete(k); v.geo.dispose(); v.wgeo.dispose(); }
+    if (!T3.ground) {
+      T3.ground = new THREE.Mesh(gw.geo, groundMat3d());
+      T3.ground.receiveShadow = true;
+      T3.water = new THREE.Mesh(gw.wgeo, waterMat3d());
+      T3.water.renderOrder = 2;
+      T3.scene.add(T3.ground, T3.water);
+    } else {
+      T3.ground.geometry = gw.geo;
+      T3.water.geometry = gw.wgeo;
+    }
+    const trees = gw.trees || [], cities = [], F = T3.man.forests || {}, FC = F[T3.cont] || F.euro || {};
+    for (const p of gw.trees ? [] : g.list) {
+      if (!seen(p) || !/FOREST|JUNGLE/.test(p.feat || '')) continue;
+      if (S().cities.some(c => c.x === p.x && c.y === p.y)) continue;
+      const set = FC[p.feat === 'FEATURE_JUNGLE' ? 'jungle' : 'forest'];
+      if (!set || !set.models.length || !T3.ftiles.length) continue;
+      const [X, Z] = hexW(p.x, p.y), mask = T3.ftiles[Math.floor(rand3(p.x, p.y, 21) * T3.ftiles.length)], rot = Math.floor(rand3(p.y, p.x, 23) * 4), grid = new Map();
+      let placed = 0;
+      for (let t = 0; t < TREES3 * 6 && placed < TREES3; t++) {
+        const lx = (rand3(p.x * 3 + t, p.y, 31) * 2 - 1) * R3, lz = (rand3(p.y * 3 + t, p.x, 37) * 2 - 1) * R3;
+        let u = .5 + lx / (2 * R3), v = .5 + lz / (2 * R3);
+        if (rot === 1) [u, v] = [v, 1 - u]; else if (rot === 2) [u, v] = [1 - u, 1 - v]; else if (rot === 3) [u, v] = [1 - v, u];
+        if (mask[Math.min(63, Math.floor(v * 64)) * 64 + Math.min(63, Math.floor(u * 64))] < 128) continue;
+        const gx = Math.floor(lx / TREE_GAP3), gz = Math.floor(lz / TREE_GAP3);
+        let ok = true;
+        for (let i = -1; i <= 1 && ok; i++) for (let j = -1; j <= 1 && ok; j++) for (const q of grid.get((gx + i) * 1000 + gz + j) || []) if ((q[0] - lx) ** 2 + (q[1] - lz) ** 2 < TREE_GAP3 * TREE_GAP3) { ok = false; break; }
+        if (!ok) continue;
+        if (!grid.has(gx * 1000 + gz)) grid.set(gx * 1000 + gz, []);
+        grid.get(gx * 1000 + gz).push([lx, lz]);
+        const tx = X + lx, tz = Z + lz;
+        trees.push({ model: set.models[Math.floor(rand3(p.x, p.y, t * 7 + 3) * set.models.length)], ov: set.overlay, X: tx, Y: height3d(tx, tz) - .5, Z: tz, s: TREE_K * (p.feat === 'FEATURE_JUNGLE' ? 1.25 : .8) * (.85 + .3 * rand3(p.y, p.x, t)), yaw: (rand3(p.x, t, p.y) - .5) * .3 });
+        placed++;
+      }
+    }
+    gw.trees = trees;
+    for (const c of S().cities) {
+      const p = g.plots.get(key(c.x, c.y));
+      if (!p || !seen(p)) continue;
+      const cul = cityCulture3d(c);
+      const all = T3.man.cities[cul] || T3.man.cities.euro;
+      const kind = k => all.filter(n => n.indexOf('c_' + k + '_') === 0);
+      const [X, Z] = hexW(c.x, c.y);
+      const n = 16 + Math.round((c.pop || 1) * 4), reach = R3 * (.6 + Math.min(.3, (c.pop || 1) * .025));
+      for (let i = 0; i < n; i++) {
+        const t = Math.sqrt((i + .5) / n), a = i * 2.39996 + c.x, bx = X + Math.cos(a) * t * reach, bz = Z + Math.sin(a) * t * reach * .9;
+        const by = height3d(bx, bz);
+        if (by < WATER + 1) continue;
+        const k = t < .22 && c.pop > 7 ? 'tall' : t < .55 ? 'mid' : t < .8 ? 'small' : 'sparse';
+        const names = kind(k).length ? kind(k) : all;
+        cities.push({ model: names[Math.floor(rand3(c.x, c.y, i) * names.length)], X: bx, Y: by, Z: bz, s: CITY_K * (.9 + .2 * rand3(c.y, c.x, i)), yaw: Math.floor(rand3(i, c.x, c.y) * 6) * Math.PI / 3, hex: [c.x, c.y] });
+      }
+    }
+    yield .8;
+    add3dInstances(T3.world, trees, 'tree', true, false);
+    add3dInstances(T3.world, cities, 'city', true, true);
+    yield .88;
+    improvements3d(seen);
+    yield 1;
+  }
+  function improvements3d(seen) {
+    const THREE = window.THREE, imps = T3.man.improvements || {}, ress = T3.man.resources || {}, groups = new Map();
+    for (const p of st.g.list) {
+      if (!seen(p) || (!p.imp && !p.res) || S().cities.some(c => c.x === p.x && c.y === p.y)) continue;
+      const R = p.res ? ress[p.res] : null, e = p.imp ? (R && R[p.imp]) || imps[p.imp] : R && R.NONE;
+      if (!e) continue;
+      const pool = p.pdone & 1 && e.pillaged.length ? e.pillaged : e.built;
+      const [X, Z] = hexW(p.x, p.y), sea = /COAST|OCEAN/.test(p.ter);
+      let dx = 0, dz = 0;
+      if (e.layout === 'FARM') {
+        fields3d(groups, p, X, Z, p.pdone & 1);
+        const a = rand3(p.x, p.y, 9) * 6.28;
+        dx = Math.cos(a) * R3 * .3; dz = Math.sin(a) * R3 * .3;
+      }
+      bake3d(groups, pool[Math.floor(rand3(p.x, p.y, 5) * pool.length)], X + dx, Z + dz, e.layout === 'ANIMATED_ROTATED' ? rand3(p.y, p.x, 7) * 6.28 : Math.floor(rand3(p.y, p.x, 7) * 6) * Math.PI / 3, IMP_K, e.contour, sea);
+    }
+    for (const gr of groups.values()) {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(gr.pos), 3));
+      geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(gr.uv), 2));
+      geo.setIndex(new THREE.BufferAttribute(new Uint32Array(gr.idx), 1));
+      if (gr.kind === 'field') geo.computeVertexNormals();
+      else geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(gr.nrm), 3));
+      geo.computeBoundingSphere();
+      const mesh = new THREE.Mesh(geo, mat3d(gr.tex, gr.kind === 'decal' ? 'plane' : gr.kind === 'cut' ? 'cut' : gr.kind === 'field' ? 'field' : 'solid'));
+      mesh.castShadow = gr.kind !== 'decal' && gr.kind !== 'field';
+      mesh.receiveShadow = true;
+      if (gr.kind === 'decal') mesh.renderOrder = 1;
+      T3.world.add(mesh);
+    }
+  }
+  function clipHex3d(poly, X, Z, H) {
+    let out = poly;
+    for (let i = 0; i < 6 && out.length; i++) {
+      const a1 = (60 * i - 90) * Math.PI / 180, a2 = (60 * i - 30) * Math.PI / 180;
+      const ax = X + H * Math.cos(a1), az = Z + H * Math.sin(a1), bx = X + H * Math.cos(a2), bz = Z + H * Math.sin(a2);
+      const side = (x, z) => (bx - ax) * (z - az) - (bz - az) * (x - ax), inner = side(X, Z) > 0;
+      const keep = q => (side(q[0], q[1]) > 0) === inner, res = [];
+      for (let k = 0; k < out.length; k++) {
+        const cur = out[k], prev = out[(k + out.length - 1) % out.length], ci = keep(cur), pi = keep(prev);
+        if (ci !== pi) { const sp = side(prev[0], prev[1]), sc = side(cur[0], cur[1]), t = sp / (sp - sc); res.push([prev[0] + (cur[0] - prev[0]) * t, prev[1] + (cur[1] - prev[1]) * t]); }
+        if (ci) res.push(cur);
+      }
+      out = res;
+    }
+    return out;
+  }
+  function fields3d(groups, p, X, Z, ruined) {
+    const crops = T3.man.crops || {};
+    const list = ruined && crops.pillaged && crops.pillaged.length ? crops.pillaged : crops[T3.cont] || crops.euro;
+    if (!list || !list.length) return;
+    const yaw = .42, c = Math.cos(yaw), sn = Math.sin(yaw), fw = R3 * .62, fh = R3 * .42, gap = R3 * .035, H = R3 * .97;
+    const toW = (u, v) => [u * c - v * sn, u * sn + v * c];
+    const cu = X * c + Z * sn, cv = -X * sn + Z * c, rows = Math.ceil(R3 / fh) + 1;
+    for (let j = Math.floor(cv / fh) - rows; j <= Math.floor(cv / fh) + rows; j++) {
+      const shift = ((j % 3) + 3) % 3 * fw * .37;
+      for (let i = Math.floor((cu - shift) / fw) - 3; i <= Math.floor((cu - shift) / fw) + 3; i++) {
+        const u0 = i * fw + shift, v0 = j * fh;
+        const cell = [[u0 + gap, v0 + gap], [u0 + fw - gap, v0 + gap], [u0 + fw - gap, v0 + fh - gap], [u0 + gap, v0 + fh - gap]].map(([u, v]) => toW(u, v));
+        const poly = clipHex3d(cell, X, Z, H);
+        if (poly.length < 3) continue;
+        let area = 0;
+        for (let k = 0; k < poly.length; k++) { const q = poly[k], r = poly[(k + 1) % poly.length]; area += q[0] * r[1] - r[0] * q[1]; }
+        if (Math.abs(area) / 2 < fw * fh * .08) continue;
+        const tex = list[Math.floor(rand3(i * 7 + 3, j * 5 + 1, 3) * list.length)], k = tex + '|field';
+        if (!groups.has(k)) groups.set(k, { tex, kind: 'field', pos: [], nrm: [], uv: [], idx: [] });
+        const gr = groups.get(k), ou = rand3(i, j, 9) * .4, ov = rand3(j, i, 11) * .5;
+        const vert = (wx, wz) => {
+          const u = wx * c + wz * sn - u0, v = -wx * sn + wz * c - v0;
+          gr.pos.push(wx, height3d(wx, wz) + 1, wz);
+          gr.uv.push(ou + u / fw * .6, ov + v / fh * .42);
+          return gr.pos.length / 3 - 1;
+        };
+        const mx = poly.reduce((a, q) => a + q[0], 0) / poly.length, mz = poly.reduce((a, q) => a + q[1], 0) / poly.length;
+        for (let t = 0; t < poly.length; t++) {
+          const A = [mx, mz], B = poly[t], C = poly[(t + 1) % poly.length];
+          const AB = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2], BC = [(B[0] + C[0]) / 2, (B[1] + C[1]) / 2], CA = [(C[0] + A[0]) / 2, (C[1] + A[1]) / 2];
+          const ia = vert(...A), ib = vert(...B), ic = vert(...C), iab = vert(...AB), ibc = vert(...BC), ica = vert(...CA);
+          gr.idx.push(ia, iab, ica, iab, ib, ibc, ica, ibc, ic, iab, ibc, ica);
+        }
+      }
+    }
+  }
+  function bake3d(groups, model, X, Z, yaw, s, contour, sea) {
+    const mod = T3.man.models[model];
+    if (!mod) return;
+    const c = Math.cos(yaw), sn = Math.sin(yaw), base = sea ? WATER : height3d(X, Z);
+    for (const part of mod.parts) {
+      const u8 = T3.gbuf[part.g];
+      if (!u8) continue;
+      const b = u8.buffer;
+      const k = part.tex + '|' + part.kind;
+      if (!groups.has(k)) groups.set(k, { tex: part.tex, kind: part.kind, pos: [], nrm: [], uv: [], idx: [] });
+      const gr = groups.get(k), P = new Float32Array(b, part.pos, part.n * 3), N = new Int8Array(b, part.nrm, part.n * 4), U = new Float32Array(b, part.uv, part.n * 2);
+      const I = part.i32 ? new Uint32Array(b, part.idx, part.m) : new Uint16Array(b, part.idx, part.m), v0 = gr.pos.length / 3, decal = part.kind === 'decal';
+      for (let i = 0; i < part.n; i++) {
+        const lx = P[i * 3] * s, ly = P[i * 3 + 1] * s, lz = P[i * 3 + 2] * s, wx = X + lx * c + lz * sn, wz = Z - lx * sn + lz * c;
+        gr.pos.push(wx, !sea && (decal || contour) ? height3d(wx, wz) + (decal ? 1.2 : ly) : base + ly, wz);
+        const ax = N[i * 4] / 127, az = N[i * 4 + 2] / 127;
+        gr.nrm.push(ax * c + az * sn, N[i * 4 + 1] / 127, -ax * sn + az * c);
+        gr.uv.push(U[i * 2], U[i * 2 + 1]);
+      }
+      for (let i = 0; i < part.m; i++) gr.idx.push(v0 + I[i]);
+    }
+  }
+  function unitModel3d(type) {
+    const u = T3.man.units;
+    return u[type] || u[type.replace('UNIT_BARBARIAN_', 'UNIT_')] || u.UNIT_WARRIOR || null;
+  }
+  function figures3d(u, X, Z, hp, max, shrink, yaw) {
+    const info = u.embarked ? (T3.man.units.UNIT_GALLEY || T3.man.units.UNIT_TRIREME || unitModel3d(u.type)) : unitModel3d(u.type);
+    if (!info) return [];
+    const pool = [];
+    const left = info.members.map(m => m[1]);
+    while (left.some(n => n > 0)) info.members.forEach((m, i) => { if (left[i]-- > 0) pool.push(m[0]); });
+    const n = Math.max(1, Math.round(pool.length * Math.max(0, hp) / (max || 100)));
+    const f = info.formation || { SpacingX: 13, SpacingY: 13, TotalWidth: 4, Stagger: 0 };
+    const cols = Math.max(1, Math.min(n, f.TotalWidth || 4)), rows = Math.ceil(n / cols);
+    const sx = (f.SpacingX || 13) * UNIT_K * shrink, sz = (f.SpacingY || 13) * UNIT_K * shrink;
+    const out = [];
+    const cy = Math.cos(yaw), sy = Math.sin(yaw);
+    for (let i = 0; i < n; i++) {
+      const row = Math.floor(i / cols), col = i % cols, inRow = Math.min(cols, n - row * cols);
+      let lx = (col - (inRow - 1) / 2) * sx + (f.Stagger && row % 2 ? sx / 2 : 0);
+      let lz = (row - (rows - 1) / 2) * sz;
+      lx += (rand3(u.id, i, 1) - .5) * sx * .3; lz += (rand3(u.id, i, 2) - .5) * sz * .3;
+      const wx = X + lx * cy + lz * sy, wz = Z - lx * sy + lz * cy;
+      const sea = !!u.sea || !!u.embarked;
+      out.push({ model: pool[i], X: wx, Y: sea ? WATER : height3d(wx, wz), Z: wz, s: UNIT_K * (sea ? 1 : shrink), yaw: yaw + (rand3(u.id, i, 3) - .5) * .25 });
+    }
+    return out;
+  }
+  function buildUnits3d(state, byPlot) {
+    clear3d(T3.units);
+    const list = [];
+    const s = S();
+    for (const [k, units] of byPlot) {
+      const [x, y] = k.split(',').map(Number);
+      const [X, Z] = hexW(x, y);
+      const city = s.cities.some(c => c.x === x && c.y === y);
+      const mil = units.filter(u => !u.civilian), civ = units.filter(u => u.civilian);
+      const yaw = -.45;
+      mil.forEach((u, i) => {
+        const ox = city ? R3 * .5 : (mil.length > 1 ? (i - (mil.length - 1) / 2) * R3 * .62 : 0), oz = city ? R3 * .25 : (mil.length > 1 ? -R3 * .12 : 0);
+        for (const it of figures3d(u, X + ox, Z + oz, state.hp.get(u.id), u.maxhp, city || mil.length > 1 ? .72 : 1, yaw)) list.push(Object.assign(it, { hex: [x, y], kind: 'unit' }));
+      });
+      civ.forEach((u, i) => {
+        for (const it of figures3d(u, X - R3 * .42 + i * R3 * .25, Z + R3 * .4, state.hp.get(u.id), u.maxhp, .62, yaw)) list.push(Object.assign(it, { hex: [x, y], kind: 'unit' }));
+      });
+    }
+    add3dInstances(T3.units, list, 'unit', true, true);
+  }
+  function sync3d(state, byPlot, seenPlot) {
+    if (!T3.scene || !st.g) return;
+    const vis = st.g.list.map(p => seenPlot(p) ? 1 : 0).join('');
+    if (T3.pid !== st.pz.id) { T3.target = null; T3.lastPan = null; }
+    if (T3.pid !== st.pz.id || T3.vis !== vis) { buildWorld3d(seenPlot); T3.pid = st.pz.id; T3.vis = vis; T3.usig = null; }
+    const usig = st.view + '|' + [...byPlot].map(([k, l]) => k + ':' + l.map(u => u.id + '/' + state.hp.get(u.id)).join(',')).join(';');
+    if (usig !== T3.usig) { buildUnits3d(state, byPlot); T3.usig = usig; }
+    fogMap3d(visibleSet(state));
+    T3.state = state; T3.byPlot = byPlot; T3.seen = seenPlot;
+    T3.groundTex.repeat.set(st.r / (R3 * st.cssW), st.r / (R3 * st.cssH));
+    T3.groundTex.offset.set(PAD / st.cssW, PAD / st.cssH);
+    T3.groundTex.needsUpdate = true;
+    camera3d();
+  }
+  function camera3d() {
+    if (!T3.scene || !st.g || !T3.relief) return;
+    const THREE = window.THREE, b = el('board'), bw = b.clientWidth || 800, bh = b.clientHeight || 600;
+    const sz = T3.rd.getSize(new THREE.Vector2());
+    if (sz.x !== bw || sz.y !== bh) { T3.rd.setSize(bw, bh, false); T3.cam.aspect = bw / bh; }
+    const rs = (st.baseR || 30) * T3.zoom * ZOOM3;
+    if (!T3.target) { T3.target = hexW(S().target[0], S().target[1]); T3.lastPan = null; }
+    if (T3.lastPan && st.pan) {
+      const k = R3 / rs;
+      T3.target[0] -= (st.pan.x - T3.lastPan.x) * k;
+      T3.target[1] -= (st.pan.y - T3.lastPan.y) * k;
+    }
+    T3.lastPan = st.pan ? { x: st.pan.x, y: st.pan.y } : null;
+    const g = st.g, maxX = (g.maxX - g.minX + 1.5) * SQ3 * R3, maxZ = ((g.maxY - g.minY) * 1.5 + 2) * R3;
+    T3.target[0] = Math.min(maxX, Math.max(0, T3.target[0]));
+    T3.target[1] = Math.min(maxZ, Math.max(0, T3.target[1]));
+    const [tx, tz] = T3.target, ty = Math.max(0, height3d(tx, tz));
+    const tilt = Math.min(75, Math.max(30, 45 + (90 - Math.min(90, Math.max(30, rs))) / 60 * 15 + (T3.tiltAdd || 0))) * Math.PI / 180;
+    const D = R3 * bh / (2 * Math.tan(FOV * Math.PI / 360) * rs);
+    T3.cam.position.set(tx, ty + D * Math.sin(tilt), tz + D * Math.cos(tilt));
+    T3.cam.lookAt(tx, ty, tz);
+    T3.cam.far = D * 6;
+    T3.cam.updateProjectionMatrix();
+    T3.scene.fog.near = D * 1.6; T3.scene.fog.far = D * 4.5;
+    const sun = T3.sun, S3 = D * .85;
+    sun.position.set(tx - 1100, ty + 1050, tz + 650);
+    sun.target.position.set(tx, ty, tz);
+    Object.assign(sun.shadow.camera, { left: -S3, right: S3, top: S3, bottom: -S3, near: 10, far: 5000 });
+    sun.shadow.camera.updateProjectionMatrix();
+    T3.rs = rs;
+    render3d();
+  }
+  function groundAt3d(clientX, clientY) {
+    const rect = T3.dom.getBoundingClientRect();
+    if (!rect.width) return null;
+    T3.cam.updateMatrixWorld();
+    T3.ray.setFromCamera({ x: (clientX - rect.left) / rect.width * 2 - 1, y: -((clientY - rect.top) / rect.height * 2 - 1) }, T3.cam);
+    const o = T3.ray.ray.origin, d = T3.ray.ray.direction;
+    if (d.y > -1e-4) return null;
+    let y = Math.max(WATER, height3d(T3.target[0], T3.target[1])), p = null;
+    for (let i = 0; i < 5; i++) {
+      const t = (y - o.y) / d.y;
+      p = [o.x + d.x * t, o.z + d.z * t];
+      y = Math.max(WATER, height3d(p[0], p[1]));
+    }
+    return p;
+  }
+  function zoom3d(cx, cy, z1, anchor) {
+    const a = anchor || groundAt3d(cx, cy);
+    T3.zoom = z1;
+    camera3d();
+    for (let i = 0; a && i < 2; i++) {
+      const b = groundAt3d(cx, cy);
+      if (!b) break;
+      T3.target[0] += a[0] - b[0]; T3.target[1] += a[1] - b[1];
+      camera3d();
+    }
+    return a;
+  }
+  function zoomNote3d(z1) {
+    el('tip').hidden = true; el('duel').hidden = true;
+    const note = el('zoomNote');
+    note.textContent = 'Масштаб ' + Math.round(z1 * 100) + '%';
+    note.hidden = false;
+    clearTimeout(st.zoomT);
+    st.zoomT = setTimeout(() => { note.hidden = true; }, 700);
+  }
+  function render3d() {
+    if (!T3.on || !T3.scene || !st.g || T3.raf) return;
+    T3.raf = requestAnimationFrame(() => {
+      T3.raf = 0;
+      if (!T3.on) return;
+      T3.rd.render(T3.scene, T3.cam);
+      overlay3d();
+    });
+  }
+  function project3d(X, Y, Z) {
+    const v = new window.THREE.Vector3(X, Y, Z).project(T3.cam);
+    if (v.z > 1 || v.z < -1) return null;
+    const b = el('board');
+    return [(v.x + 1) / 2 * b.clientWidth, (1 - v.y) / 2 * b.clientHeight];
+  }
+  function screenR3(X, Y, Z) {
+    const a = project3d(X, Y, Z), c = project3d(X + R3, Y, Z);
+    return a && c ? Math.hypot(c[0] - a[0], c[1] - a[1]) : 0;
+  }
+  function overlay3d() {
+    const ov = T3.ov, b = el('board'), bw = b.clientWidth, bh = b.clientHeight, dpr = Math.min(window.devicePixelRatio || 1, 2);
+    if (ov.width !== Math.round(bw * dpr) || ov.height !== Math.round(bh * dpr)) { ov.width = Math.round(bw * dpr); ov.height = Math.round(bh * dpr); }
+    const c = T3.ovc;
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.clearRect(0, 0, ov.width, ov.height);
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    T3.hits = [];
+    if (!T3.byPlot || !T3.state) return;
+    const saved = ctx, savedR = st.r, state = T3.state, s = S();
+    ctx = c;
+    try {
+      const rTok = Math.max(14, Math.min(34, T3.rs * .62)), rHud = Math.max(16, Math.min(80, T3.rs));
+      const ground = (x, y) => { const [X, Z] = hexW(x, y); return project3d(X, Math.max(WATER, height3d(X, Z)) + 3, Z) || [-999, -999]; };
+      st.proj = ground; st.r = rHud;
+      hud(state, rTok * .62 / rHud, () => {
+        st.proj = null; st.r = rTok;
+        for (const [k, list] of T3.byPlot) {
+          const [x, y] = k.split(',').map(Number);
+          const [X, Z] = hexW(x, y);
+          const city = s.cities.some(q => q.x === x && q.y === y);
+          const sp = project3d(X, height3d(X, Z) + 34 * UNIT_K, Z);
+          if (!sp) continue;
+          const mil = list.filter(u => !u.civilian), civ = list.filter(u => u.civilian);
+          const hit = (fx, fy, k) => T3.hits.push({ x0: fx - st.r * k, x1: fx + st.r * k, y0: fy - st.r * k * 1.1, y1: fy + st.r * k * 1.1, hex: [x, y] });
+          mil.forEach((u, i) => { const fx = sp[0] + (city ? st.r * .9 : 0) + i * st.r * .55, fy = sp[1] - (city ? st.r * .3 : 0); drawToken(u, fx, fy, .62, state); hit(fx, fy, .34); });
+          civ.forEach((u, i) => { const fx = sp[0] - st.r * .7 + i * st.r * .35, fy = sp[1] + st.r * .5; drawToken(u, fx, fy, .45, state); hit(fx, fy, .26); });
+        }
+        st.proj = (x, y) => { const [X, Z] = hexW(x, y); return project3d(X, height3d(X, Z) + 20, Z) || [-999, -999]; };
+        for (const q of s.cities) {
+          const p = st.g.plots.get(key(q.x, q.y));
+          if (!p || !T3.seen(p)) continue;
+          drawBanner(q, state.cityHp.get(key(q.x, q.y)), state.cityOwner.get(key(q.x, q.y)));
+          const bc = st.proj(q.x, q.y);
+          T3.hits.push({ x0: bc[0] - st.r * 2.2, x1: bc[0] + st.r * 2.2, y0: bc[1] + st.r * .45, y1: bc[1] + st.r * 1.05, hex: [q.x, q.y] });
+        }
+        st.proj = ground; st.r = rHud;
+      });
+    } finally { ctx = saved; st.r = savedR; st.proj = null; }
+  }
+  function eventPlot3d(e) {
+    const rect = T3.dom.getBoundingClientRect(), br = el('board').getBoundingClientRect();
+    const out = { p: null, x: e.clientX - br.left, y: e.clientY - br.top };
+    if (!rect.width) return out;
+    const fx = e.clientX - rect.left, fy = e.clientY - rect.top;
+    for (let i = (T3.hits || []).length - 1; i >= 0; i--) {
+      const h = T3.hits[i];
+      if (fx >= h.x0 && fx <= h.x1 && fy >= h.y0 && fy <= h.y1 && st.g.plots.has(key(h.hex[0], h.hex[1]))) { out.p = st.g.plots.get(key(h.hex[0], h.hex[1])); return out; }
+    }
+    T3.ray.setFromCamera({ x: (e.clientX - rect.left) / rect.width * 2 - 1, y: -((e.clientY - rect.top) / rect.height * 2 - 1) }, T3.cam);
+    const hits = T3.ray.intersectObjects([T3.ground, ...T3.units.children, ...T3.world.children.filter(o => o.userData.hex)], false);
+    for (const h of hits) {
+      if (h.object.userData.hex && h.instanceId != null) {
+        const [x, y] = h.object.userData.hex[h.instanceId];
+        if (st.g.plots.has(key(x, y))) { out.p = st.g.plots.get(key(x, y)); return out; }
+      }
+      if (h.object === T3.ground) { out.p = plotAt(h.point.x * st.r / R3 + PAD, h.point.z * st.r / R3 + PAD); return out; }
+    }
+    return out;
+  }
+  const STAGES3 = [['engine', 4, 'Загрузка движка three.js'], ['models', 30, 'Загрузка моделей'], ['decode', 4, 'Распаковка моделей'], ['scene', 22, 'Сборка местности'], ['units', 4, 'Расстановка юнитов'], ['textures', 32, 'Загрузка текстур'], ['render', 4, 'Первый кадр']];
+  async function world3dAsync(prog) {
+    if (!st.g) return;
+    const vis = visibleSet(viewState()), seen = p => p.rev || vis.has(p.i), key3 = st.g.list.map(p => seen(p) ? 1 : 0).join('');
+    if (T3.pid === st.pz.id && T3.vis === key3) return;
+    T3.cont = cont3d();
+    await ensureGroups3d(needGroups3d(seen), prog);
+    prog.stage('scene', 0);
+    let last = performance.now();
+    for (const f of world3d(seen)) if (performance.now() - last > 150) { prog.stage('scene', f); await paint3d(); last = performance.now(); }
+    if (T3.pid !== st.pz.id) { T3.target = null; T3.lastPan = null; }
+    T3.pid = st.pz.id; T3.vis = key3; T3.usig = null;
+  }
+  async function firstFrame3d(prog) {
+    await texWait3d(prog);
+    prog.stage('render', null);
+    await paint3d();
+    T3.rd.compile(T3.scene, T3.cam);
+    T3.rd.render(T3.scene, T3.cam);
+    overlay3d();
+  }
+  async function puzzle3d() {
+    T3.tm = {};
+    const prog = progress3d('Открытие задачи в 3D', STAGES3.slice(1));
+    try {
+      await paint3d();
+      await world3dAsync(prog);
+      prog.stage('units', null);
+      await paint3d();
+      resize();
+      await firstFrame3d(prog);
+    } finally { prog.done(); }
+  }
+  function set3d(on) {
+    if (T3.job || on === T3.on) return T3.job;
+    T3.job = switch3d(on).finally(() => { T3.job = null; });
+    return T3.job;
+  }
+  async function switch3d(on) {
+    const btn = el('threeToggle');
+    btn.disabled = true; T3.tm = {};
+    const prog = on ? progress3d('Переключение в 3D', STAGES3) : progress3d('Переключение в 2D', [['draw2d', 1, 'Перерисовка карты']]);
+    try {
+      await paint3d();
+      if (on) {
+        try { await load3d(prog); } catch (e) { btn.title = 'Объёмный вид не загрузился'; return; }
+        await world3dAsync(prog);
+        prog.stage('units', null);
+        await paint3d();
+      } else prog.stage('draw2d', null);
+      if (!on) await paint3d();
+      T3.on = on;
+      btn.setAttribute('aria-pressed', String(on));
+      el('board').classList.toggle('three', on);
+      try { localStorage.setItem('three', on ? '1' : '0'); } catch (e) { }
+      T3.lastPan = null;
+      el('tip').hidden = true; el('duel').hidden = true;
+      resize();
+      if (on) await firstFrame3d(prog);
+      await paint3d();
+    } finally {
+      prog.done();
+      btn.disabled = false;
+    }
+  }
+
   /* ---------- input ---------- */
   function plotAt(px, py) {
     let best = null, bd = 1e9;
@@ -1664,6 +2751,7 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
     return bd <= st.r * st.r ? best : null;
   }
   function eventPlot(e) {
+    if (T3.on && T3.scene) return eventPlot3d(e);
     const rect = cv.getBoundingClientRect();
     const x = (e.clientX - rect.left) * st.cssW / rect.width, y = (e.clientY - rect.top) * st.cssH / rect.height;
     const br = el('board').getBoundingClientRect();
@@ -1706,7 +2794,7 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
       const pos = state.pos.get(sel.id);
       const k = attacks(sel, state).find(a => a.tx === p.x && a.ty === p.y);
       if (k) { push({ t: 'attack', unit: sel.id, type: sel.type, from: pos.slice(), to: pos.slice(), target: [k.tx, k.ty], dealt: k.dealt, taken: k.taken, capture: k.capture, died: k.taken >= state.hp.get(sel.id), approx: k.approx ? 1 : undefined, note: '' }); return; }
-      if (!state.attacked.has(sel.id) && state.moves.get(sel.id) > 0) {
+      if (canMove(sel, state)) {
         const sp = spots(sel, state).find(s => s.x === p.x && s.y === p.y);
         if (sp) { push({ t: 'move', unit: sel.id, type: sel.type, from: pos.slice(), to: [p.x, p.y], target: null, movesLeft: sp.left, note: '' }); return; }
         const sw = swapWith(sel, state, p);
@@ -1735,7 +2823,7 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
   function swapWith(sel, state, p) {
     const pos = state.pos.get(sel.id);
     const other = S().units.find(o => ours(o) && o.id !== sel.id && !state.dead.has(o.id) && !!o.civilian === !!sel.civilian && !!o.sea === !!sel.sea && opt(o.id) && state.pos.get(o.id)[0] === p.x && state.pos.get(o.id)[1] === p.y);
-    if (!other || state.attacked.has(other.id) || state.held.has(other.id) || state.moves.get(other.id) <= 0) return null;
+    if (!other || !canMove(other, state) || state.held.has(other.id)) return null;
     const target = st.g.plots.get(key(p.x, p.y)), home = st.g.plots.get(key(pos[0], pos[1]));
     if (!target || !home) return null;
     const mine = reach(sel, state), theirs = reach(other, state);
@@ -1757,10 +2845,10 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
     const fromOk = u && at && a.from && at[0] === a.from[0] && at[1] === a.from[1] && !state.dead.has(u.id);
     if (a.t === 'citystrike') { const t = cityTargets(key(a.city[0], a.city[1]), state).find(q => q.tx === a.target[0] && q.ty === a.target[1]); return !!t && t.dealt === a.dealt; }
     if (!fromOk) return false;
-    if (a.t === 'move') { if (state.attacked.has(u.id) || state.held.has(u.id)) return false; const sp = spots(u, state).find(q => q.x === a.to[0] && q.y === a.to[1]); return !!sp && sp.left === a.movesLeft; }
+    if (a.t === 'move') { if (!canMove(u, state) || state.held.has(u.id)) return false; const sp = spots(u, state).find(q => q.x === a.to[0] && q.y === a.to[1]); return !!sp && sp.left === a.movesLeft; }
     if (a.t === 'attack') { const k = attacks(u, state).find(q => q.tx === a.target[0] && q.ty === a.target[1]); return !!k && k.dealt === a.dealt && (k.taken || 0) === (a.taken || 0) && !!k.capture === !!a.capture; }
     if (a.t === 'swap') { const p = st.g.plots.get(key(a.to[0], a.to[1])); const sw = p && swapWith(u, state, p); return !!sw && sw.other.id === a.other && sw.left === a.movesLeft && sw.otherLeft === a.otherLeft; }
-    if (a.t === 'hold') return !state.attacked.has(u.id) && !state.held.has(u.id);
+    if (a.t === 'hold') return (!state.attacked.has(u.id) || canMove(u, state)) && !state.held.has(u.id);
     if (a.t === 'pillage') { const pi = pillageInfo(u, state); return !!pi && pi.heal === (a.heal || 0); }
     return false;
   }
@@ -1897,11 +2985,11 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
     const s = S(), state = viewState();
     const lines = [];
     const lname = (kind, t, fb) => { const g = gameName(kind, t); return g ? g.toLowerCase() : fb; };
-    const terrain = (p.mtn ? lname('ter', 'TERRAIN_MOUNTAIN', 'горы') : lname('ter', p.ter, TERRAIN_RU[p.ter] || p.ter)) + (p.hills ? ', ' + lname('ter', 'TERRAIN_HILL', 'холмы') : '') + (p.feat ? ', ' + lname('feat', p.feat, FEATURE_RU[p.feat] || p.feat.replace('FEATURE_', '').toLowerCase()) : '') + (p.riv ? ', река' : '') + (p.route ? ', ' + lname('route', 'ROUTE_ROAD', 'дорога') : '') + (p.imp ? ', ' + impName(p.imp) : '');
+    const terrain = (p.mtn ? lname('ter', 'TERRAIN_MOUNTAIN', 'горы') : lname('ter', p.ter, TERRAIN_RU[p.ter] || p.ter)) + (p.hills ? ', ' + lname('ter', 'TERRAIN_HILL', 'холмы') : '') + (p.feat ? ', ' + lname('feat', p.feat, FEATURE_RU[p.feat] || p.feat.replace('FEATURE_', '').toLowerCase()) : '') + (p.riv ? ', река' : '') + (p.route ? ', ' + lname('route', 'ROUTE_ROAD', 'дорога') + (p.pdone & 2 ? ' (разграблена)' : '') : '') + (p.imp ? ', ' + impName(p.imp) + (p.pdone & 1 ? ' (разграблено)' : '') : '');
     lines.push(p.x + ':' + p.y + ' · ' + terrain);
     const city = s.cities.find(c => c.x === p.x && c.y === p.y);
     const cityOwner = city ? state.cityOwner.get(key(p.x, p.y)) : null;
-    if (city) lines.push(city.name + ((player(cityOwner).civ || '') === 'CIVILIZATION_MINOR' ? ' (город-государство, ' + (atWar(cityOwner) ? 'воюет с нами' : 'не воюет') + ')' : '') + ': ' + state.cityHp.get(key(p.x, p.y)) + '/' + city.maxhp + ' HP, сила ' + city.str + ', выстрел на ' + city.range);
+    if (city) lines.push(city.name + (csInfo(cityOwner) ? ' (город-государство, ' + csInfo(cityOwner).tip + ')' : '') + ': ' + state.cityHp.get(key(p.x, p.y)) + '/' + city.maxhp + ' HP, сила ' + city.str + ', выстрел на ' + city.range);
     if (!p.rev && !plotVisible(state, p.x, p.y)) { lines.length = 0; lines.push(p.x + ':' + p.y + ' · не открыто'); }
     for (const m of s.memory || []) if (m.x === p.x && m.y === p.y && !plotVisible(state, p.x, p.y)) lines.push('ИИ помнит здесь: ' + unitName(m.type) + ' (видел раньше, сейчас в тумане)');
     for (const u of s.units) {
@@ -1926,13 +3014,17 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
       if (sp) lines.push('Дойдёт, останется ходов ' + (sp.left / 60).toFixed(1).replace('.0', ''));
       const eb = embarkBlocked(sel, state).find(b => b.x === p.x && b.y === p.y);
       if (eb) lines.push('Погрузиться нельзя: ' + eb.why);
-      if (!a && !sp && !state.attacked.has(sel.id) && state.moves.get(sel.id) > 0) { const sw = swapWith(sel, state, p); if (sw) lines.push((touchUI() ? 'Долгое нажатие' : 'Правая кнопка') + ': поменяться местами с юнитом ' + unitName(sw.other.type)); }
+      if (!a && !sp && canMove(sel, state)) { const sw = swapWith(sel, state, p); if (sw) lines.push((touchUI() ? 'Долгое нажатие' : 'Правая кнопка') + ': поменяться местами с юнитом ' + unitName(sw.other.type)); }
       showDuel(sel, state, a || previewStrike(sel, state, p.x, p.y));
     }
     const threatDz = p.rev || plotVisible(state, p.x, p.y) ? plotThreat(state, p) : null;
-    const threat = threatDz ? threatDz.total + (threatDz.city && threatDz.units ? ' (юниты ' + threatDz.units + ', город ' + threatDz.city + ')' : threatDz.city ? ' (город)' : '') : null;
-    if (threat != null) lines.splice(1, 0, 'Угроза: ' + threat);
-    tip.replaceChildren(...lines.map(t => { const d = document.createElement('div'); d.textContent = t; return d; }));
+    const threat = threatDz && threatDz.total > 0 ? (enemyAt(state, p.x, p.y) ? 'Угроза, если убить врага: ' : 'Угроза: ') + threatDz.total + (threatDz.city && threatDz.units ? ' (юниты ' + threatDz.units + ', город ' + threatDz.city + ')' : threatDz.city ? ' (город)' : '') : null;
+    const fogN = (p.rev || plotVisible(state, p.x, p.y)) && threatUnits(state, p).length ? fogNear(state, p, 2) : 0;
+    const fogLine = fogN ? 'Рядом туман (' + cellsRu(fogN) + '): угроза может быть больше' : null;
+    if (fogLine) lines.splice(1, 0, fogLine);
+    if (threat != null) lines.splice(1, 0, threat);
+    else if (st.view === 'mine' && st.sel != null) { const su = unitById(st.sel), foe = enemyAt(state, p.x, p.y), a = foe && su && !su.ranged && !su.civilian ? strikeOn(su, state, p.x, p.y) : null; if (a && a.dealt < state.hp.get(foe.id)) lines.splice(1, 0, 'Одним ударом не убить: на эту клетку не встать'); }
+    tip.replaceChildren(...lines.map(t => { const d = document.createElement('div'); d.textContent = t; if (t === threat) d.style.color = threatDz.dies ? '#ff5a4a' : '#ffa53a'; else if (t === fogLine) d.style.color = '#c9b6ff'; return d; }));
     tip.hidden = false;
     const bw = el('board').clientWidth;
     tip.style.left = Math.max(4, Math.min(x + 14, bw - tip.offsetWidth - 4)) + 'px';
@@ -1942,17 +3034,27 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
     const pick = threatPick(state, p);
     return pick ? pick.dz : null;
   }
-  function threatPick(state, p) {
-    if (st.view !== 'mine' || foreignCityAt(state, p.x, p.y) || enemyAt(state, p.x, p.y)) return null;
+  function strikeOn(u, state, x, y) { return attacks(u, state).find(k => k.tx === x && k.ty === y) || previewStrike(u, state, x, y); }
+  function afterStrike(u, state, x, y) {
+    const foe = enemyAt(state, x, y), dz = danger(u, state, x, y), a = foe && !u.ranged ? strikeOn(u, state, x, y) : null;
+    if (!dz || !a || a.dealt < state.hp.get(foe.id)) return null;
+    const hp = dz.hp - (a.taken || 0);
+    return Object.assign({}, dz, { hp, dies: hp <= 0 || dz.units >= hp ? 'units' : dz.total >= hp ? 'city' : '' });
+  }
+  function threatUnits(state, p) {
+    if (st.view !== 'mine' || foreignCityAt(state, p.x, p.y)) return [];
     const usable = u => ours(u) && !u.civilian && !state.dead.has(u.id) && !isGeneral(u);
     const covers = u => hexDistance(u.x, u.y, p.x, p.y) <= Math.max(1, Math.floor(u.maxmoves / 60)) && !p.mtn && /COAST|OCEAN/.test(p.ter) === !!u.sea;
     const sel = st.sel != null ? unitById(st.sel) : null;
     const pick = sel && usable(sel) ? [sel] : S().units.filter(u => usable(u) && state.pos.get(u.id)[0] === p.x && state.pos.get(u.id)[1] === p.y);
+    const foe = enemyAt(state, p.x, p.y);
+    return pick.filter(u => (state.pos.get(u.id)[0] === p.x && state.pos.get(u.id)[1] === p.y || covers(u)) && !(foe && u.ranged));
+  }
+  function threatPick(state, p) {
+    const foe = enemyAt(state, p.x, p.y);
     let best = null;
-    for (const u of pick) {
-      const here = state.pos.get(u.id)[0] === p.x && state.pos.get(u.id)[1] === p.y;
-      if (!here && !covers(u)) continue;
-      const dz = danger(u, state, p.x, p.y);
+    for (const u of threatUnits(state, p)) {
+      const dz = foe ? afterStrike(u, state, p.x, p.y) : danger(u, state, p.x, p.y);
       if (dz && (best == null || dz.total > best.dz.total)) best = { u, dz, x: p.x, y: p.y };
     }
     return best;
@@ -1979,7 +3081,7 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
     const sel = st.sel != null ? unitById(st.sel) : null;
     if (!sel || state.dead.has(sel.id)) return null;
     if (attacks(sel, state).some(a => a.tx === p.x && a.ty === p.y)) return 'attack';
-    if (state.attacked.has(sel.id) || state.moves.get(sel.id) <= 0) return null;
+    if (!canMove(sel, state)) return null;
     if (spots(sel, state).some(q => q.x === p.x && q.y === p.y)) return 'move';
     return swapWith(sel, state, p) ? 'swap' : null;
   }
@@ -2020,7 +3122,17 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
   }
 
   /* ---------- side panel ---------- */
+  function packLabels() {
+    const sel = el('packSel');
+    st.packs.forEach((pk, i) => {
+      const o = sel.options[i];
+      if (!o) return;
+      const left = pk.items.filter(it => !isDone(st.answers[it.id])).length;
+      o.textContent = pk.name + (left ? ' (' + left + ' не решено)' : ' (решено)');
+    });
+  }
   function renderTabs() {
+    if (st.packs && st.packs.length) packLabels();
     const box = el('tabs');
     box.replaceChildren();
     st.index.forEach((it, i) => {
@@ -2033,7 +3145,7 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
       b.title = 'Задача ' + (i + 1) + (ans ? (isDone(ans) ? ' (решена)' : ' (начата)') : '');
       b.setAttribute('aria-label', 'Задача ' + (i + 1) + ': ' + b.title);
       b.setAttribute('aria-current', st.pz && st.pz.id === it.id ? 'true' : 'false');
-      b.addEventListener('click', () => { location.hash = it.id; });
+      b.addEventListener('click', () => go(it.id));
       box.append(b);
     });
   }
@@ -2055,6 +3167,7 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
       ['Стадия', kind === 'defense' ? 'оборона' : kind === 'battle' ? 'бой в поле' : s.stage === 3 ? 'штурм' : 'подход'],
       ['Наших', s.units.filter(u => ours(u) && !u.civilian).length + ' боевых'],
       ['Врагов видно', s.units.filter(u => !ours(u) && !u.civilian).length],
+      ...(st.pz.doomed ? [['ИИ потерял', st.pz.doomed.map(id => { const u = unitById(id); return u ? unitName(u.type) + ' ' + u.x + ':' + u.y : String(id); }).join(', ') + ' (розовый пунктир)']] : []),
       ['Партия', st.pz.game]
     ], el('facts'));
     const mine = st.view === 'mine';
@@ -2088,7 +3201,7 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
     el('selnote').textContent = sel
       ? unitName(sel.type) + ': ' + state.hp.get(sel.id) + '/' + sel.maxhp + ' HP, сила ' + sel.str + (sel.rstr ? ', дальний бой ' + sel.rstr + ' на ' + sel.range : '') + ', ходов осталось ' + (state.moves.get(sel.id) / 60).toFixed(1).replace('.0', '') + '. ' + (touchUI() ? 'Тап по подсвеченной клетке или цели показывает путь и удар, второй тап выполняет.' : 'Правая кнопка по подсвеченной клетке ведёт его туда, по цели бьёт. B: куда может ударить.') + ' Красная точка: оттуда можно ударить.'
       : 'Выбери юнита на карте или в списке.';
-    const holdOff = !sel || state.dead.has(sel.id) || state.attacked.has(sel.id) || state.held.has(sel.id);
+    const holdOff = !sel || state.dead.has(sel.id) || (state.attacked.has(sel.id) && !canMove(sel, state)) || state.held.has(sel.id);
     el('holdStand').disabled = holdOff;
     el('holdFortify').disabled = holdOff || !!sel.civilian;
     el('holdHeal').disabled = holdOff || !!sel.civilian || state.hp.get(sel.id) >= sel.maxhp;
@@ -2230,11 +3343,22 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
   function saveDraft() { try { localStorage.setItem(draftKey(), JSON.stringify({ plan: st.plan, comment: el('comment').value })); } catch (e) { } }
   function loadDraft() { try { return JSON.parse(localStorage.getItem(draftKey()) || 'null'); } catch (e) { return null; } }
 
+  async function fetchPuzzle(it) {
+    const pk = st.packs[st.pack];
+    if (pk && pk.bundle) {
+      st.bundles = st.bundles || new Map();
+      if (!st.bundles.has(pk.bundle)) st.bundles.set(pk.bundle, fetch(pk.bundle).then(r => { if (!r.ok) throw new Error(pk.bundle); return r.json(); }));
+      try {
+        const all = await st.bundles.get(pk.bundle);
+        if (all[it.id]) return JSON.parse(JSON.stringify(all[it.id]));
+      } catch (e) { st.bundles.delete(pk.bundle); }
+    }
+    return fetch('puzzles/' + it.id + '.json').then(r => r.json());
+  }
   async function loadPuzzle(id) {
     const it = st.index.find(i => i.id === id) || st.index[0];
     if (!it) return;
-    const res = await fetch('puzzles/' + it.id + '.json');
-    st.pz = await res.json();
+    st.pz = await fetchPuzzle(it);
     st.pz.title = it.title;
     st.g = buildGeo(st.pz);
     seaOptions();
@@ -2251,12 +3375,28 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
     el('status').textContent = saved ? 'Сохранено ' + new Date(saved.savedAt).toLocaleString('ru-RU') + '.' : '';
     renderTabs();
     renderSide();
-    resize();
+    if (T3.job) await T3.job;
+    if (T3.on && T3.scene) await puzzle3d();
+    else resize();
     validate();
   }
+  function anchorOf(id) {
+    const order = [st.pack].concat(st.packs.map((_, i) => i).filter(i => i !== st.pack));
+    for (const i of order) {
+      const pk = st.packs[i], m = pk ? pk.items.findIndex(it => it.id === id) : -1;
+      if (m >= 0) return 'puzzle_' + pk.num + '.' + (m + 1);
+    }
+    return id;
+  }
+  function go(id) { location.hash = anchorOf(id); }
   function route() {
-    const id = decodeURIComponent(location.hash.slice(1));
-    const pi = st.packs.findIndex(pk => pk.items.some(it => it.id === id));
+    const h = decodeURIComponent(location.hash.slice(1)), m = /^puzzle_(\d+)\.(\d+)$/.exec(h);
+    let pi = -1, id = null;
+    if (m) {
+      pi = st.packs.findIndex(pk => pk.num === Number(m[1]));
+      const it = pi >= 0 ? st.packs[pi].items[Number(m[2]) - 1] : null;
+      if (it) id = it.id; else pi = -1;
+    } else if (h && st.packs.some(pk => pk.items.some(it => it.id === h))) { location.replace('#' + anchorOf(h)); return; }
     if (pi >= 0 && pi !== st.pack) { st.pack = pi; st.index = st.packs[pi].items; }
     el('packSel').value = String(st.pack);
     if (pi < 0) { const open = st.index.find(it => !isDone(st.answers[it.id])) || st.index[0]; loadPuzzle(open && open.id); return; }
@@ -2267,7 +3407,7 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
     return actionable(state).map(u => ({ id: u.id })).concat(readyCities(state).map(k => ({ city: k })));
   }
   function actionable(state) {
-    return S().units.filter(u => ours(u) && (!u.civilian || isGeneral(u)) && opt(u.id) && !state.dead.has(u.id) && !state.attacked.has(u.id) && !state.held.has(u.id) && state.moves.get(u.id) > 0);
+    return S().units.filter(u => ours(u) && (!u.civilian || isGeneral(u)) && opt(u.id) && canMove(u, state) && !state.held.has(u.id));
   }
   function updateNext() {
     const b = el('nextBtn');
@@ -2282,7 +3422,7 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
     const n = st.index.length, cur = st.index.findIndex(it => it.id === st.pz.id);
     for (let k = 1; k < n; k++) {
       const it = st.index[(cur + k) % n];
-      if (!isDone(st.answers[it.id])) { location.hash = it.id; return; }
+      if (!isDone(st.answers[it.id])) { go(it.id); return; }
     }
     el('status').textContent = 'Все задачи пака решены. Claude прочитает ответы.';
   }
@@ -2360,6 +3500,7 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
     if (a && a.lost && a.lost.length) later.textContent = 'В партии ИИ потерял в ход противника: ' + a.lost.map(lostText).join(', ') + '.';
     else if (a) later.textContent = 'В партии ИИ в ход противника юнитов не потерял.';
     else later.textContent = 'Данных о продолжении партии нет.';
+    if (a && a.disbanded && a.disbanded.length) later.textContent += ' Экономика распустила отряд: ' + a.disbanded.map(d => unitName(d.unit) + ' (ход ' + d.turn + (d.gold != null ? ', доход ' + d.gold : '') + ')').join(', ') + '.';
     const rw = document.createElement('div'); rw.className = 'row';
     const btn = document.createElement('button'); btn.className = 'btn primary'; btn.type = 'button'; btn.textContent = 'Дальше';
     btn.addEventListener('click', () => { box.hidden = true; goNextUnsolved(); });
@@ -2450,31 +3591,31 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
       st.atlas = atlas;
       try { st.names = await fetch('names.json').then(r => r.json()); } catch (e) { st.names = null; }
       st.packs = [];
-      for (const pk of packs) {
-        try { st.packs.push({ name: pk.name, items: await fetch(pk.index).then(r => r.json()) }); } catch (e) { }
+      for (const [i, pk] of packs.entries()) {
+        try { st.packs.push({ num: pk.num != null ? pk.num : i + 1, name: pk.name, bundle: pk.bundle || null, items: await fetch(pk.index).then(r => r.json()) }); } catch (e) { }
       }
       st.pack = st.packs.length - 1;
       st.index = st.packs[st.pack].items;
       const sel = el('packSel');
-      st.packs.forEach((pk, i) => { const o = document.createElement('option'); o.value = String(i); o.textContent = pk.name + ' (' + pk.items.length + ')'; sel.append(o); });
+      st.packs.forEach((pk, i) => { const o = document.createElement('option'); o.value = String(i); o.textContent = pk.name; sel.append(o); });
       sel.value = String(st.pack);
       sel.addEventListener('change', () => {
         st.pack = Number(sel.value); st.index = st.packs[st.pack].items;
         const open = st.index.find(it => !isDone(st.answers[it.id])) || st.index[0];
-        if (open) location.hash = open.id;
+        if (open) go(open.id);
       });
       st.img = await loadImage('atlas.png');
     } catch (e) { el('title').textContent = 'Не загрузились файлы задач'; return; }
-    cv.addEventListener('click', e => { if (performance.now() - (st.lastTouch || -1e9) < 800) return; onClick(e); });
+    boardOn('click', e => { if (performance.now() - (st.lastTouch || -1e9) < 800) return; onClick(e); });
     const fingers = new Map();
     let gest = null;
     const boardXY = (x, y) => { const br = el('board').getBoundingClientRect(); return [x - br.left, y - br.top]; };
-    const settleZoom = () => { clearTimeout(st.zoomT); st.zoomT = setTimeout(() => { el('zoomNote').hidden = true; resize(); }, 220); };
-    cv.addEventListener('pointerdown', e => {
+    const settleZoom = () => { clearTimeout(st.zoomT); st.zoomT = setTimeout(() => { el('zoomNote').hidden = true; if (!T3.on) resize(); }, 220); };
+    boardOn('pointerdown', e => {
       if (e.pointerType !== 'touch' || !st.g) return;
       e.preventDefault();
       st.touch = true;
-      try { cv.setPointerCapture(e.pointerId); } catch (x) { }
+      try { e.target.setPointerCapture(e.pointerId); } catch (x) { }
       fingers.set(e.pointerId, [e.clientX, e.clientY]);
       clearTimeout(st.pressT);
       if (fingers.size === 1) {
@@ -2484,12 +3625,12 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
         clearTimeout(st.zoomT);
         const [a, b] = [...fingers.values()];
         const [mx, my] = boardXY((a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
-        const z0 = st.zoom || 1, k0 = z0 / (st.renderZoom || 1);
-        gest = { kind: 'pinch', d0: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, z0, cx: (mx - st.pan.x) / k0, cy: (my - st.pan.y) / k0 };
+        const z0 = T3.on ? T3.zoom : st.zoom || 1, k0 = z0 / (st.renderZoom || 1);
+        gest = { kind: 'pinch', d0: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, z0, cx: (mx - st.pan.x) / k0, cy: (my - st.pan.y) / k0, anchor: T3.on && T3.scene ? groundAt3d((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) : null };
         el('tip').hidden = true; el('duel').hidden = true;
       }
     }, { passive: false });
-    cv.addEventListener('pointermove', e => {
+    boardOn('pointermove', e => {
       if (e.pointerType !== 'touch' || !fingers.has(e.pointerId) || !gest) return;
       fingers.set(e.pointerId, [e.clientX, e.clientY]);
       if (gest.kind === 'pinch') {
@@ -2497,6 +3638,7 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
         const [a, b] = [...fingers.values()];
         const [mx, my] = boardXY((a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
         const z1 = Math.min(2, Math.max(.5, gest.z0 * Math.hypot(a[0] - b[0], a[1] - b[1]) / gest.d0));
+        if (T3.on && T3.scene) { zoom3d((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, z1, gest.anchor); zoomNote3d(z1); return; }
         const k1 = z1 / (st.renderZoom || 1);
         st.zoom = z1; st.pan.x = mx - gest.cx * k1; st.pan.y = my - gest.cy * k1;
         applyPan();
@@ -2525,9 +3667,9 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
       if (g.zoomed) settleZoom();
       if (e.type === 'pointerup' && g.kind === 'tap') onTap(e);
     };
-    cv.addEventListener('pointerup', lift);
-    cv.addEventListener('pointercancel', lift);
-    cv.addEventListener('mousedown', e => {
+    boardOn('pointerup', lift);
+    boardOn('pointercancel', lift);
+    boardOn('mousedown', e => {
       if (e.button !== 0) return;
       st.drag = { sx: e.clientX, sy: e.clientY, px: st.pan.x, py: st.pan.y, moved: false };
     });
@@ -2543,21 +3685,22 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
       st.drag = null;
       el('board').classList.remove('dragging');
     });
-    cv.addEventListener('contextmenu', e => e.preventDefault());
-    cv.addEventListener('mousedown', e => { if (e.button === 2) { st.rmb = true; e.preventDefault(); if (st.sel != null) draw(); } });
+    boardOn('contextmenu', e => e.preventDefault());
+    boardOn('mousedown', e => { if (e.button === 2) { st.rmb = true; e.preventDefault(); if (st.sel != null) draw(); } });
     window.addEventListener('mouseup', e => {
       if (e.button !== 2 || !st.rmb) return;
       st.rmb = false;
-      if (e.target === cv) onRightClick(e);
+      if (e.target === cv || e.target === T3.dom) onRightClick(e);
       draw();
     });
-    cv.addEventListener('mousemove', onMove);
-    cv.addEventListener('mouseleave', () => { el('tip').hidden = true; el('duel').hidden = true; if (st.hover) { st.hover = null; draw(); } });
+    boardOn('mousemove', onMove);
+    boardOn('mouseleave', () => { el('tip').hidden = true; el('duel').hidden = true; if (st.hover) { st.hover = null; draw(); } });
     try { st.relief = localStorage.getItem('relief') !== '0'; } catch (e) { st.relief = true; }
     el('reliefToggle').setAttribute('aria-pressed', String(st.relief));
+    el('threeToggle').addEventListener('click', () => set3d(!T3.on));
+    try { if (localStorage.getItem('three') === '1') set3d(true); } catch (e) { }
     el('reliefToggle').addEventListener('click', () => { st.relief = !st.relief; try { localStorage.setItem('relief', st.relief ? '1' : '0'); } catch (e) { } el('reliefToggle').setAttribute('aria-pressed', String(st.relief)); draw(); });
     el('altToggle').addEventListener('click', () => setVariant(st.variant === 2 ? 1 : 2));
-    el('threatToggle').addEventListener('click', () => { st.threat = !st.threat; el('threatToggle').setAttribute('aria-pressed', String(st.threat)); draw(); });
     el('undo').addEventListener('click', () => { st.plan.pop(); saveDraft(); renderSide(); draw(); });
     el('reset').addEventListener('click', () => { st.plan = []; saveDraft(); renderSide(); draw(); });
     const hold = kind => () => {
