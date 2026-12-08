@@ -7,7 +7,7 @@ SRC=$ROOT/CvGameCoreDLL_Expansion2
 TC=${TC:-$ROOT/.toolchain}
 PROTON=${PROTON:-$HOME/snap/steam/common/.local/share/Steam/steamapps/common/Proton 11.0/files}
 WINE=$PROTON/bin/wine
-OUT=$HERE/out
+OUT=${OUT:-$HERE/out}
 
 if [ ! -x "$WINE" ]; then
 	echo "wine not found: $WINE (set PROTON=.../files)" >&2

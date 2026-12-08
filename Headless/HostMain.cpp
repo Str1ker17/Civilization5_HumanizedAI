@@ -1050,6 +1050,16 @@ int main(int argc, char** argv)
 		if(!HostSaveFileLoad(o.strLoad, g_pContext, g_pGame, g_pPreGame, kLoad))
 			return 1;
 		DumpPreGame("load end");
+		std::vector<std::string> loadOpts;
+		SplitList(o.strGameOptions, ' ', loadOpts);
+		for(size_t i = 0; i < loadOpts.size(); i++)
+		{
+			size_t eq = loadOpts[i].find('=');
+			std::string name = loadOpts[i].substr(0, eq);
+			int iValue = (eq == std::string::npos) ? 1 : atoi(loadOpts[i].c_str() + eq + 1);
+			g_pPreGame->SetGameOption(name.c_str(), iValue);
+			HLog("load option %s=%d\n", name.c_str(), iValue);
+		}
 		if(!o.strResave.empty() && !HostSaveFileWrite(o.strResave, g_pContext, g_pGame, g_pPreGame))
 			return 1;
 		ICvMap1* pMap = g_pContext->GetMap();
