@@ -122,7 +122,11 @@ BASE
 	end=$(date +%s)
 	clean "$out"
 	mkdir -p "$out"
-	mv "$W"/Logs/* "$out"/ 2>/dev/null
+	for f in "$W"/Logs/Humanized*.csv "$W"/Logs/EconomicMonitorLog.csv "$W"/Logs/EconomicCityMonitorLog.csv "$W"/Logs/CityStrategyAILog.csv \
+		"$W"/Logs/ReligionLog.csv "$W"/Logs/TechAILog.csv "$W"/Logs/PlayerTacticalAILog.csv "$W"/Logs/PlayerHomelandAILog.csv \
+		"$W"/Logs/OperationalAILog.csv "$W"/Logs/DiplomacyAI_War_Log.csv "$W"/Logs/DiplomacyAI_Messages_Log.csv; do
+		[ -e "$f" ] && mv "$f" "$out/"
+	done
 	for f in Lua.log host.out; do
 		[ -e "$W/$f" ] && mv "$W/$f" "$out/"
 	done
