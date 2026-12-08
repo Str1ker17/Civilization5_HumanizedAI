@@ -1,6 +1,6 @@
 import json, os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from losses import game_losses, game_lost_ids, R
+from losses import game_losses, game_lost_ids, game_disbands, R
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'journal'))
 import journal
 F_RANGED = 1
@@ -59,6 +59,9 @@ def after_for(p):
     risk = [{'unit': typ, 'death': marks[uid]['death'], 'after': marks[uid]['after']} for uid, typ in game_lost_ids(game).get(t, []) if uid in marks]
     if risk:
         out['risk'] = risk
+    gone = game_disbands(game).get(t)
+    if gone:
+        out['disbanded'] = gone
     if city and city['owner'] != s['player']:
         out['capture'] = cap
     return out

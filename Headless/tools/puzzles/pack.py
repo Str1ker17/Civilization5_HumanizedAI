@@ -1,6 +1,8 @@
 import json, os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from addafter import after_for
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'bench'))
+import lossmap
 
 picked_path, site, name = sys.argv[1], sys.argv[2], sys.argv[3]
 names = json.load(open(os.path.join(site, 'names.json')))
@@ -38,6 +40,33 @@ def dropped(game, player, turn, target):
     return event
 
 
+DEATHS = {}
+
+
+def disbanded(game, uid, typ, turn):
+    d = os.path.join(RUNS, 'h8-' + game)
+    if game not in DEATHS:
+        DEATHS[game] = lossmap.deaths(d)
+    dead = DEATHS[game]
+    path = os.path.join(d, 'HumanizedEconomyLog.csv')
+    if dead is None or uid in dead or not os.path.exists(path):
+        return None
+    last = None
+    for l in open(os.path.join(d, 'HumanizedUnitLog.csv'), encoding='utf-8', errors='replace'):
+        p = l.split(', ')
+        if len(p) > 4 and p[2] == '1' and p[3] == uid:
+            last = (int(p[0]), p[1])
+    if last is None:
+        return None
+    when = last[0] if last[1] == 'start' else last[0] + 1
+    for l in open(path, encoding='utf-8', errors='replace'):
+        p = l.split(', ')
+        if len(p) > 3 and p[1] == '1' and p[2] == 'disband' and p[3] == 'UNIT_' + typ and int(p[0]) == when:
+            m = re.search(r'net gold (-?\d+)', l)
+            return when, int(m.group(1)) if m else None
+    return None
+
+
 def title(r, s):
     hp = '%s на %d HP' % (r['city'], r['hp']) if r['city'] else ''
     place = {'siege': hp, 'battle': 'Бой в поле', 'defense': 'Оборона: %s' % r['city']}[r['kind']]
@@ -65,7 +94,12 @@ def title(r, s):
         else:
             extra = ctx
         why = r['why'][len(r['cat_ru']) + 2:] if r['why'].startswith(r['cat_ru'] + ', ') else r['why']
-        parts = ['ход %d' % s['turn'], goal, r['cat_ru'].replace('атака: ', ''), extra, why, 'потеря: ' + unit('UNIT_' + r['typ'])]
+        gone = disbanded(r['game'], r['uid'], r['typ'], s['turn'])
+        if gone:
+            fate = 'не потеря: экономика распустила отряд (%s) на ходу %d' % (unit('UNIT_' + r['typ']), gone[0]) + (', доход %d' % gone[1] if gone[1] is not None else '')
+            parts = ['ход %d' % s['turn'], goal, r['cat_ru'].replace('атака: ', ''), extra, fate]
+        else:
+            parts = ['ход %d' % s['turn'], goal, r['cat_ru'].replace('атака: ', ''), extra, why, 'потеря: ' + unit('UNIT_' + r['typ'])]
         return ', '.join(x for x in parts if x)
     if cat == 'siege-missed':
         return hp + ', взятие было, ИИ не взял'
@@ -108,7 +142,7 @@ for r in picked:
     s = p['snapshot']
     s['kind'] = r['kind']
     p['title'] = title(r, s)
-    if r['cat'] == 'loss-cell':
+    if r['cat'] == 'loss-cell' and not disbanded(r['game'], r['uid'], r['typ'], s['turn']):
         p['doomed'] = [int(r['uid'])]
     p['after'] = after_for(p)
     json.dump(p, open(os.path.join(site, 'puzzles', r['id'] + '.json'), 'w'), ensure_ascii=False, separators=(',', ':'))
@@ -116,8 +150,12 @@ for r in picked:
     print(len(idx), r['cat'], p['title'], '|', r['id'], p['after'])
 packs_path = os.path.join(site, 'packs.json')
 packs = json.load(open(packs_path))
-index = 'index%d.json' % (len([x for x in packs if x['name'] != name]) + 1)
-packs = [x for x in packs if x['name'] != name] + [{'name': name, 'index': index}]
+mine = next((x for x in packs if x['name'] == name), None)
+if mine is None:
+    mine = {'num': max([x['num'] for x in packs], default=0) + 1, 'name': name}
+    mine['index'] = 'index%d.json' % mine['num']
+    packs.append(mine)
+index = mine['index']
 json.dump(idx, open(os.path.join(site, index), 'w'), ensure_ascii=False)
 json.dump(packs, open(packs_path, 'w'), ensure_ascii=False)
 print(index, packs)

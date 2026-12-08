@@ -1,7 +1,8 @@
-import json, os, sys, glob, collections
+import json, os, sys, glob, collections, hashlib
 recs_path, out_path = sys.argv[1], sys.argv[2]
 cands = [os.path.expanduser(c) for c in sys.argv[3].split(',')]
 ngames = int(sys.argv[4])
+cover = sys.argv[5:] == ['all']
 recs = json.load(open(recs_path))
 
 
@@ -117,8 +118,8 @@ table('ТИП x КОНТЕКСТ (без разведчиков)', lambda r: (r[
 table('ТИП x РОД ВОЙСК (без разведчиков)', lambda r: (r['cat'], r['arm']), tact, 25)
 
 cells = collections.defaultdict(list)
-for r in tact:
-    cells[(r['cat'], r['why'])].append(r)
+for r in recs if cover else tact:
+    cells[(r['cat'], r['why'], r['phase']) if cover else (r['cat'], r['why'])].append(r)
 starts = {}
 
 
@@ -133,6 +134,14 @@ def survived(g, t, uid):
     return (t + 1, uid) in starts[g]
 
 
+def typical(pool):
+    hps = sorted(r['hp'] for r in pool)
+    mid_hp = hps[len(hps) // 2] if hps else 0
+    ds = sorted(r['goal_dist'] for r in pool if r.get('goal_dist') is not None)
+    mid_d = ds[len(ds) // 2] if ds else None
+    return lambda r: abs(r['hp'] - mid_hp) / 10 + (abs(r['goal_dist'] - mid_d) if mid_d is not None and r.get('goal_dist') is not None else 0)
+
+
 def pick(r, f, p, rows, nmode):
     nc = r.get('near_city')
     return dict(r, file=f, id=p['id'], share=len(rows) / N, cellshare=nmode / max(1, len(rows)), cat_ru=r['cat'], cat='loss-cell', kind=p['snapshot']['kind'],
@@ -141,29 +150,31 @@ def pick(r, f, p, rows, nmode):
 
 picked = []
 used_games = collections.Counter()
-keep = json.load(open(sys.argv[5])) if len(sys.argv) > 5 else None
+keep = json.load(open(sys.argv[5])) if len(sys.argv) > 5 and not cover else None
 if keep is not None:
     byid = {(r['game'], r['turn'], r['uid']): r for r in recs}
     for k in keep:
         r = byid[(k['game'], k['turn'], k['uid'])]
         f, p = snap(r['game'], r['turn'])
-        rows = cells.get((r['cat'], r['why']), [])
+        rows = cells.get((r['cat'], r['why'], r['phase']) if cover else (r['cat'], r['why']), [])
         picked.append(pick(r, f, p, rows, len([x for x in rows if x['arm'] == r['arm'] and x['ctx'] == r['ctx']])))
-for (cat, why), rows in sorted(cells.items(), key=lambda kv: -len(kv[1])) if keep is None else ():
-    if len(rows) / N < 0.1:
+for cell, rows in sorted(cells.items(), key=lambda kv: -len(kv[1])) if keep is None else ():
+    if len(rows) / N < 0.1 and not cover:
         continue
-    want = 2 if len(rows) / N >= 0.5 else 1
+    want = min(4, 1 + int(len(rows) / N / 0.4)) if cover else 2 if len(rows) / N >= 0.5 else 1
     modes = collections.Counter((r['arm'], r['ctx']) for r in rows if r['ctx'] != 'нет снимка')
     got = 0
     for (k, ctx), _ in modes.most_common():
-        pool = sorted((r for r in rows if r['arm'] == k and r['ctx'] == ctx), key=lambda r: (used_games[r['game']], r['game'], r['turn']))
+        pool = [r for r in rows if r['arm'] == k and r['ctx'] == ctx]
+        far = typical(pool)
+        pool = sorted(pool, key=lambda r: (used_games[r['game']], far(r), hashlib.md5(('%s-%d' % (r['game'], r['turn'])).encode()).hexdigest()))
         for r in pool:
             f, p = snap(r['game'], r['turn'])
-            if p is None or survived(r['game'], r['turn'], r['uid']) or used_games[r['game']] >= 2 or any(x['game'] == r['game'] and abs(x['turn'] - r['turn']) < 8 for x in picked):
+            if p is None or survived(r['game'], r['turn'], r['uid']) or used_games[r['game']] >= 2 or any(x['game'] == r['game'] and abs(x['turn'] - r['turn']) < 8 for x in picked) or any(x is r for x in picked):
                 continue
             s = p['snapshot']
             u = next((u for u in s['units'] if u['owner'] == s['player'] and str(u['id']) == r['uid']), None)
-            if u is None or not any(o['id'] == u['id'] for o in s['options']):
+            if u is None or (not any(o['id'] == u['id'] for o in s['options']) and r['phase'] != 'att'):
                 continue
             picked.append(pick(r, f, p, rows, modes[(k, ctx)]))
             used_games[r['game']] += 1
@@ -171,6 +182,19 @@ for (cat, why), rows in sorted(cells.items(), key=lambda kv: -len(kv[1])) if kee
             break
         if got >= want:
             break
+for cell, rows in sorted(cells.items(), key=lambda kv: -len(kv[1])) if cover and keep is None else ():
+    if any((x['cat_ru'], x['why'], x['phase']) == cell for x in picked):
+        continue
+    for r in sorted(rows, key=lambda r: hashlib.md5(('%s-%d' % (r['game'], r['turn'])).encode()).hexdigest()):
+        f, p = snap(r['game'], r['turn'])
+        if p is None or survived(r['game'], r['turn'], r['uid']) or any(x is r for x in picked):
+            continue
+        s = p['snapshot']
+        u = next((u for u in s['units'] if u['owner'] == s['player'] and str(u['id']) == r['uid']), None)
+        if u is None or (not any(o['id'] == u['id'] for o in s['options']) and r['phase'] != 'att'):
+            continue
+        picked.append(pick(r, f, p, rows, len(rows)))
+        break
 print('\nPICKED', len(picked))
 for x in picked:
     print('  %-20s %-28s %-15s %-24s %-18s %5.2f %s' % (x['cat_ru'], x['why'], x['arm'], x['ctx'], x['typ'], x['share'], x['id']))
