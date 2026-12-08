@@ -3,6 +3,7 @@ import os, struct, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 WORK = os.path.expanduser(os.environ.get('GR2_WORK', '~/tmp/claude/civ5/work/3d/oodle'))
 GAME = os.environ.get('CIV5', os.path.expanduser("~/snap/steam/common/.local/share/Steam/steamapps/common/Sid Meier's Civilization V"))
+SRC = os.path.join(HERE, 'oodle')
 LOADER = os.path.join(WORK, 'loader')
 IMAGE = os.path.join(WORK, 'image.bin')
 IMAGE_END = 0xb39200
@@ -35,6 +36,8 @@ def names():
     if _names is None:
         import json
         _names = {crc(s): s for s in FIELDS}
+        if not os.path.exists(STRINGS):
+            build_strings()
         if os.path.exists(STRINGS):
             for s in json.load(open(STRINGS)):
                 _names.setdefault(crc(s), s)
@@ -58,21 +61,30 @@ def build_strings():
                     v = list(x.values())[0]
                     if isinstance(v, str):
                         out.add(v)
+    os.makedirs(WORK, exist_ok=True)
     json.dump(sorted(out), open(STRINGS, 'w'))
     return len(out)
 
 
+def build_loader():
+    os.makedirs(WORK, exist_ok=True)
+    subprocess.run(['gcc', '-m32', '-ffreestanding', '-fno-pic', '-no-pie', '-fno-stack-protector', '-fno-builtin', '-nostdlib', '-static', '-O1', '-Wall', '-o', LOADER, os.path.join(SRC, 'loader.c')], check=True)
+
+
 def build_image():
-    sys.path.insert(0, os.path.dirname(LOADER))
+    sys.path.insert(0, SRC)
     import peimg
     d, base, img, secs, imp = peimg.load(os.path.join(GAME, 'CivilizationV.exe'))
     body = bytes(img[:IMAGE_END - base])
+    os.makedirs(WORK, exist_ok=True)
     with open(IMAGE, 'wb') as f:
         f.write(struct.pack('<I', len(body)))
         f.write(body)
 
 
 def decompress_many(jobs):
+    if not os.path.exists(LOADER):
+        build_loader()
     if not os.path.exists(IMAGE):
         build_image()
     with tempfile.TemporaryDirectory() as t:
