@@ -1625,7 +1625,8 @@ bool HumanizedEconomy::IsSlotOption(const char* szOption, PlayerTypes ePlayer)
 		"GAMEOPTION_HUMANIZED_RESERVE_WALL", "GAMEOPTION_HUMANIZED_HEAL_CAPTURER", "GAMEOPTION_HUMANIZED_ROTATE", "GAMEOPTION_HUMANIZED_STEP_ASIDE",
 		"GAMEOPTION_HUMANIZED_FORMATION", "GAMEOPTION_HUMANIZED_SAME_READY", "GAMEOPTION_HUMANIZED_REGROUP_SOON", "GAMEOPTION_HUMANIZED_CAPTURE_STEP",
 		"GAMEOPTION_HUMANIZED_GIFT_FRIEND", "GAMEOPTION_HUMANIZED_MIXED_ARMY", "GAMEOPTION_HUMANIZED_FOCUS_THREAT", "GAMEOPTION_HUMANIZED_AVOID_HOSTILE_CS",
-		"GAMEOPTION_HUMANIZED_CS_BLOCKER", "GAMEOPTION_HUMANIZED_CS_LUX_PILLAGE", "GAMEOPTION_HUMANIZED_SAFE_PILLAGE", "GAMEOPTION_HUMANIZED_SCOUT_SAFE"
+		"GAMEOPTION_HUMANIZED_CS_BLOCKER", "GAMEOPTION_HUMANIZED_CS_LUX_PILLAGE", "GAMEOPTION_HUMANIZED_SAFE_PILLAGE", "GAMEOPTION_HUMANIZED_SCOUT_SAFE",
+		"GAMEOPTION_HUMANIZED_SIEGE_ACCESS", "GAMEOPTION_HUMANIZED_ALL_CITY_STRIKES", "GAMEOPTION_HUMANIZED_EXIT_BUDGET", "GAMEOPTION_HUMANIZED_CS_PROTECT", "GAMEOPTION_HUMANIZED_GARRISON_SORTIE"
 	};
 	for(size_t i = 0; i < sizeof(aszDefaultOn) / sizeof(aszDefaultOn[0]); i++)
 	{
@@ -3119,6 +3120,53 @@ bool DoBully(CvPlayer& kPlayer)
 	return true;
 }
 
+void LogMinors(CvPlayer& kPlayer)
+{
+	int iMet = 0;
+	int iSum = 0;
+	int iLow = 0;
+	int iWar = 0;
+	int iFriends = 0;
+	int iAllies = 0;
+	int iProtected = 0;
+	for(int iMinor = MAX_MAJOR_CIVS; iMinor < MAX_CIV_PLAYERS; iMinor++)
+	{
+		CvPlayer& kMinor = GET_PLAYER((PlayerTypes)iMinor);
+		if(!kMinor.isAlive() || !kMinor.isMinorCiv() || !GET_TEAM(kPlayer.getTeam()).isHasMet(kMinor.getTeam()))
+			continue;
+		CvMinorCivAI* pMinorAI = kMinor.GetMinorCivAI();
+		const int iInfluence = pMinorAI->GetEffectiveFriendshipWithMajor(kPlayer.GetID());
+		iMet++;
+		iSum += iInfluence;
+		iLow += iInfluence <= 0 ? 1 : 0;
+		iWar += GET_TEAM(kPlayer.getTeam()).isAtWar(kMinor.getTeam()) ? 1 : 0;
+		iFriends += pMinorAI->IsFriends(kPlayer.GetID()) ? 1 : 0;
+		iAllies += pMinorAI->IsAllies(kPlayer.GetID()) ? 1 : 0;
+		iProtected += pMinorAI->IsProtectedByMajor(kPlayer.GetID()) ? 1 : 0;
+	}
+	if(iMet > 0)
+		Log(kPlayer, "status", "minors", CvString::format("met %d avg %d low %d war %d friends %d allies %d protected %d", iMet, iSum / iMet, iLow, iWar, iFriends, iAllies, iProtected).c_str(), iSum / iMet);
+}
+
+void ProtectMinors(CvPlayer& kPlayer)
+{
+	const CvHumanizedWarState& kWar = kPlayer.GetHumanizedWar();
+	const CvPlot* pCampaign = kWar.m_iStage > 0 && kWar.m_iTargetPlot >= 0 ? GC.getMap().plotByIndex(kWar.m_iTargetPlot) : NULL;
+	const CvPlot* pPlanned = HumanizedPlan::Target(kPlayer);
+	for(int iMinor = MAX_MAJOR_CIVS; iMinor < MAX_CIV_PLAYERS; iMinor++)
+	{
+		CvPlayer& kMinor = GET_PLAYER((PlayerTypes)iMinor);
+		if(!MinorUsable(kPlayer, kMinor) || (pCampaign && pCampaign->getOwner() == kMinor.GetID()) || (pPlanned && pPlanned->getOwner() == kMinor.GetID()))
+			continue;
+		CvMinorCivAI* pMinorAI = kMinor.GetMinorCivAI();
+		if(!pMinorAI->CanMajorStartProtection(kPlayer.GetID()))
+			continue;
+		const int iInfluence = pMinorAI->GetEffectiveFriendshipWithMajor(kPlayer.GetID());
+		GC.getGame().DoMinorPledgeProtection(kPlayer.GetID(), kMinor.GetID(), true);
+		Log(kPlayer, "protect", kMinor.getCivilizationShortDescription(), CvString::format("influence %d", iInfluence).c_str(), iInfluence);
+	}
+}
+
 void HumanizedEconomy::DoPurchases(CvPlayer& kPlayer)
 {
 	int iCities = kPlayer.getNumCities();
@@ -3132,7 +3180,12 @@ void HumanizedEconomy::DoPurchases(CvPlayer& kPlayer)
 	}
 	HumanizedPlan::DoPurchases(kPlayer);
 	TrimArmy(kPlayer);
-	DoBully(kPlayer);
+	if(GC.getGame().getGameTurn() % 10 == 9)
+		LogMinors(kPlayer);
+	if(IsSlotOption("GAMEOPTION_HUMANIZED_CS_PROTECT", kPlayer.GetID()))
+		ProtectMinors(kPlayer);
+	else
+		DoBully(kPlayer);
 	const ImprovementTypes eAcademyImp = (ImprovementTypes)GC.getInfoTypeForString("IMPROVEMENT_ACADEMY", true);
 	CvCity* pAcademyCity = kPlayer.getCapitalCity();
 	if(pAcademyCity && eAcademyImp != NO_IMPROVEMENT)

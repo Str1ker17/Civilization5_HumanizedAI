@@ -12580,6 +12580,8 @@ void CvDiplomacyAI::DoContactMinorCivs()
 
 void CvDiplomacyAI::DoUpdateMinorCivProtection(PlayerTypes eMinor, MinorCivApproachTypes eApproach)
 {
+	if(HumanizedEconomy::IsActive(*GetPlayer()) && HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_CS_PROTECT", GetPlayer()->GetID()))
+		return;
 	// Only change protection if this player is not human controlled!
 	if(!GetPlayer()->isHuman())
 	{
