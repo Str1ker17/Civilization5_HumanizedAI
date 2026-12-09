@@ -2487,7 +2487,7 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
       `).replace('#include <map_fragment>', `
         vec2 q = vWp.xz;
         vec4 c0 = txK(t_grass, q / 143.0, vec4(${GROUND_K3.grass.map(v => v.toFixed(2)).join(', ')})), c1 = txK(t_plains, q / 143.0, vec4(${GROUND_K3.plains.map(v => v.toFixed(2)).join(', ')})), c2 = txK(t_desert, q / 143.0, vec4(${GROUND_K3.desert.map(v => v.toFixed(2)).join(', ')})), c3 = txK(t_tundra, q / 143.0, vec4(${GROUND_K3.tundra.map(v => v.toFixed(2)).join(', ')}));
-        vec4 c4 = txK(t_snow, q / 143.0, vec4(${GROUND_K3.snow.map(v => v.toFixed(2)).join(', ')})), c5 = txK(t_marsh, q / 154.0, vec4(${GROUND_K3.marsh.map(v => v.toFixed(2)).join(', ')})), c6 = texture2D(t_shallow, q / 500.0), c7 = vec4(.309, .412, .46, .5);
+        vec4 c4 = txK(t_snow, q / 143.0, vec4(${GROUND_K3.snow.map(v => v.toFixed(2)).join(', ')})), c5 = txK(t_marsh, q / 154.0, vec4(${GROUND_K3.marsh.map(v => v.toFixed(2)).join(', ')})), c6 = mix(texture2D(t_shallow, q / 500.0), texture2D(t_beach, q / 143.0), smoothstep(wLevel - 5.0, wLevel - 1.0, vWp.y)), c7 = vec4(.309, .412, .46, .5);
         const vec3 LUM = vec3(.3, .59, .11);
         vec4 aA = vec4(c0.a, c1.a, c2.a, c3.a), aB = vec4(c4.a, c5.a, c6.a, c7.a);
         vec4 hA = vT0 + aA * .6 * min(vT0 * 20.0, 1.0);
@@ -2504,13 +2504,12 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
         float steep = 1.0 - smoothstep(.7, .93, nw.y);
         vec4 cr = texture2D(t_rock, vWp.zy / rockS) * an.x + texture2D(t_rock, vWp.xz / rockS) * an.y + texture2D(t_rock, vWp.xy / rockS) * an.z;
         cr.rgb *= ${ROCK_K3.toFixed(2)};
-        vec4 cp = texture2D(t_peak, q / 20.0), cb = texture2D(t_beach, q / 12.0);
+        vec4 cp = texture2D(t_peak, q / 20.0);
         float rl = dot(cr.rgb, LUM);
         float cliff = clamp((1.0 - smoothstep(.74, .9, nw.y)) * 1.4 + (rl - .5) * .9 - .2, 0.0, 1.0) * (1.0 - clamp(vT2.w, 0.0, 1.0));
         float wR = clamp(vT2.x * (1.3 + .4 * steep) + cliff * mix(1.0, ${HILL_ROCK3.toFixed(2)}, clamp(vT2.y - vT2.x, 0.0, 1.0)), 0.0, 1.0), wP = clamp(vMt * 1.6 - .6 + (texture2D(t_rock, vWp.xz / 95.0).a - .5) * 2.2 + (smoothstep(.3, .75, vWp.y / 90.0) - .5) * 1.4, 0.0, 1.0) * smoothstep(.45, .8, nw.y) * vT2.x * peakK;
         col = mix(col, cr.rgb, wR); bumpH = mix(bumpH, cr.a, wR);
         col = mix(col, cp.rgb * .9, wP); bumpH = mix(bumpH, cp.a, wP);
-        col = mix(col, cb.rgb * vec3(.7, .7, .8), (1.0 - vT2.x) * (1.0 - smoothstep(wLevel + .5, wLevel + 2.5, vWp.y)) * smoothstep(wLevel - 10.0, wLevel - 4.0, vWp.y) * .8);
         vec4 fov = texture2D(tFov, vWp.xz / 128.0);
         col = mix(col, fov.rgb, fov.a * clamp(vT2.z, 0.0, 1.0));
         col *= mix(1.0, ${FLOOR3.toFixed(2)}, clamp(vT2.z, 0.0, 1.0));
@@ -2543,7 +2542,7 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
   function waterMat3d() {
     const THREE = window.THREE, T = T3.man.terrain || {}, W = WATER3;
     gameU3d();
-    const lt = k => { const t = T[k] ? tex3d(T[k].file) : T3.blank; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
+    const lt = k => { const t = T[k] ? tex3d(T[k].file) : T3.blank; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.flipY = false; return t; };
     const ramp = new THREE.DataTexture(Uint8Array.from(atob(W.ramp), c => c.charCodeAt(0)), 256, 1);
     ramp.magFilter = ramp.minFilter = THREE.LinearFilter; ramp.needsUpdate = true;
     const m = new THREE.MeshPhongMaterial({ color: 0xffffff, transparent: true, depthWrite: false });
@@ -2607,6 +2606,81 @@ vec3 wX(vec2 a, vec2 b) { return vec3(2.0 * a.x * b.x, 2.0 * a.y * b.y, a.x * b.
       fogify3d(sh);
     };
     return m;
+  }
+  function foamGeo3d(pos, nx, nz) {
+    const THREE = window.THREE, K = q => Math.round(q[0] * 8) + ',' + Math.round(q[1] * 8), segs = [];
+    const hv = v => pos[v * 3 + 1] - WATER, px = v => [pos[v * 3], pos[v * 3 + 2]];
+    for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) {
+      const c = [j * nx + i, j * nx + i + 1, (j + 1) * nx + i + 1, (j + 1) * nx + i], e = [];
+      for (let k = 0; k < 4; k++) {
+        const a = c[k], b = c[(k + 1) % 4], ha = hv(a), hb = hv(b);
+        if ((ha > 0) === (hb > 0)) continue;
+        const t = ha / (ha - hb), pa = px(a), pb = px(b);
+        e.push([pa[0] + (pb[0] - pa[0]) * t, pa[1] + (pb[1] - pa[1]) * t]);
+      }
+      if (e.length === 2) segs.push(e); else if (e.length === 4) segs.push([e[0], e[1]], [e[2], e[3]]);
+    }
+    const ends = new Map(), used = new Uint8Array(segs.length), lines = [];
+    segs.forEach((sg, i) => sg.forEach(q => { const k = K(q); if (!ends.has(k)) ends.set(k, []); ends.get(k).push(i); }));
+    for (let i = 0; i < segs.length; i++) {
+      if (used[i]) continue;
+      used[i] = 1;
+      const line = segs[i].slice();
+      for (const back of [false, true]) for (;;) {
+        const tip = back ? line[0] : line[line.length - 1], nb = (ends.get(K(tip)) || []).find(t => !used[t]);
+        if (nb == null) break;
+        used[nb] = 1;
+        const q = K(segs[nb][0]) === K(tip) ? segs[nb][1] : segs[nb][0];
+        if (back) line.unshift(q); else line.push(q);
+      }
+      lines.push(line);
+    }
+    const P = [], U = [], F = [], I = [], S = 16, land = (X, Z) => { let d = 1e18, ok = false; near3d(X, Z, q => { const e = (X - q.X) * (X - q.X) + (Z - q.Z) * (Z - q.Z); if (e < d) { d = e; ok = q.show && !q.water; } }); return ok; };
+    for (const line of lines) {
+      const pts = [];
+      let acc = 0;
+      for (let m = 0; m < line.length; m++) {
+        if (m) acc += Math.hypot(line[m][0] - line[m - 1][0], line[m][1] - line[m - 1][1]);
+        if (!m || acc >= S) { pts.push(line[m]); acc = 0; }
+      }
+      const nrm = pts.map(q => {
+        const gx = height3d(q[0] + 2, q[1]) - height3d(q[0] - 2, q[1]), gz = height3d(q[0], q[1] + 2) - height3d(q[0], q[1] - 2), l = Math.hypot(gx, gz) || 1;
+        return [-gx / l, -gz / l];
+      });
+      const ok = pts.map((q, m) => land(q[0] - nrm[m][0] * 24, q[1] - nrm[m][1] * 24));
+      for (let a = 0; a + 2 < pts.length; a += 4) {
+        const b = Math.min(pts.length - 1, a + 8);
+        let good = true;
+        for (let m = a; m <= b; m++) good = good && ok[m];
+        if (!good) continue;
+        const r1 = rand3(pts[a][0], pts[a][1], 21), r2 = rand3(pts[a][1], pts[a][0], 22), t = 9 * r1;
+        const fade = Math.min(1, Math.max(0, (t - .05) * .253165)) * (1 - Math.min(1, Math.max(0, (t - 6.5) * .454545)));
+        const off = 2 * (10.24 - 7.68 * .111111 * t), cell = Math.floor(r2 * 16), cu = (cell % 8) * .125, cv = (cell >> 3) * .5, base = P.length / 3;
+        for (let m = a; m <= b; m++) {
+          const v = (m - a) / (b - a), [qx, qz] = pts[m], [ex, ez] = nrm[m];
+          for (const u of [0, 1]) {
+            const d = off + (u - .5) * 12;
+            P.push(qx + ex * d, WATER + 1, qz + ez * d); U.push(cu + u * .125, cv + v * .5); F.push(fade);
+          }
+          if (m > a) { const o = base + (m - a - 1) * 2; I.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); }
+        }
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3));
+    geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(U), 2));
+    geo.setAttribute('fade', new THREE.BufferAttribute(new Float32Array(F), 1));
+    geo.setIndex(I);
+    return geo;
+  }
+  function foamMat3d() {
+    const THREE = window.THREE, T = T3.man.terrain || {}, t = T.water_foam ? tex3d(T.water_foam.file) : T3.blank;
+    if (T.water_foam) t.flipY = false;
+    return new THREE.ShaderMaterial({
+      uniforms: { tFoam: { value: t } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      vertexShader: 'attribute float fade;\nvarying vec2 vUv;\nvarying float vF;\nvoid main() {\n  vUv = uv;\n  vF = fade;\n  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);\n}',
+      fragmentShader: 'uniform sampler2D tFoam;\nvarying vec2 vUv;\nvarying float vF;\nvoid main() {\n  vec3 c = texture2D(tFoam, vUv).rgb * vF * .0477758;\n  gl_FragColor = vec4(pow(c, vec3(1.0 / 2.2)), 1.0);\n}'
+    });
   }
   function clear3d(group) {
     for (const o of [...group.children]) { group.remove(o); if (o.isInstancedMesh) o.dispose(); }
@@ -2723,7 +2797,7 @@ vec3 wX(vec2 a, vec2 b) { return vec3(2.0 * a.x * b.x, 2.0 * a.y * b.y, a.x * b.
     wgeo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(wuv), 2));
     wgeo.setAttribute('depth', new THREE.BufferAttribute(new Float32Array(wd), 1));
     wgeo.setIndex(new THREE.BufferAttribute(new Uint32Array(wi), 1));
-    box.geo = geo; box.wgeo = wgeo;
+    box.geo = geo; box.wgeo = wgeo; box.fgeo = foamGeo3d(pos, nx, nz);
   }
   function* world3d(seen) {
     const THREE = window.THREE;
@@ -2762,10 +2836,13 @@ vec3 wX(vec2 a, vec2 b) { return vec3(2.0 * a.x * b.x, 2.0 * a.y * b.y, a.x * b.
       T3.ground.receiveShadow = true;
       T3.water = new THREE.Mesh(gw.wgeo, waterMat3d());
       T3.water.renderOrder = 2;
-      T3.scene.add(T3.ground, T3.water);
+      T3.foam = new THREE.Mesh(gw.fgeo, foamMat3d());
+      T3.foam.renderOrder = 3;
+      T3.scene.add(T3.ground, T3.water, T3.foam);
     } else {
       T3.ground.geometry = gw.geo;
       T3.water.geometry = gw.wgeo;
+      T3.foam.geometry = gw.fgeo;
     }
     const trees = gw.trees || [], cities = [], F = T3.man.forests || {}, FC = F[T3.cont] || F.euro || {};
     const wood = new Map();
