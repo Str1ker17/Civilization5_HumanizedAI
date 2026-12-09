@@ -9,7 +9,7 @@ from extract import puzzles
 
 RUNS = os.environ.get('RUNS', os.path.join(ROOT, 'runs'))
 CATS = ['стоял на месте', 'вне тактики', 'разведка (сухопутная)', 'разведка (морская)', 'отход', 'атака: ближний бой', 'атака: выстрел', 'атака: последний удар', 'расстановка', 'марш к цели']
-NAMES = ['killed in combat', 'attacks by units with HP<=50', 'those attackers killed the same turn', 'melee/ram city hits, no fall that turn or next', 'HP lost in those hits',
+NAMES = ['enemy units we killed', 'killed in combat', 'attacks by units with HP<=50', 'those attackers killed the same turn', 'melee/ram city hits, no fall that turn or next', 'HP lost in those hits',
          'killed by unseen ranged unit inside a city'] + ['loss: ' + c for c in CATS]
 
 
@@ -17,6 +17,7 @@ def one(run):
     attacks = []
     deaths = {}
     killed = 0
+    ours = 0
     falls = {}
     cityhits = []
     kills = []
@@ -24,6 +25,8 @@ def one(run):
         if kind != 12:
             continue
         c = dict(zip(journal.COMBAT_FIELDS, ints))
+        if c['attacker'] == 1 and c['defender'] != 1 and c['defender_unit'] >= 0 and c['defender_final'] >= c['defender_max']:
+            ours += 1
         if c['attacker'] == 1 and c['attacker_unit'] >= 0:
             attacks.append((c['turn'], c['attacker_id'], c['attacker_max'] - c['attacker_damage']))
             if c['attacker_final'] >= c['attacker_max']:
@@ -62,7 +65,7 @@ def one(run):
             if k and (k['x'], k['y']) in cities and not k['seen'] and k.get('ranged'):
                 hidden += 1
     cats = collections.Counter(r['cat'] for r in lossrecords.game(run) if r.get('kturn', 1))
-    return [killed, len(w), wdied, len(wasted), sum(h[2] for h in wasted), hidden] + [cats[c] for c in CATS]
+    return [ours, killed, len(w), wdied, len(wasted), sum(h[2] for h in wasted), hidden] + [cats[c] for c in CATS]
 
 
 def stat(rb, ra, i):
