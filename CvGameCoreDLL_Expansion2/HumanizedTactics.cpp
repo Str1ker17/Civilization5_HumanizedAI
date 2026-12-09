@@ -5,6 +5,7 @@
 #include "CvUnitMovement.h"
 #include "CvMinorCivAI.h"
 #include "HumanizedEconomy.h"
+#include "HumanizedExplore.h"
 #include "HumanizedJournal.h"
 #include "HumanizedPlan.h"
 #include "HumanizedWar.h"
@@ -129,6 +130,7 @@ struct Battlefield
 	std::vector<bool> aFallSoon;
 	std::vector<const CvPlot*> aFalling;
 	std::vector<const CvPlot*> aEnemyFalling;
+	std::vector<const CvPlot*> aEnemyFallSoon;
 	int iRisk;
 	bool bAssault;
 	bool bNoTrade;
@@ -163,6 +165,11 @@ struct Battlefield
 	bool bTwoTurnCity;
 	bool bAllCityStrikes;
 	bool bExitBudget;
+	bool bWoundedHold;
+	bool bWoundedHeal;
+	bool bAssaultTiming;
+	bool bDoomedFlee;
+	bool bGeneralFirst;
 	std::vector<CvCity*> aGarrison;
 	int iGarrisonStrength;
 	int iGarrisonRange;
@@ -600,6 +607,11 @@ void Collect(CvPlayerAI& kPlayer, Battlefield& kField)
 	kField.bTwoTurnCity = HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_TWO_TURN_CITY", kPlayer.GetID());
 	kField.bAllCityStrikes = HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_ALL_CITY_STRIKES", kPlayer.GetID());
 	kField.bExitBudget = HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_EXIT_BUDGET", kPlayer.GetID());
+	kField.bWoundedHold = HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_WOUNDED_HOLD", kPlayer.GetID());
+	kField.bWoundedHeal = HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_WOUNDED_HEAL", kPlayer.GetID());
+	kField.bAssaultTiming = HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_ASSAULT_TIMING", kPlayer.GetID());
+	kField.bDoomedFlee = HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_DOOMED_FLEE", kPlayer.GetID());
+	kField.bGeneralFirst = HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_GENERAL_FIRST", kPlayer.GetID());
 	const TeamTypes eTeam = kPlayer.getTeam();
 	for(int iPlayer = 0; iPlayer < MAX_PLAYERS; iPlayer++)
 	{
@@ -697,6 +709,13 @@ void Collect(CvPlayerAI& kPlayer, Battlefield& kField)
 		const CvCity* pCity = kField.aEnemyCities[i];
 		if(HumanizedWar::FallTurns(kPlayer, pCity, HumanizedWar::CityZone(pCity, eTeam) + 2) <= 1)
 			kField.aEnemyFalling.push_back(pCity->plot());
+	}
+	kField.aEnemyFallSoon.clear();
+	for(size_t i = 0; i < kField.aEnemyCities.size() && kField.bAssaultTiming; i++)
+	{
+		const CvCity* pCity = kField.aEnemyCities[i];
+		if(HumanizedWar::AccessFallTurns(kPlayer, pCity, HumanizedWar::CityZone(pCity, eTeam) + 2) <= SOON_FALL_TURNS)
+			kField.aEnemyFallSoon.push_back(pCity->plot());
 	}
 	Count(kField);
 }
@@ -1428,6 +1447,7 @@ CvUnit* ShotBlocker(const CvUnit* pShooter, const Target& kTarget, const std::ve
 }
 
 bool MeleeBehind(const CvPlayer& kPlayer, const CvPlot* pWall, const CvUnit* pExcept);
+bool Healing(const Battlefield& kField, const CvUnit* pUnit);
 
 int MinorTargetPercent(const Battlefield& kField, const CvUnit* pUnit, const Target& kTarget)
 {
@@ -1450,6 +1470,9 @@ void UnitAttacks(CvUnit* pUnit, const std::vector<Spot>& aSpots, const Battlefie
 	const bool bSole = SoleDefender(kField, pUnit);
 	const int iFlee = BestExposure(kField, pUnit, aSpots);
 	const int iBase = iHP * 100 < pUnit->GetMaxHitPoints() * FIGHT_PERCENT ? iFlee : Exposure(kField, pUnit, pUnit->plot(), iHP, NULL);
+	const bool bLow = iHP * 100 < pUnit->GetMaxHitPoints() * FIGHT_PERCENT;
+	const bool bHoldLow = kField.bWoundedHold && bLow;
+	const bool bHealLow = kField.bWoundedHeal && bLow && Healing(kField, pUnit) && pUnit->healRate(pUnit->plot()) > GC.getENEMY_HEAL_RATE();
 	int iSafest = -1;
 	std::map<const CvPlot*, int> aiDeathAt;
 	if(pUnit->IsCanAttackRanged())
@@ -1509,6 +1532,8 @@ void UnitAttacks(CvUnit* pUnit, const std::vector<Spot>& aSpots, const Battlefie
 				const int iAfter = pUnit->canMoveAfterAttacking() ? iFlee : Exposure(kField, pUnit, kSpot.pPlot, iHP, KilledBy(kTarget, bKill));
 				int iEndDeath = 0;
 				const int iDoom = pUnit->canMoveAfterAttacking() ? 0 : DeathCost(kField, pUnit, aSpots, kSpot.pPlot, iHP, iSafest, aiDeathAt, &iEndDeath);
+				if(!bKill && kTarget.pPlot != kPlan.pCity && (bHealLow || (bHoldLow && !pUnit->canMoveAfterAttacking() && iEndDeath > iSafest)))
+					continue;
 				Action kAction = {ACT_RANGED, pUnit->GetID(), NULL, kSpot.pPlot, kTarget.pPlot, iDealt, 0, iValue - (iAfter - iBase) - iDoom + (kTarget.pPlot == kPlan.pCity ? PLAN_SHOT_VALUE : 0), 0, iEndDeath};
 				Consider(kBest, kAction);
 			}
@@ -1567,6 +1592,8 @@ void UnitAttacks(CvUnit* pUnit, const std::vector<Spot>& aSpots, const Battlefie
 			}
 			if(kTarget.bSiege && !kField.bAssault && iDealt < TargetLeft(kTarget))
 				continue;
+			if(kField.bAssaultTiming && kTarget.pCity && iDealt < TargetLeft(kTarget) && kTarget.pPlot != kPlan.pCity && !Killable(kTarget) && std::find(kField.aEnemyFallSoon.begin(), kField.aEnemyFallSoon.end(), kTarget.pPlot) == kField.aEnemyFallSoon.end())
+				continue;
 			bool bKill = false;
 			int iValue = DamageValue(kTarget, iDealt, true, bKill, pUnit);
 			iValue -= iOurValue * iTaken / pUnit->GetMaxHitPoints();
@@ -1579,6 +1606,8 @@ void UnitAttacks(CvUnit* pUnit, const std::vector<Spot>& aSpots, const Battlefie
 			int iEndDeath = 0;
 			if(!(bKill && kTarget.pCity))
 				iValue -= DeathCost(kField, pUnit, aSpots, pEnd, iHPLeft, iSafest, aiDeathAt, &iEndDeath);
+			if(!bKill && kTarget.pPlot != kPlan.pCity && (bHealLow || (bHoldLow && iEndDeath > iSafest)))
+				continue;
 			if(kTarget.pUnit && kTarget.pCity == NULL && kTarget.pPlot->getNumUnits() <= 1)
 			{
 				const int iLeft = TargetLeft(kTarget);
@@ -2680,9 +2709,50 @@ const CvPlot* FrontPlot(const CvPlayer& kPlayer)
 	return pBest;
 }
 
+int FogAround(const CvPlot* pPlot, TeamTypes eTeam)
+{
+	int iCount = 0;
+	for(int iDir = 0; iDir < NUM_DIRECTION_TYPES; iDir++)
+	{
+		const CvPlot* pAdj = plotDirection(pPlot->getX(), pPlot->getY(), (DirectionTypes)iDir);
+		if(pAdj && !pAdj->isWater() && !pAdj->isImpassable() && !pAdj->isVisible(eTeam))
+			iCount++;
+	}
+	return iCount;
+}
+
+void RallySpot(CvPlayerAI& kPlayer, ReachCache& kCache, CvUnit* pUnit, const CvPlot* pGoal)
+{
+	if(pUnit->getDomainType() != DOMAIN_LAND || !pUnit->canMove())
+		return;
+	const TeamTypes eTeam = kPlayer.getTeam();
+	const std::vector<Spot>& aSpots = kCache.Get(pUnit);
+	const CvPlot* pBest = pUnit->plot();
+	int iBestFog = FogAround(pBest, eTeam);
+	int iBestDefense = pBest->defenseModifier(eTeam, false);
+	const int iHere = iBestFog;
+	for(size_t i = 1; i < aSpots.size() && iHere > 0; i++)
+	{
+		const CvPlot* pPlot = aSpots[i].pPlot;
+		if(pPlot->isCity() || Distance(pPlot, pGoal) > MARCH_STOP)
+			continue;
+		const int iFog = FogAround(pPlot, eTeam);
+		const int iDefense = pPlot->defenseModifier(eTeam, false);
+		if(iFog < iBestFog || (iFog == iBestFog && iDefense > iBestDefense))
+		{
+			pBest = pPlot;
+			iBestFog = iFog;
+			iBestDefense = iDefense;
+		}
+	}
+	if(pBest != pUnit->plot())
+		MoveTo(kPlayer, kCache, pUnit, pBest, "rally spot", iHere - iBestFog);
+}
+
 void March(CvPlayerAI& kPlayer, ReachCache& kCache)
 {
 	const bool bChain = HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_CHAIN", kPlayer.GetID());
+	const bool bRallySafe = HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_RALLY_SAFE", kPlayer.GetID());
 	const CvPlot* pFront = HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_REGROUP_PULL", kPlayer.GetID()) ? FrontPlot(kPlayer) : NULL;
 	const TeamTypes eTeam = kPlayer.getTeam();
 	std::vector<Spot> aSpots;
@@ -2699,7 +2769,10 @@ void March(CvPlayerAI& kPlayer, ReachCache& kCache)
 			continue;
 		if(SoleDefender(pUnit) || Distance(pUnit->plot(), pGoal) <= MARCH_STOP)
 		{
-			Finish(pUnit);
+			if(bRallySafe && !SoleDefender(pUnit) && !HumanizedWar::IsCampaignTarget(kPlayer, pGoal))
+				RallySpot(kPlayer, kCache, pUnit, pGoal);
+			if(!pUnit->isDelayedDeath())
+				Finish(pUnit);
 			continue;
 		}
 		const CvPlot* pStep = NULL;
@@ -3562,6 +3635,17 @@ void Snapshot(CvPlayerAI& kPlayer, const Battlefield& kField, const std::vector<
 	HumanizedJournal::AiLog(kPlayer.GetID(), strEntry.c_str());
 }
 
+bool HasOwnRangedUnit(const CvPlot* pPlot, PlayerTypes ePlayer)
+{
+	for(int i = 0; i < pPlot->getNumUnits(); i++)
+	{
+		const CvUnit* pUnit = pPlot->getUnitByIndex(i);
+		if(pUnit && pUnit->getOwner() == ePlayer && !pUnit->isDelayedDeath() && pUnit->IsCanAttackRanged() && pUnit->IsCombatUnit())
+			return true;
+	}
+	return false;
+}
+
 bool GeneralSafe(const CvPlayer& kPlayer, const Battlefield& kField, const CvUnit* pGeneral, const CvPlot* pPlot, bool bStack)
 {
 	if(IsFalling(kField, pPlot))
@@ -3604,7 +3688,7 @@ void PlaceGenerals(CvPlayerAI& kPlayer, ReachCache& kCache, const Battlefield& k
 		for(size_t i = 0; i < aSpots.size(); i++)
 		{
 			const CvPlot* pPlot = aSpots[i].pPlot;
-			if(!GeneralSafe(kPlayer, kField, pGeneral, pPlot, bFinal))
+			if(!GeneralSafe(kPlayer, kField, pGeneral, pPlot, bFinal) && !(kField.bGeneralFirst && !bFinal && !IsFalling(kField, pPlot) && HasOwnRangedUnit(pPlot, kPlayer.GetID())))
 				continue;
 			const int iScore = GENERAL_COVER_VALUE * GeneralCover(kField, pGeneral, pPlot) + (HasOwnCombatUnit(pPlot, kPlayer.GetID(), pGeneral) ? GENERAL_STACK_VALUE : 0) + (pPlot == pGeneral->plot() ? 1 : 0);
 			if(iScore > iBestScore)
@@ -4144,7 +4228,7 @@ void Position(CvPlayerAI& kPlayer, ReachCache& kCache, Battlefield& kField)
 				continue;
 			}
 			aSpots = kCache.Get(pUnit);
-			if(iPass == 0 || (bMeleePass && LoneCapturerHeals(kPlayer, kField, pUnit)))
+			if(iPass == 0 || (bMeleePass && LoneCapturerHeals(kPlayer, kField, pUnit)) || (kField.bDoomedFlee && StayDeath(kField, pUnit, aSpots) >= 100))
 				Retreat(kPlayer, kCache, pUnit, aSpots, kField);
 			else if(bMeleePass)
 				PlaceMelee(kPlayer, kCache, pUnit, aSpots, kField);
@@ -4259,6 +4343,7 @@ void ScoutSafety(CvPlayerAI& kPlayer, ReachCache& kCache, const Battlefield& kFi
 
 bool HumanizedTactics::Update(CvPlayerAI& kPlayer)
 {
+	HumanizedExplore::TurnStart(kPlayer);
 	s_abFogPath[kPlayer.GetID()] = HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_FOG_PATH", kPlayer.GetID());
 	s_abLandStep[kPlayer.GetID()] = HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_LAND_STEP", kPlayer.GetID());
 	Battlefield kField;
@@ -4361,5 +4446,6 @@ bool HumanizedTactics::Update(CvPlayerAI& kPlayer)
 	CampHunt(kPlayer, kCache);
 	if(kField.bScoutSafe)
 		ScoutSafety(kPlayer, kCache, kField);
+	HumanizedExplore::Update(kPlayer);
 	return kPlayer.hasBusyUnitOrCity();
 }
