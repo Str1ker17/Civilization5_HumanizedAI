@@ -170,6 +170,7 @@ struct Battlefield
 	bool bAssaultTiming;
 	bool bDoomedFlee;
 	bool bGeneralFirst;
+	bool bFieldExit;
 	std::vector<CvCity*> aGarrison;
 	int iGarrisonStrength;
 	int iGarrisonRange;
@@ -612,6 +613,7 @@ void Collect(CvPlayerAI& kPlayer, Battlefield& kField)
 	kField.bAssaultTiming = HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_ASSAULT_TIMING", kPlayer.GetID());
 	kField.bDoomedFlee = HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_DOOMED_FLEE", kPlayer.GetID());
 	kField.bGeneralFirst = HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_GENERAL_FIRST", kPlayer.GetID());
+	kField.bFieldExit = HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_FIELD_EXIT", kPlayer.GetID());
 	const TeamTypes eTeam = kPlayer.getTeam();
 	for(int iPlayer = 0; iPlayer < MAX_PLAYERS; iPlayer++)
 	{
@@ -2185,7 +2187,17 @@ bool InCityFire(const Battlefield& kField, const CvUnit* pUnit, const CvPlot* pP
 	return false;
 }
 
-bool CanLeaveCityFire(const Battlefield& kField, const CvUnit* pUnit, const CvPlot* pFrom)
+bool InEnemyReach(const Battlefield& kField, const CvPlot* pPlot)
+{
+	for(size_t i = 0; i < kField.aEnemies.size(); i++)
+	{
+		if(!kField.aEnemies[i]->isDelayedDeath() && Strikes(kField.aEnemies[i], pPlot))
+			return true;
+	}
+	return false;
+}
+
+bool CanLeaveCityFire(const Battlefield& kField, const CvUnit* pUnit, const CvPlot* pFrom, bool bField = false)
 {
 	const int iBase = pUnit->baseMoves();
 	const int iFull = iBase * GC.getMOVE_DENOMINATOR();
@@ -2211,7 +2223,7 @@ bool CanLeaveCityFire(const Battlefield& kField, const CvUnit* pUnit, const CvPl
 			const CvPlot* pTo = plotDirection(pAt->getX(), pAt->getY(), (DirectionTypes)iDir);
 			if(pTo == NULL || pTo->isWater() != bSea || pTo->isImpassable() || !pUnit->canEnterTerrain(*pTo) || pTo->isVisibleEnemyUnit(pUnit->getOwner()) || (pTo->isCity() && !pTo->isFriendlyCity(*pUnit, false)))
 				continue;
-			if(!InCityFire(kField, pUnit, pTo))
+			if(!InCityFire(kField, pUnit, pTo) && !(bField && InEnemyReach(kField, pTo)))
 				return true;
 			const bool bStop = CvUnitMovement::ConsumesAllMoves(pUnit, pAt, pTo) || CvUnitMovement::IsSlowedByZOC(pUnit, pAt, pTo);
 			const int iNext = bStop ? 0 : std::max(0, iLeft - CvUnitMovement::MovementCost(pUnit, pAt, pTo, iBase, iFull, iLeft));
@@ -2253,6 +2265,8 @@ bool Survives(const Battlefield& kField, const CvUnit* pUnit, const CvPlot* pPlo
 		if(iNext > 0 && iIncoming + iNext >= pUnit->GetCurrHitPoints() && !CanLeaveCityFire(kField, pUnit, pPlot))
 			return false;
 	}
+	if(kField.bFieldExit && iIncoming > 0 && iIncoming < pUnit->GetCurrHitPoints() && iIncoming * 2 >= pUnit->GetCurrHitPoints() && !pPlot->isFriendlyCity(*pUnit, false) && !CanLeaveCityFire(kField, pUnit, pPlot, true))
+		return false;
 	return iIncoming < pUnit->GetCurrHitPoints();
 }
 
