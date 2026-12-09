@@ -415,7 +415,8 @@ def export_pieces(size=64):
                 if top < 1000:
                     continue
                 q = lambda a, k: np.asarray(Image.fromarray(a.astype(np.float32), 'F').resize((size, size), Image.BILINEAR)) / k
-                hq = np.clip(np.round(q(rel, top) * 255), 0, 255).astype(np.uint8)
+                hsz = 128 if kind == 'mtn' and H.shape[0] >= 128 else size
+                hq = np.clip(np.round(np.asarray(Image.fromarray(rel.astype(np.float32), 'F').resize((hsz, hsz), Image.BILINEAR)) / top * 255), 0, 255).astype(np.uint8)
                 bq = np.clip(np.round(q(HB, 1)), 0, 255).astype(np.uint8)
                 tq = np.clip(np.round(q(TB, 1)), 0, 255).astype(np.uint8)
                 out.setdefault(key, {}).setdefault(kind + ':' + typ, []).append({'name': base, 'n': size, 'top': round(top), 'h': base64.b64encode(hq.tobytes()).decode(), 'hb': base64.b64encode(bq.tobytes()).decode(), 'tb': base64.b64encode(tq.tobytes()).decode()})
@@ -472,6 +473,86 @@ def export_clouds(packs, bundle):
     return out
 
 
+CUBES = {'cube': {'euro': 'sunlight_europe_terrain.dds', 'asia': 'sunlight_asia_terrain.dds', 'afri': 'sunlight_africa_terrain.dds', 'amer': 'sunlight_america_terrain.dds'},
+         'cubeobj': {'euro': 'europe_cubelight.dds', 'asia': 'asia_cubelight.dds', 'afri': 'africa_cubelight.dds', 'amer': 'americas_cubelight.dds'}}
+LUTS = {'lut_fow': 'TerrainFOW_Generic_ColorKey.tga', 'lut_shadow': 'TerrainShadow_Generic_ColorKey.tga'}
+
+
+def dxt1(buf, w, h):
+    bw, bh = w // 4, h // 4
+    b = np.frombuffer(buf[:bw * bh * 8], np.uint8).reshape(bh, bw, 8)
+    c0 = b[..., 0].astype(np.uint32) | b[..., 1].astype(np.uint32) << 8
+    c1 = b[..., 2].astype(np.uint32) | b[..., 3].astype(np.uint32) << 8
+
+    def rgb(c):
+        return np.stack([(c >> 11 & 31) * 255.0 / 31, (c >> 5 & 63) * 255.0 / 63, (c & 31) * 255.0 / 31], -1)
+    a, z = rgb(c0), rgb(c1)
+    gt = (c0 > c1)[..., None]
+    pal = np.stack([a, z, np.where(gt, (2 * a + z) / 3, (a + z) / 2), np.where(gt, (a + 2 * z) / 3, 0)], 2)
+    bits = b[..., 4].astype(np.uint32) | b[..., 5].astype(np.uint32) << 8 | b[..., 6].astype(np.uint32) << 16 | b[..., 7].astype(np.uint32) << 24
+    out = np.zeros((bh, 4, bw, 4, 3))
+    for y in range(4):
+        for x in range(4):
+            k = bits >> (2 * (4 * y + x)) & 3
+            out[:, y, :, x] = np.take_along_axis(pal, k[..., None, None].repeat(3, -1), 2)[:, :, 0]
+    return out.reshape(h, w, 3)
+
+
+def export_cubes(packs, bundle, res):
+    for kind, cont, name in [(k, c, n) for k, m in CUBES.items() for c, n in m.items()]:
+        data = packs.get(name)
+        if data is None or data[84:88] != b'DXT1':
+            continue
+        h, w = struct.unpack_from('<II', data, 12)
+        mips = max(1, struct.unpack_from('<I', data, 28)[0])
+        face = sum(max(1, (w >> m) // 4) * max(1, (h >> m) // 4) * 8 for m in range(mips))
+        faces = [dxt1(data[128 + f * face:], w, h) for f in range(6)]
+        im = Image.fromarray(np.clip(np.round(np.concatenate(faces, 1)), 0, 255).astype(np.uint8), 'RGB')
+        bio = io.BytesIO()
+        im.save(bio, 'PNG', optimize=True)
+        res[cont + '_' + kind] = bundle.add_raw('terrain_%s_%s' % (cont, kind), bio.getvalue(), 'image/png', im.width, im.height, 'terrain-' + cont)
+
+
+def export_luts(bundle, res):
+    for k, name in LUTS.items():
+        path = os.path.join(GAME, 'Assets', 'colorkeys', name)
+        if not os.path.exists(path):
+            continue
+        lut = np.asarray(Image.open(path).convert('RGB')).reshape(-1, 3)[:32768].reshape(32, 32, 32, 3)
+        img = np.zeros((32, 1024, 3), np.uint8)
+        for z in range(32):
+            img[:, z * 32:(z + 1) * 32] = lut[z]
+        bio = io.BytesIO()
+        Image.fromarray(img, 'RGB').save(bio, 'PNG', optimize=True)
+        res[k] = bundle.add_raw('terrain_' + k, bio.getvalue(), 'image/png', 1024, 32, 'terrain-common')
+
+
+GAME_CONTS = ['euro', 'asia', 'afri', 'amer']
+
+
+def export_game_atlas(packs, bundle, res):
+    img = np.zeros((64 + 256 * len(GAME_CONTS), 1024, 3), np.uint8)
+    for row, name in ((0, LUTS['lut_fow']), (32, LUTS['lut_shadow'])):
+        path = os.path.join(GAME, 'Assets', 'colorkeys', name)
+        if not os.path.exists(path):
+            return
+        lut = np.asarray(Image.open(path).convert('RGB')).reshape(-1, 3)[:32768].reshape(32, 32, 32, 3)
+        for z in range(32):
+            img[row:row + 32, z * 32:(z + 1) * 32] = lut[z]
+    for k, (kind, cont) in enumerate([(kd, c) for kd in ('cube', 'cubeobj') for c in GAME_CONTS]):
+        data = packs.get(CUBES[kind][cont])
+        if data is None or data[84:88] != b'DXT1':
+            return
+        h, w = struct.unpack_from('<II', data, 12)
+        mips = max(1, struct.unpack_from('<I', data, 28)[0])
+        face = sum(max(1, (w >> m) // 4) * max(1, (h >> m) // 4) * 8 for m in range(mips))
+        faces = np.concatenate([dxt1(data[128 + f * face:], w, h) for f in range(6)], 1)
+        img[64 + 128 * k:64 + 128 * (k + 1), :6 * w] = np.clip(np.round(faces), 0, 255).astype(np.uint8)
+    bio = io.BytesIO()
+    Image.fromarray(img, 'RGB').save(bio, 'PNG', optimize=True)
+    res['game'] = bundle.add_raw('terrain_game', bio.getvalue(), 'image/png', 1024, img.shape[0], 'terrain-common')
+
+
 def export_terrain(packs, bundle):
     res = {}
     for k, name in TERRAIN.items():
@@ -494,6 +575,9 @@ def export_terrain(packs, bundle):
         bio = io.BytesIO()
         im.save(bio, 'PNG', optimize=True)
         res['waternrm'] = bundle.add_raw('terrain_waternrm', bio.getvalue(), 'image/png', im.width, im.height, 'terrain-common')
+    export_cubes(packs, bundle, res)
+    export_luts(bundle, res)
+    export_game_atlas(packs, bundle, res)
     return res
 
 
