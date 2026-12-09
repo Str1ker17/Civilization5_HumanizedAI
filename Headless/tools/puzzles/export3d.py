@@ -23,7 +23,7 @@ class Packs:
                 continue
             for n, s, o in items:
                 self.index.setdefault(os.path.basename(n).lower(), (f, s, o))
-        for f in sorted(glob.glob(os.path.join(GAME, 'Assets', 'DLC', 'Shared', 'Terrain', '**', '*.*'), recursive=True)):
+        for f in sorted(glob.glob(os.path.join(GAME, 'Assets', 'DLC', 'Shared', '**', '*.*'), recursive=True)):
             self.index.setdefault(os.path.basename(f).lower(), (f, None, 0))
 
     def get(self, name):
@@ -627,7 +627,7 @@ def landmark_entry(packs, bundle, cand, generic, group, bare=False):
             fx = fxs(packs, os.path.basename(r['FXSXML'].replace('\\', '/')))
             if not fx or not fx['mesh'] or packs.get(fx['mesh']) is None:
                 continue
-            name = 'i_' + os.path.splitext(os.path.basename(r['FXSXML']))[0].lower() + ('' if key == 'built' else '#p') + ('#r' if bare else '')
+            name = 'i_' + os.path.splitext(os.path.basename(r['FXSXML'].replace('\\', '/')))[0].lower() + ('' if key == 'built' else '#p') + ('#r' if bare else '')
             if name in entry[key]:
                 continue
             if name not in bundle.models:
