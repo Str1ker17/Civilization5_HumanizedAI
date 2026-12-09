@@ -16,7 +16,7 @@ GAMEDIR=${GAMEDIR:-}
 if [ -n "$SLOT" ] && [ -z "$GAMEDIR" ] && [ -d "$HOME/snap/steam/common/civ5-par/$SLOT/game" ]; then
 	GAMEDIR=$HOME/snap/steam/common/civ5-par/$SLOT/game
 fi
-LAUNCHER=$HOME/snap/steam/common/civ5-rd/launch-old.sh
+LAUNCHER=$HOME/snap/steam/common/civ5-rd/launch.sh
 MYGAMES="$PFX/drive_c/users/steamuser/Documents/My Games/Sid Meier's Civilization 5"
 CONFIG=$MYGAMES/config.ini
 GFX=$MYGAMES/GraphicsSettingsDX9.ini
@@ -293,7 +293,7 @@ launch() {
 			set -- "$@" "$kv"
 		done
 		echo "launch $(date '+%F %T')" >> "$OUT/game.out"
-		setsid snap run --shell steam -c "\"\$HOME/civ5-rd/launch-old.sh\" \"\$@\"; echo \"game exit \$?\"" sh "$@" >> "$OUT/game.out" 2>&1 < /dev/null &
+		setsid snap run --shell steam -c "\"\$HOME/civ5-rd/launch.sh\" \"\$@\"; echo \"game exit \$?\"" sh "$@" >> "$OUT/game.out" 2>&1 < /dev/null &
 		game_pid=$!
 		idle_game
 	else

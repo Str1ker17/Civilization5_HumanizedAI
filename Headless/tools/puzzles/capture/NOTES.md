@@ -17,3 +17,9 @@ Goal: get the real draw calls, shaders, constant buffers and textures of one gam
 - Windows RenderDoc (D3D11 hooks) over DXVK: deadlock at the loading screen.
 - apitrace win32 wrappers (dxgitrace.dll, dxgi.dll, d3d11.dll in the game dir) over DXVK: crash inside DXVK d3d11.
 - With `PROTON_USE_WINED3D=1` the DX11 exe reaches the main menu; Proton then forces builtin d3d11/dxgi, so the apitrace wrappers need `WINEDLLOVERRIDES=d3d11,dxgi=n,b`.
+
+## What works: apitrace over wined3d
+- `ap-shot.sh SAVE X,Y OUT.png`: copies the apitrace win32 wrappers (dxgitrace.dll, dxgi.dll, d3d11.dll) into the slot game dir, runs the game with `PROTON_USE_WINED3D=1 WINEDLLOVERRIDES=d3d11,dxgi=n,b` and `TRACE_FILE`, loads the save, removes the wrappers at the end. The trace grows about 100 MB a minute in the menu (snappy).
+- wined3d gives the game feature level 11 (ps_5_0, hull and domain shaders present). The game records its frames on deferred contexts (FinishCommandList, ExecuteCommandList).
+- `apiframe.py TRACE OUTDIR`: reads `apitrace dump` of the Linux build, follows the state of every context and command list, takes the last presented frame with draws and writes `frame.txt` (one line per draw: shaders as offsets of their DXBC in CivilizationV_DX11.exe, render target, constant buffer writes), `frame.json`, `cb/<call>.txt` (constant buffers as float4 rows) and the blobs. `TEX=1` also writes the bound 2D textures as PNG (BC1-3, RGBA8, R8) into `tex/`, with the view format (UNORM or UNORM_SRGB) in `frame.txt`.
+- Textures drawn by the game itself (render targets) have no data in the trace; `d3dretrace.exe` from the same win32 build can replay it under wine (`-D CALL` state dump, `-S` snapshots).
