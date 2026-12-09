@@ -434,6 +434,16 @@ void LeaveMinor(const CvPlayer& kPlayer, CvUnit* pUnit, const HumanizedTactics::
 	Finish(pUnit);
 }
 
+bool LandScouts(const CvPlayer& kPlayer)
+{
+	return HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_EXPLORE", kPlayer.GetID()) || HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_LAND_SCOUTS", kPlayer.GetID());
+}
+
+bool SeaScouts(const CvPlayer& kPlayer)
+{
+	return HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_EXPLORE", kPlayer.GetID()) || HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_SEA_SCOUTS", kPlayer.GetID());
+}
+
 void LogTrespass(const CvPlayer& kPlayer)
 {
 	int iLand = 0;
@@ -468,23 +478,24 @@ void HumanizedExplore::TurnStart(const CvPlayerAI& kPlayer)
 	if(s_aiTurn[kPlayer.GetID()] == iTurn)
 		return;
 	s_aiTurn[kPlayer.GetID()] = iTurn;
-	if(HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_EXPLORE", kPlayer.GetID()) || HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_NAVY_HOME", kPlayer.GetID()) || HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_CS_LEAVE", kPlayer.GetID()))
+	if(LandScouts(kPlayer) || SeaScouts(kPlayer) || HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_NAVY_HOME", kPlayer.GetID()) || HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_CS_LEAVE", kPlayer.GetID()))
 		LogTrespass(kPlayer);
 }
 
 void HumanizedExplore::Update(CvPlayerAI& kPlayer, const HumanizedTactics::Danger& kDanger)
 {
-	const bool bExplore = HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_EXPLORE", kPlayer.GetID());
+	const bool bLand = LandScouts(kPlayer);
+	const bool bSea = SeaScouts(kPlayer);
 	const bool bNavy = HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_NAVY_HOME", kPlayer.GetID());
 	const bool bLeave = HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_CS_LEAVE", kPlayer.GetID());
-	if(!bExplore && !bNavy && !bLeave)
+	if(!bLand && !bSea && !bNavy && !bLeave)
 		return;
 	int iLoop = 0;
 	for(CvUnit* pUnit = kPlayer.firstUnit(&iLoop); pUnit != NULL; pUnit = kPlayer.nextUnit(&iLoop))
 	{
 		if(pUnit->TurnProcessed() || pUnit->isDelayedDeath() || !pUnit->canMove() || pUnit->IsBusy())
 			continue;
-		if(bExplore && Explorer(pUnit))
+		if(Explorer(pUnit) && (pUnit->getDomainType() == DOMAIN_SEA ? bSea : bLand))
 		{
 			if(ExploreUnit(kPlayer, pUnit, kDanger))
 				Finish(pUnit);
