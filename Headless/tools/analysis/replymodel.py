@@ -48,16 +48,23 @@ def allocate(units, types, melee_kill=True):
             used.add(s)
             dmg[u] += units[u]['strikers'][s]
         dead.add(u)
+    left = {u: hp[u] for u in units if u not in dead}
     shots = collections.defaultdict(list)
     for u, x in units.items():
         if u in dead:
             continue
         for s, h in x['strikers'].items():
             if s not in used and certain(s, types):
-                shots[s].append((h, -hp[u], u))
-    for s, opts in shots.items():
-        h, _, u = max(opts)
-        dmg[u] += h
+                shots[s].append((h, u))
+    for s in sorted(shots, key=lambda k: (-max(h for h, u in shots[k]), k)):
+        opts = [(left[u], -h, u) for h, u in shots[s] if u not in dead]
+        if not opts:
+            continue
+        _, nh, u = min(opts)
+        dmg[u] -= nh
+        left[u] += nh
+        if left[u] <= 0:
+            dead.add(u)
     return dmg, dead
 
 
