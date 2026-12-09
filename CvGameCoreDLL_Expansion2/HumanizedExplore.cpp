@@ -15,6 +15,7 @@ namespace
 const int MAX_STEPS = 8;
 const int FRONTIER_RANGE = 30;
 const int SAFE_RANGE = 6;
+const int GOODY_RANGE = 8;
 
 struct Node
 {
@@ -248,6 +249,34 @@ const CvPlot* Frontier(const CvPlayer& kPlayer, const CvUnit* pUnit, const Dange
 	return NULL;
 }
 
+const CvPlot* NearGoody(const CvPlayer& kPlayer, const CvUnit* pUnit, const Danger& kDanger)
+{
+	const TeamTypes eTeam = kPlayer.getTeam();
+	std::set<int> aiSeen;
+	std::vector<const CvPlot*> apLayer(1, pUnit->plot());
+	aiSeen.insert(pUnit->plot()->GetPlotIndex());
+	for(int iDepth = 0; iDepth < GOODY_RANGE && !apLayer.empty(); iDepth++)
+	{
+		std::vector<const CvPlot*> apNext;
+		for(size_t i = 0; i < apLayer.size(); i++)
+		{
+			const CvPlot* pAt = apLayer[i];
+			if(iDepth > 0 && pAt->isRevealedGoody(eTeam) && !Endangered(kDanger, pAt))
+				return pAt;
+			for(int iDir = 0; iDir < NUM_DIRECTION_TYPES; iDir++)
+			{
+				const CvPlot* pTo = plotDirection(pAt->getX(), pAt->getY(), (DirectionTypes)iDir);
+				if(pTo == NULL || !pTo->isRevealed(eTeam) || pTo->isImpassable() || pTo->isWater() != (pUnit->getDomainType() == DOMAIN_SEA) || (pTo->isCity() && !pTo->isFriendlyCity(*pUnit, false)))
+					continue;
+				if(aiSeen.insert(pTo->GetPlotIndex()).second)
+					apNext.push_back(pTo);
+			}
+		}
+		apLayer.swap(apNext);
+	}
+	return NULL;
+}
+
 bool TravelTo(const CvPlayer& kPlayer, CvUnit* pUnit, const Danger& kDanger, const CvPlot* pGoal, const char* szKind)
 {
 	int iTurns = 0;
@@ -292,6 +321,22 @@ bool ExploreUnit(const CvPlayer& kPlayer, CvUnit* pUnit)
 		aiVisited.insert(pUnit->plot()->GetPlotIndex());
 		CollectDanger(kPlayer, kDanger);
 		Reachable(pUnit, aNodes);
+		const CvPlot* pGoody = NearGoody(kPlayer, pUnit, kDanger);
+		if(pGoody && aNodes.count(pGoody->GetPlotIndex()) == 0)
+			return TravelTo(kPlayer, pUnit, kDanger, pGoody, "goody") || bActed;
+		if(pGoody)
+		{
+			const CvPlot* pStep = FirstStep(pUnit, aNodes, pGoody);
+			if(pStep == NULL)
+				return bActed;
+			Log(kPlayer, "goody", CvString::format("%s %d from %d:%d to %d:%d goal %d:%d", pUnit->getUnitInfo().GetType(), pUnit->GetID(), pUnit->getX(), pUnit->getY(), pStep->getX(), pStep->getY(), pGoody->getX(), pGoody->getY()), 0);
+			const CvPlot* pFrom = pUnit->plot();
+			pUnit->PushMission(CvTypes::getMISSION_MOVE_TO(), pStep->getX(), pStep->getY());
+			if(pUnit->isDelayedDeath() || pUnit->plot() == pFrom)
+				return true;
+			bActed = true;
+			continue;
+		}
 		const CvPlot* pBest = NULL;
 		int iBest = -1;
 		int iBestGain = 0;
