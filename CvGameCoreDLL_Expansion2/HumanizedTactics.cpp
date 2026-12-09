@@ -161,6 +161,8 @@ struct Battlefield
 	bool bScoutSafe;
 	bool bWorstRoll;
 	bool bTwoTurnCity;
+	bool bAllCityStrikes;
+	bool bExitBudget;
 	std::vector<CvCity*> aGarrison;
 	int iGarrisonStrength;
 	int iGarrisonRange;
@@ -245,12 +247,16 @@ int Distance(const CvPlot* pA, const CvPlot* pB)
 class EnemyReach
 {
 public:
-	explicit EnemyReach(PlayerTypes ePlayer) : m_ePlayer(ePlayer), m_iClock(0), m_bRanged(HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_RANGED_REACH", ePlayer))
+	explicit EnemyReach(PlayerTypes ePlayer) : m_ePlayer(ePlayer), m_iClock(0), m_bRanged(HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_RANGED_REACH", ePlayer)), m_bSortie(HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_GARRISON_SORTIE", ePlayer))
 	{
 	}
 	bool RangedOn() const
 	{
 		return m_bRanged;
+	}
+	bool SortieOn() const
+	{
+		return m_bSortie;
 	}
 	bool Shoots(const CvUnit* pEnemy, const CvPlot* pPlot)
 	{
@@ -396,6 +402,7 @@ private:
 	PlayerTypes m_ePlayer;
 	int m_iClock;
 	bool m_bRanged;
+	bool m_bSortie;
 	std::map<std::pair<int, int>, Entry> m_kShots;
 	std::map<std::pair<int, int>, Entry> m_kEntries;
 	std::vector< std::pair<int, const CvPlot*> > m_aEvents;
@@ -453,7 +460,7 @@ bool EnemyReaches(const CvUnit* pEnemy, const CvPlot* pPlot)
 	{
 		if(iDistance > pEnemy->GetRange() + std::max(0, pEnemy->baseMoves() - 1))
 			return false;
-		if(s_pEnemyReach == NULL || !s_pEnemyReach->RangedOn() || pEnemy->plot()->isCity() || pEnemy->getDomainType() == DOMAIN_AIR)
+		if(s_pEnemyReach == NULL || !s_pEnemyReach->RangedOn() || (pEnemy->plot()->isCity() && !s_pEnemyReach->SortieOn()) || pEnemy->getDomainType() == DOMAIN_AIR)
 			return true;
 		return s_pEnemyReach->Shoots(pEnemy, pPlot);
 	}
@@ -591,6 +598,8 @@ void Collect(CvPlayerAI& kPlayer, Battlefield& kField)
 	kField.bScoutSafe = HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_SCOUT_SAFE", kPlayer.GetID());
 	kField.bWorstRoll = HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_WORST_ROLL", kPlayer.GetID());
 	kField.bTwoTurnCity = HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_TWO_TURN_CITY", kPlayer.GetID());
+	kField.bAllCityStrikes = HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_ALL_CITY_STRIKES", kPlayer.GetID());
+	kField.bExitBudget = HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_EXIT_BUDGET", kPlayer.GetID());
 	const TeamTypes eTeam = kPlayer.getTeam();
 	for(int iPlayer = 0; iPlayer < MAX_PLAYERS; iPlayer++)
 	{
@@ -683,7 +692,7 @@ void Collect(CvPlayerAI& kPlayer, Battlefield& kField)
 		}
 	}
 	kField.aEnemyFalling.clear();
-	for(size_t i = 0; i < kField.aEnemyCities.size() && kField.bTwoTurnCity; i++)
+	for(size_t i = 0; i < kField.aEnemyCities.size() && (kField.bTwoTurnCity || kField.bExitBudget); i++)
 	{
 		const CvCity* pCity = kField.aEnemyCities[i];
 		if(HumanizedWar::FallTurns(kPlayer, pCity, HumanizedWar::CityZone(pCity, eTeam) + 2) <= 1)
@@ -856,7 +865,7 @@ bool Strikes(const CvUnit* pEnemy, const CvPlot* pPlot)
 {
 	if(!pEnemy->IsCanAttackRanged() && (pEnemy->IsCityAttackOnly() || pEnemy->isOnlyDefensive()))
 		return false;
-	if(pEnemy->plot()->isCity())
+	if(pEnemy->plot()->isCity() && (s_pEnemyReach == NULL || !s_pEnemyReach->SortieOn()))
 		return Distance(pEnemy->plot(), pPlot) <= (pEnemy->IsCanAttackRanged() ? pEnemy->GetRange() : 1);
 	return EnemyReaches(pEnemy, pPlot);
 }
@@ -2127,10 +2136,65 @@ int WorstIncoming(const Battlefield& kField, const CvUnit* pUnit, const CvPlot* 
 	for(size_t i = 0; i < kField.aEnemyCities.size(); i++)
 	{
 		const CvCity* pCity = kField.aEnemyCities[i];
-		if(CityShootsAt(pCity, pPlot))
-			iCity = std::max(iCity, WorstRoll(kField, pUnit, CityHit(pCity, pUnit, pPlot, iFortify, 0), true));
+		if(!CityShootsAt(pCity, pPlot))
+			continue;
+		const int iHit = WorstRoll(kField, pUnit, CityHit(pCity, pUnit, pPlot, iFortify, 0), true);
+		iCity = kField.bAllCityStrikes ? iCity + iHit : std::max(iCity, iHit);
 	}
 	return iUnits + iCity;
+}
+
+bool InCityFire(const Battlefield& kField, const CvUnit* pUnit, const CvPlot* pPlot)
+{
+	if(pPlot->isFriendlyCity(*pUnit, false))
+		return false;
+	for(size_t i = 0; i < kField.aEnemyCities.size(); i++)
+	{
+		if(CityShootsAt(kField.aEnemyCities[i], pPlot))
+			return true;
+	}
+	return false;
+}
+
+bool CanLeaveCityFire(const Battlefield& kField, const CvUnit* pUnit, const CvPlot* pFrom)
+{
+	const int iBase = pUnit->baseMoves();
+	const int iFull = iBase * GC.getMOVE_DENOMINATOR();
+	const bool bSea = pUnit->getDomainType() == DOMAIN_SEA;
+	std::map<int, int> aiLeft;
+	std::vector<const CvPlot*> apOpen(1, pFrom);
+	aiLeft[pFrom->GetPlotIndex()] = iFull;
+	while(!apOpen.empty())
+	{
+		size_t iPick = 0;
+		for(size_t i = 1; i < apOpen.size(); i++)
+		{
+			if(aiLeft[apOpen[i]->GetPlotIndex()] > aiLeft[apOpen[iPick]->GetPlotIndex()])
+				iPick = i;
+		}
+		const CvPlot* pAt = apOpen[iPick];
+		apOpen.erase(apOpen.begin() + iPick);
+		const int iLeft = aiLeft[pAt->GetPlotIndex()];
+		if(iLeft <= 0)
+			continue;
+		for(int iDir = 0; iDir < NUM_DIRECTION_TYPES; iDir++)
+		{
+			const CvPlot* pTo = plotDirection(pAt->getX(), pAt->getY(), (DirectionTypes)iDir);
+			if(pTo == NULL || pTo->isWater() != bSea || pTo->isImpassable() || !pUnit->canEnterTerrain(*pTo) || pTo->isVisibleEnemyUnit(pUnit->getOwner()) || (pTo->isCity() && !pTo->isFriendlyCity(*pUnit, false)))
+				continue;
+			if(!InCityFire(kField, pUnit, pTo))
+				return true;
+			const bool bStop = CvUnitMovement::ConsumesAllMoves(pUnit, pAt, pTo) || CvUnitMovement::IsSlowedByZOC(pUnit, pAt, pTo);
+			const int iNext = bStop ? 0 : std::max(0, iLeft - CvUnitMovement::MovementCost(pUnit, pAt, pTo, iBase, iFull, iLeft));
+			std::map<int, int>::iterator it = aiLeft.find(pTo->GetPlotIndex());
+			if(it == aiLeft.end() || iNext > it->second)
+			{
+				aiLeft[pTo->GetPlotIndex()] = iNext;
+				apOpen.push_back(pTo);
+			}
+		}
+	}
+	return false;
 }
 
 bool Survives(const Battlefield& kField, const CvUnit* pUnit, const CvPlot* pPlot, const CvUnit* pIgnore)
@@ -2147,6 +2211,18 @@ bool Survives(const Battlefield& kField, const CvUnit* pUnit, const CvPlot* pPlo
 				iSecond = std::max(iSecond, CityHit(pCity, pUnit, pPlot, iFortify, 0));
 		}
 		iIncoming += iSecond;
+	}
+	if(kField.bExitBudget && iIncoming < pUnit->GetCurrHitPoints() && !pPlot->isFriendlyCity(*pUnit, false))
+	{
+		int iNext = 0;
+		for(size_t i = 0; i < kField.aEnemyCities.size(); i++)
+		{
+			const CvCity* pCity = kField.aEnemyCities[i];
+			if(CityShootsAt(pCity, pPlot) && std::find(kField.aEnemyFalling.begin(), kField.aEnemyFalling.end(), pCity->plot()) == kField.aEnemyFalling.end())
+				iNext = std::max(iNext, CityHit(pCity, pUnit, pPlot, iFortify, 0));
+		}
+		if(iNext > 0 && iIncoming + iNext >= pUnit->GetCurrHitPoints() && !CanLeaveCityFire(kField, pUnit, pPlot))
+			return false;
 	}
 	return iIncoming < pUnit->GetCurrHitPoints();
 }
@@ -3129,6 +3205,18 @@ int HasBuildingClass(const CvCity* pCity, const char* szClass)
 	return eBuilding != NO_BUILDING && pCity->GetCityBuildings()->GetNumBuilding(eBuilding) > 0 ? 1 : 0;
 }
 
+CvString PromoJson(const CvUnit* pUnit, bool bKnown)
+{
+	CvString strOut;
+	for(int iP = 0; iP < GC.getNumPromotionInfos() && bKnown; iP++)
+	{
+		const CvPromotionEntry* pkPromo = GC.getPromotionInfo((PromotionTypes)iP);
+		if(pkPromo && pUnit->isHasPromotion((PromotionTypes)iP))
+			strOut += CvString::format("%s\"%s\"", strOut.empty() ? "" : ",", pkPromo->GetType());
+	}
+	return strOut;
+}
+
 void Snapshot(CvPlayerAI& kPlayer, const Battlefield& kField, const std::vector<CvUnit*>& aUnits, const std::vector< std::vector<Spot> >& aUnitSpots)
 {
 	static int s_aiTurn[MAX_PLAYERS];
@@ -3243,6 +3331,7 @@ void Snapshot(CvPlayerAI& kPlayer, const Battlefield& kField, const std::vector<
 	CvString strUnits;
 	CvString strCities;
 	std::vector<const CvUnit*> aHidden;
+	std::vector<Target> aHiddenTargets;
 	EnemyReach kHiddenReach(kPlayer.GetID());
 	for(int iPlayer = 0; iPlayer < MAX_PLAYERS; iPlayer++)
 	{
@@ -3259,6 +3348,13 @@ void Snapshot(CvPlayerAI& kPlayer, const Battlefield& kField, const std::vector<
 			strUnits += CvString::format("%s{\"id\":%d,\"owner\":%d,\"type\":\"%s\",\"x\":%d,\"y\":%d,\"hp\":%d,\"maxhp\":%d,\"moves\":%d,\"maxmoves\":%d,\"str\":%d,\"rstr\":%d,\"range\":%d,\"fort\":%d,\"setup\":%d,\"embarked\":%d,\"civilian\":%d,\"dmg\":%d,\"wm\":%d,\"flank\":%d,\"aw\":%d,\"mal\":%d,\"izoc\":%d,\"flat\":%d,\"ranged\":%d,\"cao\":%d,\"nocap\":%d,\"canatk\":%d,\"defonly\":%d,\"sea\":%d,\"mustsetup\":%d,\"seen\":%d,\"pil\":%d,\"fpm\":%d,\"hop\":%d,\"heal\":%d,\"ah\":%d}", strUnits.empty() ? "" : ",", pUnit->GetID(), iPlayer, pUnit->getUnitInfo().GetType(), pUnit->getX(), pUnit->getY(), pUnit->GetCurrHitPoints(), pUnit->GetMaxHitPoints(), pUnit->getMoves(), pUnit->maxMoves(), pUnit->GetBaseCombatStrength(), pUnit->GetBaseRangedCombatStrength(), pUnit->GetRange(), pUnit->getFortifyTurns() > 0 ? 1 : 0, pUnit->isSetUpForRangedAttack() ? 1 : 0, pUnit->isEmbarked() ? 1 : 0, pUnit->IsCombatUnit() || pUnit->IsCanAttackRanged() ? 0 : 1, pUnit->getDamage(), WoundedMultiplier(pUnit), pUnit->GetFlankAttackModifier(), pUnit->attackWoundedModifier(), pUnit->canMoveAfterAttacking() ? 1 : 0, pUnit->IsIgnoreZOC() ? 1 : 0, pUnit->flatMovementCost() ? 1 : 0, pUnit->IsCanAttackRanged() ? 1 : 0, pUnit->IsCityAttackOnly() ? 1 : 0, pUnit->isNoCapture() ? 1 : 0, pUnit->IsCanAttack() ? 1 : 0, pUnit->isOnlyDefensive() ? 1 : 0, pUnit->getDomainType() == DOMAIN_SEA ? 1 : 0, pUnit->isMustSetUpToRangedAttack() ? 1 : 0, iPlayer == kPlayer.GetID() || Sees(kPlayer, pUnit) ? 1 : 0, pUnit->getUnitInfo().IsPillage() && !pUnit->isEmbarked() ? 1 : 0, pUnit->hasFreePillageMove() ? 1 : 0, pUnit->hasHealOnPillage() ? 1 : 0, iPlayer == kPlayer.GetID() ? TurnEndHeal(pUnit) : 0, pUnit->isAlwaysHeal() ? 1 : 0);
 			if(pUnit->IsCanAttack() && IsEnemy(kPlayer, (PlayerTypes)iPlayer) && !Sees(kPlayer, pUnit))
 				aHidden.push_back(pUnit);
+			strUnits.resize(strUnits.size() - 1);
+			strUnits += CvString(",\"promos\":[") + PromoJson(pUnit, iPlayer == kPlayer.GetID() || Sees(kPlayer, pUnit)) + "]}";
+			if(IsEnemy(kPlayer, (PlayerTypes)iPlayer) && !Sees(kPlayer, pUnit) && pUnit->IsCombatUnit() && pUnit->getDomainType() != DOMAIN_AIR && !pUnit->plot()->isCity() && pUnit->plot()->getBestDefender((PlayerTypes)iPlayer).pointer() == pUnit)
+			{
+				Target kHiddenTarget = {const_cast<CvPlot*>(pUnit->plot()), const_cast<CvUnit*>(pUnit), NULL, 0, 0, false, false, false};
+				aHiddenTargets.push_back(kHiddenTarget);
+			}
 		}
 		for(const CvCity* pCity = kOther.firstCity(&iLoop); pCity != NULL; pCity = kOther.nextCity(&iLoop))
 		{
@@ -3391,6 +3487,13 @@ void Snapshot(CvPlayerAI& kPlayer, const Battlefield& kField, const std::vector<
 			if(!strOne.empty())
 				strFight += (strFight.empty() ? "" : ",") + strOne;
 		}
+		CvString strFightHidden;
+		for(size_t iT = 0; iT < aHiddenTargets.size(); iT++)
+		{
+			const CvString strOne = pUnit->isEmbarked() ? CvString() : FightJson(kPlayer, pUnit, aHiddenTargets[iT], apRegion);
+			if(!strOne.empty())
+				strFightHidden += (strFightHidden.empty() ? "" : ",") + strOne;
+		}
 		CvString strDanger;
 		for(size_t iP = 0; iP < apRegion.size(); iP++)
 		{
@@ -3404,7 +3507,7 @@ void Snapshot(CvPlayerAI& kPlayer, const Battlefield& kField, const std::vector<
 		const int iGain = bGeneral ? 0 : FortifyGain(pUnit);
 		const CvString strFort = iGain > 0 ? DangerJson(kField, pUnit, pUnit->plot(), iGain, NULL, NULL, aHidden, &kHiddenReach) : CvString();
 		strOptions += CvString::format("%s{\"id\":%d,\"fortgain\":%d,\"gg\":%d,\"ggnow\":%d,\"general\":%d,\"spots\":[", strOptions.empty() ? "" : ",", pUnit->GetID(), iGain, GeneralBonus(pUnit), GeneralNow(pUnit), bGeneral ? 1 : 0);
-		strOptions += strSpots + "],\"strikes\":[" + strStrikes + "],\"move\":[" + strMove + "],\"terr\":\"" + strTerritory + "\",\"sight\":[" + strSight + "],\"fight\":[" + strFight + "],\"danger\":[" + strDanger + "],\"dangerfort\":[" + strFort + "]}";
+		strOptions += strSpots + "],\"strikes\":[" + strStrikes + "],\"move\":[" + strMove + "],\"terr\":\"" + strTerritory + "\",\"sight\":[" + strSight + "],\"fight\":[" + strFight + "],\"fighth\":[" + strFightHidden + "],\"danger\":[" + strDanger + "],\"dangerfort\":[" + strFort + "]}";
 	}
 	for(size_t iP = 0; iP < apRegion.size(); iP++)
 	{
@@ -4077,7 +4180,7 @@ int HumanizedTactics::FogPathCost(const CvPlot* pToPlot, TeamTypes eTeam, bool b
 	return iCost;
 }
 
-int HumanizedTactics::SafeFirePositions(CvPlayerAI& kPlayer, const CvCity* pCity, const CvUnit* pSample, const CvPlot* pFrom)
+int HumanizedTactics::SafeFirePositions(CvPlayerAI& kPlayer, const CvCity* pCity, const CvUnit* pSample, const CvPlot* pFrom, const std::vector<int>& aiRing)
 {
 	Battlefield kField;
 	Collect(kPlayer, kField);
@@ -4090,6 +4193,8 @@ int HumanizedTactics::SafeFirePositions(CvPlayerAI& kPlayer, const CvCity* pCity
 		{
 			const CvPlot* pPlot = plotXYWithRangeCheck(pCity->getX(), pCity->getY(), iDX, iDY, 2);
 			if(pPlot == NULL || plotDistance(pPlot->getX(), pPlot->getY(), pCity->getX(), pCity->getY()) != 2 || pPlot->isWater() || pPlot->isImpassable() || pPlot->isMountain() || pPlot->isCity())
+				continue;
+			if(!aiRing.empty() && !std::binary_search(aiRing.begin(), aiRing.end(), pPlot->GetPlotIndex()))
 				continue;
 			if(pPlot->isVisibleEnemyUnit(kPlayer.GetID()) || !pPlot->canSeePlot(pCityPlot, kPlayer.getTeam(), 2, NO_DIRECTION))
 				continue;

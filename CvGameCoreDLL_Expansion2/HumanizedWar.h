@@ -76,6 +76,7 @@ struct HumanizedSiege
 	std::vector<int> aiClose;
 	int iClosePositions;
 	int iNeedCapture;
+	int iAccess;
 };
 
 struct HumanizedArmyPlan
@@ -107,8 +108,10 @@ bool IsCampaignTarget(const CvPlayer& kPlayer, const CvPlot* pPlot);
 bool FreeArmyUnit(const CvPlayer& kPlayer, const CvUnit* pUnit);
 const CvPlot* CampaignTargetPlot(const CvPlayer& kPlayer);
 bool IsAssault(const CvPlayer& kPlayer);
+void EntryRing(const CvCity* pCity, const CvPlot* pFrom, std::vector<int>& aiRing);
 int CityZone(const CvCity* pCity, TeamTypes eViewer);
 int FallTurns(const CvPlayer& kPlayer, const CvCity* pCity, int iRange);
+int AccessFallTurns(const CvPlayer& kPlayer, const CvCity* pCity, int iRange);
 int PathTurns(CvUnit* pUnit, const CvPlot* pTarget, const CvPlot** ppStep);
 UnitTypes ShipToBuild(CvPlayer& kPlayer, CvCity* pCity, const HumanizedArmyPlan& kPlan);
 UnitTypes SeaScoutToBuild(CvPlayer& kPlayer, CvCity* pCity);

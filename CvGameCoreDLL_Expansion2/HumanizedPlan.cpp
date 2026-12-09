@@ -336,7 +336,7 @@ bool HoldsAtWall(const CvPlayer& kPlayer, const CvCity* pCity)
 	if(pCity == NULL || !HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_NO_ABORT_AT_WALL", kPlayer.GetID()))
 		return false;
 	const int iRange = HumanizedWar::CityZone(pCity, kPlayer.getTeam()) + 2;
-	if(HumanizedWar::FallTurns(kPlayer, pCity, iRange) > 2)
+	if(HumanizedWar::AccessFallTurns(kPlayer, pCity, iRange) > 2)
 		return false;
 	int iLoop = 0;
 	for(const CvUnit* pUnit = kPlayer.firstUnit(&iLoop); pUnit != NULL; pUnit = kPlayer.nextUnit(&iLoop))

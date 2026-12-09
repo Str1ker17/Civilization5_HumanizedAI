@@ -26,6 +26,7 @@ const int CAMPAIGN_UNIT_RANGE = 15;
 const int GATHER_RANGE = 3;
 const int STAGE_RANGE = 4;
 const int DEFENDER_RANGE = 2;
+const int SIEGE_RING = 3;
 const int NAVAL_RANGE = 15;
 const int NAVAL_UNIT_RANGE = 20;
 const int NAVY_BASE = 3;
@@ -1178,7 +1179,7 @@ void FallAndHold(HumanizedSiege& kSiege)
 bool SiegeWins(HumanizedSiege& kSiege)
 {
 	FallAndHold(kSiege);
-	return kSiege.iCapture >= kSiege.iNeedCapture && kSiege.iCapture > 0 && kSiege.iFallTurns != MAX_INT && kSiege.iFallTurns <= kSiege.iHoldTurns;
+	return kSiege.iAccess != 0 && kSiege.iCapture >= kSiege.iNeedCapture && kSiege.iCapture > 0 && kSiege.iFallTurns != MAX_INT && kSiege.iFallTurns <= kSiege.iHoldTurns;
 }
 
 bool SeenNow(const CvUnit* pEnemy, TeamTypes eTeam)
@@ -1340,6 +1341,7 @@ void SiegeFacts(CvPlayer& kPlayer, HumanizedSiege& kSiege, bool bVirtual, Humani
 	kSiege.aiClose.clear();
 	kSiege.iClosePositions = -1;
 	kSiege.iNeedCapture = 1;
+	kSiege.iAccess = -1;
 	kSiege.iPool = 0;
 	kSiege.iCapture = 0;
 	kSiege.iIncoming = 0;
@@ -1409,6 +1411,19 @@ void SiegeFacts(CvPlayer& kPlayer, HumanizedSiege& kSiege, bool bVirtual, Humani
 		if(pSample == NULL || (pUnit->IsCanAttackRanged() && !pSample->IsCanAttackRanged()))
 			pSample = pUnit;
 	}
+	std::vector<int> aiRing;
+	const CvPlot* pFrom = pBuild ? pBuild->plot() : (pSample ? pSample->plot() : NULL);
+	if(!kSiege.bSea && pFrom && HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_SIEGE_ACCESS", kPlayer.GetID()))
+	{
+		HumanizedWar::EntryRing(pTarget, pFrom, aiRing);
+		kSiege.iAccess = 0;
+		for(size_t i = 0; i < aiRing.size(); i++)
+		{
+			const CvPlot* pPlot = PlotAt(aiRing[i]);
+			if(pPlot && plotDistance(pPlot->getX(), pPlot->getY(), pTarget->getX(), pTarget->getY()) == 1)
+				kSiege.iAccess++;
+		}
+	}
 	if(!kSiege.bSea && HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_FIRE_POSITIONS", kPlayer.GetID()))
 	{
 		const CvUnit* pShooter = pSample && pSample->IsCanAttackRanged() ? pSample : NULL;
@@ -1419,7 +1434,7 @@ void SiegeFacts(CvPlayer& kPlayer, HumanizedSiege& kSiege, bool bVirtual, Humani
 				pShooter = pUnit;
 		}
 		if(pShooter)
-			kSiege.iPositions = HumanizedTactics::SafeFirePositions(static_cast<CvPlayerAI&>(kPlayer), pTarget, pShooter, pBuild ? pBuild->plot() : pShooter->plot());
+			kSiege.iPositions = HumanizedTactics::SafeFirePositions(static_cast<CvPlayerAI&>(kPlayer), pTarget, pShooter, pBuild ? pBuild->plot() : pShooter->plot(), aiRing);
 	}
 	if(pSample)
 	{
@@ -1442,6 +1457,8 @@ void SiegeFacts(CvPlayer& kPlayer, HumanizedSiege& kSiege, bool bVirtual, Humani
 			if(pNext && !pNext->isWater() && !pNext->isImpassable() && !pNext->isMountain() && !pNext->isCity())
 				kSiege.iClosePositions++;
 		}
+		if(kSiege.iAccess >= 0)
+			kSiege.iClosePositions = std::max(0, kSiege.iAccess - 1);
 		if(!kSiege.aiGuardHP.empty())
 			kSiege.iNeedCapture = 2;
 	}
@@ -1701,7 +1718,7 @@ CvCity* FirstCityMet(CvPlayer& kPlayer, CvCity* pFrom, CvCity* pTarget)
 
 CvString SiegeText(const HumanizedSiege& kSiege)
 {
-	return CvString::format("volley %d heal %d hp %d incoming %d guards %d pool %d fall %d hold %d capture %d units %d missing %d field %d strike %d approach %d positions %d", kSiege.iVolley, kSiege.iHeal, kSiege.iCityHP, kSiege.iIncoming, (int)kSiege.aiGuardHP.size(), kSiege.iPool, kSiege.iFallTurns == MAX_INT ? -1 : kSiege.iFallTurns, kSiege.iHoldTurns == MAX_INT ? -1 : kSiege.iHoldTurns, kSiege.iCapture, (int)kSiege.aiUnits.size(), (int)kSiege.aeMissing.size(), kSiege.iFieldVolley, kSiege.iStrike, kSiege.iApproach, kSiege.iPositions < 0 ? -1 : kSiege.iPositions / 2);
+	return CvString::format("volley %d heal %d hp %d incoming %d guards %d pool %d fall %d hold %d capture %d units %d missing %d field %d strike %d approach %d positions %d access %d", kSiege.iVolley, kSiege.iHeal, kSiege.iCityHP, kSiege.iIncoming, (int)kSiege.aiGuardHP.size(), kSiege.iPool, kSiege.iFallTurns == MAX_INT ? -1 : kSiege.iFallTurns, kSiege.iHoldTurns == MAX_INT ? -1 : kSiege.iHoldTurns, kSiege.iCapture, (int)kSiege.aiUnits.size(), (int)kSiege.aeMissing.size(), kSiege.iFieldVolley, kSiege.iStrike, kSiege.iApproach, kSiege.iPositions < 0 ? -1 : kSiege.iPositions / 2, kSiege.iAccess);
 }
 
 CvString UnitsText(CvPlayer& kPlayer, const HumanizedSiege& kSiege)
@@ -1809,6 +1826,7 @@ bool HumanizedWar::PrepareSiege(CvPlayer& kPlayer, CvCity* pTarget, HumanizedSie
 	kSiege.iFieldVolley = 0;
 	kSiege.aiShots.clear();
 	kSiege.iPositions = -1;
+	kSiege.iAccess = -1;
 	kSiege.aiGuardHP.clear();
 	kSiege.aiGuardHit.clear();
 	kSiege.iPool = 0;
@@ -1975,11 +1993,11 @@ void HumanizedWar::DoTurn(CvPlayer& kPlayer)
 	}
 	SiegeFacts(kPlayer, kNear, false);
 	bool bReady = kNear.bReadyNow;
-	const bool bWave = kState.m_iStage >= 2 && HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_RAM_WAVE", kPlayer.GetID()) && kNear.iCapture > 0 && HumanizedWar::FallTurns(kPlayer, pCity, iZone + 1) <= 2;
+	const bool bWave = kState.m_iStage >= 2 && HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_RAM_WAVE", kPlayer.GetID()) && kNear.iCapture > 0 && HumanizedWar::AccessFallTurns(kPlayer, pCity, iZone + 1) <= 2;
 	if(!bReady && kState.m_iStage == 2 && bWave)
 	{
 		bReady = true;
-		Log(kPlayer, "campaign wave", CvString::format("falls in %d with units in %d, %s", HumanizedWar::FallTurns(kPlayer, pCity, iZone + 1), iZone + 1, SiegeText(kNear).c_str()), CampaignPower(kPlayer, kState));
+		Log(kPlayer, "campaign wave", CvString::format("falls in %d with units in %d, %s", HumanizedWar::AccessFallTurns(kPlayer, pCity, iZone + 1), iZone + 1, SiegeText(kNear).c_str()), CampaignPower(kPlayer, kState));
 	}
 	HumanizedSiege kReal = kNear;
 	const bool bSameReady = HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_SAME_READY", kPlayer.GetID());
@@ -2112,6 +2130,60 @@ bool HumanizedWar::IsAssault(const CvPlayer& kPlayer)
 	return const_cast<CvPlayer&>(kPlayer).GetHumanizedWar().m_iStage == 3;
 }
 
+namespace
+{
+bool RingPlot(const CvPlot* pCityPlot, const CvPlot* pPlot)
+{
+	if(pPlot == NULL || pPlot->isWater() || pPlot->isImpassable() || pPlot->isMountain() || pPlot->isCity())
+		return false;
+	const int iDistance = plotDistance(pPlot->getX(), pPlot->getY(), pCityPlot->getX(), pCityPlot->getY());
+	return iDistance >= 1 && iDistance <= SIEGE_RING;
+}
+}
+
+void HumanizedWar::EntryRing(const CvCity* pCity, const CvPlot* pFrom, std::vector<int>& aiRing)
+{
+	aiRing.clear();
+	if(pCity == NULL || pFrom == NULL)
+		return;
+	const CvPlot* pCityPlot = pCity->plot();
+	const CvPlot* pEntry = NULL;
+	int iBest = MAX_INT;
+	for(int iDX = -SIEGE_RING; iDX <= SIEGE_RING; iDX++)
+	{
+		for(int iDY = -SIEGE_RING; iDY <= SIEGE_RING; iDY++)
+		{
+			const CvPlot* pPlot = plotXYWithRangeCheck(pCity->getX(), pCity->getY(), iDX, iDY, SIEGE_RING);
+			if(!RingPlot(pCityPlot, pPlot) || pPlot->getArea() != pFrom->getArea())
+				continue;
+			const int iDistance = plotDistance(pPlot->getX(), pPlot->getY(), pFrom->getX(), pFrom->getY());
+			if(iDistance < iBest || (iDistance == iBest && pPlot->GetPlotIndex() < pEntry->GetPlotIndex()))
+			{
+				iBest = iDistance;
+				pEntry = pPlot;
+			}
+		}
+	}
+	if(pEntry == NULL)
+		return;
+	std::vector<const CvPlot*> apOpen(1, pEntry);
+	aiRing.push_back(pEntry->GetPlotIndex());
+	while(!apOpen.empty())
+	{
+		const CvPlot* pAt = apOpen.back();
+		apOpen.pop_back();
+		for(int iDir = 0; iDir < NUM_DIRECTION_TYPES; iDir++)
+		{
+			const CvPlot* pNext = plotDirection(pAt->getX(), pAt->getY(), (DirectionTypes)iDir);
+			if(!RingPlot(pCityPlot, pNext) || std::find(aiRing.begin(), aiRing.end(), pNext->GetPlotIndex()) != aiRing.end())
+				continue;
+			aiRing.push_back(pNext->GetPlotIndex());
+			apOpen.push_back(pNext);
+		}
+	}
+	std::sort(aiRing.begin(), aiRing.end());
+}
+
 int HumanizedWar::FallTurns(const CvPlayer& kPlayer, const CvCity* pCity, int iRange)
 {
 	int iVolley = 0;
@@ -2124,6 +2196,53 @@ int HumanizedWar::FallTurns(const CvPlayer& kPlayer, const CvCity* pCity, int iR
 	const int iNet = iVolley - CityHeal(pCity);
 	const int iHP = pCity->GetMaxHitPoints() - pCity->getDamage();
 	return iNet > 0 ? (iHP + iNet - 1) / iNet : MAX_INT;
+}
+
+int HumanizedWar::AccessFallTurns(const CvPlayer& kPlayer, const CvCity* pCity, int iRange)
+{
+	if(!HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_SIEGE_ACCESS", kPlayer.GetID()))
+		return FallTurns(kPlayer, pCity, iRange);
+	std::vector<int> aiClose;
+	std::vector<int> aiShots;
+	const CvPlot* pFrom = NULL;
+	int iLoop = 0;
+	for(const CvUnit* pUnit = kPlayer.firstUnit(&iLoop); pUnit != NULL; pUnit = kPlayer.nextUnit(&iLoop))
+	{
+		if(pUnit->isDelayedDeath() || !pUnit->IsCombatUnit() || plotDistance(pUnit->getX(), pUnit->getY(), pCity->getX(), pCity->getY()) > iRange)
+			continue;
+		if(pFrom == NULL && pUnit->getDomainType() == DOMAIN_LAND && !pUnit->isEmbarked())
+			pFrom = pUnit->plot();
+		const int iVolley = CityVolley(pUnit, pCity);
+		if(iVolley <= 0)
+			continue;
+		if(pUnit->IsCanAttackRanged())
+			aiShots.push_back(iVolley);
+		else
+			aiClose.push_back(iVolley);
+	}
+	std::vector<int> aiRing;
+	HumanizedWar::EntryRing(pCity, pFrom, aiRing);
+	int iAdjacent = 0;
+	int iFar = 0;
+	for(size_t i = 0; i < aiRing.size(); i++)
+	{
+		const CvPlot* pPlot = PlotAt(aiRing[i]);
+		const int iDistance = pPlot ? plotDistance(pPlot->getX(), pPlot->getY(), pCity->getX(), pCity->getY()) : 0;
+		iAdjacent += iDistance == 1 ? 1 : 0;
+		iFar += iDistance == 2 ? 1 : 0;
+	}
+	std::sort(aiClose.begin(), aiClose.end(), std::greater<int>());
+	std::sort(aiShots.begin(), aiShots.end(), std::greater<int>());
+	const int iRams = std::min((int)aiClose.size(), std::max(0, iAdjacent - 1));
+	const int iShooters = std::min((int)aiShots.size(), iFar + std::max(0, iAdjacent - 1 - iRams));
+	int iVolley = 0;
+	for(int i = 0; i < iRams; i++)
+		iVolley += aiClose[i];
+	for(int i = 0; i < iShooters; i++)
+		iVolley += aiShots[i];
+	const int iNet = iVolley - CityHeal(pCity);
+	const int iHP = pCity->GetMaxHitPoints() - pCity->getDamage();
+	return iAdjacent > 0 && iNet > 0 ? (iHP + iNet - 1) / iNet : MAX_INT;
 }
 
 int HumanizedWar::CityZone(const CvCity* pCity, TeamTypes eViewer)
