@@ -41,7 +41,7 @@ int Distance(const CvPlot* pA, const CvPlot* pB)
 	return plotDistance(pA->getX(), pA->getY(), pB->getX(), pB->getY());
 }
 
-bool Trespass(const CvPlayer& kPlayer, const CvPlot* pPlot)
+bool MinorTrespass(const CvPlayer& kPlayer, const CvPlot* pPlot)
 {
 	const PlayerTypes eOwner = pPlot->getOwner();
 	if(eOwner == NO_PLAYER || !GET_PLAYER(eOwner).isMinorCiv() || kPlayer.GetPlayerTraits()->IsAngerFreeIntrusionOfCityStates())
@@ -186,7 +186,7 @@ int EndScore(const CvPlayer& kPlayer, const CvUnit* pUnit, const Danger& kDanger
 {
 	if(Endangered(kDanger, pPlot) || !CanEnd(pUnit, pPlot))
 		return -1;
-	if(Trespass(kPlayer, pPlot))
+	if(MinorTrespass(kPlayer, pPlot))
 		return 0;
 	const int iCover = pUnit->getDomainType() == DOMAIN_LAND ? pPlot->defenseModifier(kPlayer.getTeam(), false) / 25 : 0;
 	return 1 + iGain * 8 + iCover;
@@ -224,7 +224,7 @@ const CvPlot* Frontier(const CvPlayer& kPlayer, const CvUnit* pUnit, const Dange
 		for(size_t i = 0; i < apLayer.size(); i++)
 		{
 			const CvPlot* pAt = apLayer[i];
-			if(iDepth > 0 && !Trespass(kPlayer, pAt) && !Endangered(kDanger, pAt))
+			if(iDepth > 0 && !MinorTrespass(kPlayer, pAt) && !Endangered(kDanger, pAt))
 			{
 				const int iGain = Gain(kPlayer, pUnit, pAt);
 				if(iGain > iBest)
@@ -289,7 +289,7 @@ bool TravelTo(const CvPlayer& kPlayer, CvUnit* pUnit, const Danger& kDanger, con
 		if(kPath[i].m_iData2 > 1)
 			break;
 		const CvPlot* pPlot = GC.getMap().plot(kPath[i].m_iX, kPath[i].m_iY);
-		if(pPlot && pPlot != pUnit->plot() && !Trespass(kPlayer, pPlot) && !Endangered(kDanger, pPlot) && CanEnd(pUnit, pPlot))
+		if(pPlot && pPlot != pUnit->plot() && !MinorTrespass(kPlayer, pPlot) && !Endangered(kDanger, pPlot) && CanEnd(pUnit, pPlot))
 			pEnd = pPlot;
 	}
 	if(pEnd == NULL)
@@ -356,7 +356,7 @@ bool ExploreUnit(const CvPlayer& kPlayer, CvUnit* pUnit)
 		}
 		if(pBest == NULL || iBest <= 0)
 		{
-			Log(kPlayer, "no end plot", CvString::format("%s %d at %d:%d trespass %d danger %d", pUnit->getUnitInfo().GetType(), pUnit->GetID(), pUnit->getX(), pUnit->getY(), Trespass(kPlayer, pUnit->plot()) ? 1 : 0, Endangered(kDanger, pUnit->plot()) ? 1 : 0), iBest);
+			Log(kPlayer, "no end plot", CvString::format("%s %d at %d:%d trespass %d danger %d", pUnit->getUnitInfo().GetType(), pUnit->GetID(), pUnit->getX(), pUnit->getY(), MinorTrespass(kPlayer, pUnit->plot()) ? 1 : 0, Endangered(kDanger, pUnit->plot()) ? 1 : 0), iBest);
 			return bActed;
 		}
 		if(iBestGain == 0)
@@ -444,6 +444,33 @@ void NavyHome(const CvPlayer& kPlayer, CvUnit* pUnit)
 		Finish(pUnit);
 }
 
+void LeaveMinor(const CvPlayer& kPlayer, CvUnit* pUnit)
+{
+	Danger kDanger;
+	CollectDanger(kPlayer, kDanger);
+	std::map<int, Node> aNodes;
+	Reachable(pUnit, aNodes);
+	const CvPlot* pBest = NULL;
+	int iBest = -1;
+	for(std::map<int, Node>::const_iterator it = aNodes.begin(); it != aNodes.end(); ++it)
+	{
+		const CvPlot* pPlot = GC.getMap().plotByIndexUnchecked(it->first);
+		if(MinorTrespass(kPlayer, pPlot) || Endangered(kDanger, pPlot) || !CanEnd(pUnit, pPlot))
+			continue;
+		const int iScore = it->second.iLeft + (pPlot->getOwner() == kPlayer.GetID() ? 1000 : 0);
+		if(iScore > iBest)
+		{
+			iBest = iScore;
+			pBest = pPlot;
+		}
+	}
+	if(pBest == NULL)
+		return;
+	Log(kPlayer, "leave minor", CvString::format("%s %d from %d:%d to %d:%d", pUnit->getUnitInfo().GetType(), pUnit->GetID(), pUnit->getX(), pUnit->getY(), pBest->getX(), pBest->getY()), iBest);
+	pUnit->PushMission(CvTypes::getMISSION_MOVE_TO(), pBest->getX(), pBest->getY());
+	Finish(pUnit);
+}
+
 void LogTrespass(const CvPlayer& kPlayer)
 {
 	int iLand = 0;
@@ -452,7 +479,7 @@ void LogTrespass(const CvPlayer& kPlayer)
 	int iLoop = 0;
 	for(const CvUnit* pUnit = kPlayer.firstUnit(&iLoop); pUnit != NULL; pUnit = kPlayer.nextUnit(&iLoop))
 	{
-		if(pUnit->isDelayedDeath() || pUnit->IsAngerFreeUnit() || !Trespass(kPlayer, pUnit->plot()))
+		if(pUnit->isDelayedDeath() || pUnit->IsAngerFreeUnit() || !MinorTrespass(kPlayer, pUnit->plot()))
 			continue;
 		if(Explorer(pUnit))
 			iExplore++;
@@ -466,6 +493,11 @@ void LogTrespass(const CvPlayer& kPlayer)
 }
 }
 
+bool HumanizedExplore::Trespass(const CvPlayer& kPlayer, const CvPlot* pPlot)
+{
+	return MinorTrespass(kPlayer, pPlot);
+}
+
 void HumanizedExplore::TurnStart(const CvPlayerAI& kPlayer)
 {
 	static int s_aiTurn[MAX_PLAYERS] = {0};
@@ -473,7 +505,7 @@ void HumanizedExplore::TurnStart(const CvPlayerAI& kPlayer)
 	if(s_aiTurn[kPlayer.GetID()] == iTurn)
 		return;
 	s_aiTurn[kPlayer.GetID()] = iTurn;
-	if(HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_EXPLORE", kPlayer.GetID()) || HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_NAVY_HOME", kPlayer.GetID()))
+	if(HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_EXPLORE", kPlayer.GetID()) || HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_NAVY_HOME", kPlayer.GetID()) || HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_CS_LEAVE", kPlayer.GetID()))
 		LogTrespass(kPlayer);
 }
 
@@ -481,7 +513,8 @@ void HumanizedExplore::Update(CvPlayerAI& kPlayer)
 {
 	const bool bExplore = HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_EXPLORE", kPlayer.GetID());
 	const bool bNavy = HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_NAVY_HOME", kPlayer.GetID());
-	if(!bExplore && !bNavy)
+	const bool bLeave = HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_CS_LEAVE", kPlayer.GetID());
+	if(!bExplore && !bNavy && !bLeave)
 		return;
 	int iLoop = 0;
 	for(CvUnit* pUnit = kPlayer.firstUnit(&iLoop); pUnit != NULL; pUnit = kPlayer.nextUnit(&iLoop))
@@ -495,5 +528,7 @@ void HumanizedExplore::Update(CvPlayerAI& kPlayer)
 		}
 		else if(bNavy && IdleWarship(kPlayer, pUnit))
 			NavyHome(kPlayer, pUnit);
+		else if(bLeave && pUnit->getDomainType() == DOMAIN_LAND && pUnit->IsCombatUnit() && !pUnit->isEmbarked() && !Explorer(pUnit) && HumanizedWar::CampaignGoal(kPlayer, pUnit) == NULL && MinorTrespass(kPlayer, pUnit->plot()))
+			LeaveMinor(kPlayer, pUnit);
 	}
 }

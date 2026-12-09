@@ -2763,10 +2763,34 @@ void RallySpot(CvPlayerAI& kPlayer, ReachCache& kCache, CvUnit* pUnit, const CvP
 		MoveTo(kPlayer, kCache, pUnit, pBest, "rally spot", iHere - iBestFog);
 }
 
+void LeaveMinorSpot(CvPlayerAI& kPlayer, ReachCache& kCache, CvUnit* pUnit, const CvPlot* pGoal)
+{
+	if(pUnit->getDomainType() != DOMAIN_LAND || !pUnit->canMove() || !HumanizedExplore::Trespass(kPlayer, pUnit->plot()))
+		return;
+	const std::vector<Spot>& aSpots = kCache.Get(pUnit);
+	const CvPlot* pBest = NULL;
+	int iBest = MAX_INT;
+	for(size_t i = 1; i < aSpots.size(); i++)
+	{
+		const CvPlot* pPlot = aSpots[i].pPlot;
+		if(pPlot->isCity() || HumanizedExplore::Trespass(kPlayer, pPlot))
+			continue;
+		const int iDistance = Distance(pPlot, pGoal);
+		if(iDistance < iBest)
+		{
+			iBest = iDistance;
+			pBest = pPlot;
+		}
+	}
+	if(pBest)
+		MoveTo(kPlayer, kCache, pUnit, pBest, "leave minor", iBest);
+}
+
 void March(CvPlayerAI& kPlayer, ReachCache& kCache)
 {
 	const bool bChain = HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_CHAIN", kPlayer.GetID());
 	const bool bRallySafe = HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_RALLY_SAFE", kPlayer.GetID());
+	const bool bLeave = HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_CS_LEAVE", kPlayer.GetID());
 	const CvPlot* pFront = HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_REGROUP_PULL", kPlayer.GetID()) ? FrontPlot(kPlayer) : NULL;
 	const TeamTypes eTeam = kPlayer.getTeam();
 	std::vector<Spot> aSpots;
@@ -2785,6 +2809,8 @@ void March(CvPlayerAI& kPlayer, ReachCache& kCache)
 		{
 			if(bRallySafe && !SoleDefender(pUnit) && !HumanizedWar::IsCampaignTarget(kPlayer, pGoal))
 				RallySpot(kPlayer, kCache, pUnit, pGoal);
+			if(bLeave && !SoleDefender(pUnit) && !pUnit->isDelayedDeath())
+				LeaveMinorSpot(kPlayer, kCache, pUnit, pGoal);
 			if(!pUnit->isDelayedDeath())
 				Finish(pUnit);
 			continue;
@@ -2794,9 +2820,13 @@ void March(CvPlayerAI& kPlayer, ReachCache& kCache)
 		aSpots = kCache.Get(pUnit);
 		const Spot* pBest = NULL;
 		int iBest = (pStep ? Distance(pUnit->plot(), pStep) * 10 + Distance(pUnit->plot(), pGoal) : Distance(pUnit->plot(), pGoal) * 10) + (bChain ? ChainCost(pUnit->plot(), eTeam) : 0);
+		if(bLeave && pUnit->getDomainType() == DOMAIN_LAND && HumanizedExplore::Trespass(kPlayer, pUnit->plot()))
+			iBest = MAX_INT;
 		for(size_t i = 1; i < aSpots.size(); i++)
 		{
 			if(aSpots[i].pPlot->isCity() && aSpots[i].pPlot != pGoal && aSpots[i].pPlot->getOwner() != kPlayer.GetID())
+				continue;
+			if(bLeave && pUnit->getDomainType() == DOMAIN_LAND && HumanizedExplore::Trespass(kPlayer, aSpots[i].pPlot))
 				continue;
 			const int iScore = (pStep ? Distance(aSpots[i].pPlot, pStep) * 10 + Distance(aSpots[i].pPlot, pGoal) : Distance(aSpots[i].pPlot, pGoal) * 10) + (bChain ? ChainCost(aSpots[i].pPlot, eTeam) : 0);
 			if(iScore < iBest && Distance(aSpots[i].pPlot, pGoal) >= (HumanizedWar::IsCampaignTarget(kPlayer, pGoal) ? MARCH_STOP : 0))
