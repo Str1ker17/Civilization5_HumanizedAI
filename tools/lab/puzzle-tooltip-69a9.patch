@@ -1,0 +1,36 @@
+--- index.base.html	2026-12-08 06:05:32.761772602 +0500
++++ index.html	2026-12-08 06:06:17.620301240 +0500
+@@ -522,9 +522,9 @@
+       const dmg = e.length > 4 ? (gOn ? e[4] : e[3]) : e[3];
+       if (kind === 0) {
+         const ck = key(a, b);
+-        if (!state.cityOwner.has(ck) || !atWar(state.cityOwner.get(ck))) continue;
++        if (state.cityOwner.has(ck) && !atWar(state.cityOwner.get(ck))) continue;
+         const c = S().cities.find(q => q.x === a && q.y === b);
+-        out.push({ city: true, name: 'город ' + (c ? c.name : a + ':' + b), dmg, from: [a, b] });
++        out.push({ city: true, name: 'город ' + (c ? c.name : a + ':' + b + ' (за краем карты задачи)'), dmg, from: [a, b] });
+       } else {
+         const e = S().units.find(q => q.owner === a && (q.engineId != null ? q.engineId === b : q.id === b));
+         if (!e || state.dead.has(e.id)) continue;
+@@ -1564,7 +1564,7 @@
+     }
+     const cnt = new Map();
+     for (const op of S().options) for (const d of (op.danger || [])) {
+-      const alive = d[2].filter(e => e[0] === 0 ? atWar(state.cityOwner.get(key(e[1], e[2]))) : S().units.some(q => q.owner === e[1] && (q.engineId != null ? q.engineId === e[2] : q.id === e[2]) && !state.dead.has(q.id))).length;
++      const alive = d[2].filter(e => e[0] === 0 ? !state.cityOwner.has(key(e[1], e[2])) || atWar(state.cityOwner.get(key(e[1], e[2]))) : S().units.some(q => q.owner === e[1] && (q.engineId != null ? q.engineId === e[2] : q.id === e[2]) && !state.dead.has(q.id))).length;
+       const k = key(d[0], d[1]);
+       if (alive) cnt.set(k, Math.max(cnt.get(k) || 0, alive));
+     }
+@@ -2360,9 +2360,9 @@
+       showDuel(sel, state, a || previewStrike(sel, state, p.x, p.y));
+     }
+     const threatDz = p.rev || plotVisible(state, p.x, p.y) ? plotThreat(state, p) : null;
+-    const threat = threatDz ? threatDz.total + (threatDz.city && threatDz.units ? ' (юниты ' + threatDz.units + ', город ' + threatDz.city + ')' : threatDz.city ? ' (город)' : '') : null;
+-    if (threat != null) lines.splice(1, 0, 'Угроза: ' + threat + (enemyAt(state, p.x, p.y) ? ', если убить врага на клетке и встать на неё' : ''));
+-    tip.replaceChildren(...lines.map(t => { const d = document.createElement('div'); d.textContent = t; return d; }));
++    const threat = threatDz && threatDz.total > 0 ? (enemyAt(state, p.x, p.y) ? 'Угроза, если убить врага: ' : 'Угроза: ') + threatDz.total + (threatDz.city && threatDz.units ? ' (юниты ' + threatDz.units + ', город ' + threatDz.city + ')' : threatDz.city ? ' (город)' : '') : null;
++    if (threat != null) lines.splice(1, 0, threat);
++    tip.replaceChildren(...lines.map(t => { const d = document.createElement('div'); d.textContent = t; if (t === threat) d.style.color = threatDz.dies ? '#ff5a4a' : '#ffa53a'; return d; }));
+     tip.hidden = false;
+     const bw = el('board').clientWidth;
+     tip.style.left = Math.max(4, Math.min(x + 14, bw - tip.offsetWidth - 4)) + 'px';

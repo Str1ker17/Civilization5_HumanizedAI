@@ -1,0 +1,42 @@
+--- index.html	2026-12-08 06:06:17.620301240 +0500
++++ index2.html	2026-12-08 06:11:58.244145635 +0500
+@@ -1553,7 +1553,7 @@
+       for (const k of ks) {
+         const [x, y] = k.split(',').map(Number);
+         if (!st.g.plots.has(k)) continue;
+-        const dz = danger(sel, state, x, y);
++        const dz = enemyAt(state, x, y) ? afterStrike(sel, state, x, y) : danger(sel, state, x, y);
+         if (!dz || !dz.total) continue;
+         const [cx, cy] = center(x, y);
+         hexPath(cx, cy, st.r);
+@@ -2362,6 +2362,7 @@
+     const threatDz = p.rev || plotVisible(state, p.x, p.y) ? plotThreat(state, p) : null;
+     const threat = threatDz && threatDz.total > 0 ? (enemyAt(state, p.x, p.y) ? 'Угроза, если убить врага: ' : 'Угроза: ') + threatDz.total + (threatDz.city && threatDz.units ? ' (юниты ' + threatDz.units + ', город ' + threatDz.city + ')' : threatDz.city ? ' (город)' : '') : null;
+     if (threat != null) lines.splice(1, 0, threat);
++    else if (st.view === 'mine' && st.sel != null) { const su = unitById(st.sel), foe = enemyAt(state, p.x, p.y), a = foe && su && !su.ranged && !su.civilian ? strikeOn(su, state, p.x, p.y) : null; if (a && a.dealt < state.hp.get(foe.id)) lines.splice(1, 0, 'Одним ударом не убить: на эту клетку не встать'); }
+     tip.replaceChildren(...lines.map(t => { const d = document.createElement('div'); d.textContent = t; if (t === threat) d.style.color = threatDz.dies ? '#ff5a4a' : '#ffa53a'; return d; }));
+     tip.hidden = false;
+     const bw = el('board').clientWidth;
+@@ -2372,6 +2373,13 @@
+     const pick = threatPick(state, p);
+     return pick ? pick.dz : null;
+   }
++  function strikeOn(u, state, x, y) { return attacks(u, state).find(k => k.tx === x && k.ty === y) || previewStrike(u, state, x, y); }
++  function afterStrike(u, state, x, y) {
++    const foe = enemyAt(state, x, y), dz = danger(u, state, x, y), a = foe && !u.ranged ? strikeOn(u, state, x, y) : null;
++    if (!dz || !a || a.dealt < state.hp.get(foe.id)) return null;
++    const hp = dz.hp - (a.taken || 0);
++    return Object.assign({}, dz, { hp, dies: hp <= 0 || dz.units >= hp ? 'units' : dz.total >= hp ? 'city' : '' });
++  }
+   function threatPick(state, p) {
+     if (st.view !== 'mine' || foreignCityAt(state, p.x, p.y)) return null;
+     const usable = u => ours(u) && !u.civilian && !state.dead.has(u.id) && !isGeneral(u);
+@@ -2384,7 +2392,7 @@
+       const here = state.pos.get(u.id)[0] === p.x && state.pos.get(u.id)[1] === p.y;
+       if (!here && !covers(u)) continue;
+       if (foe && u.ranged) continue;
+-      const dz = danger(u, state, p.x, p.y);
++      const dz = foe ? afterStrike(u, state, p.x, p.y) : danger(u, state, p.x, p.y);
+       if (dz && (best == null || dz.total > best.dz.total)) best = { u, dz, x: p.x, y: p.y };
+     }
+     return best;

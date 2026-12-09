@@ -1,0 +1,13 @@
+const fs = require('fs'), vm = require('vm');
+const html = fs.readFileSync('site/index.html', 'utf8');
+const code = html.slice(html.indexOf('<script>') + 8, html.lastIndexOf('</script>'));
+const ctx = new Proxy({}, { get: (t, k) => k === 'measureText' ? () => ({ width: 50 }) : () => {}, set: () => true });
+const el = () => ({ textContent: '', style: {}, dataset: {}, classList: { toggle() {} }, addEventListener() {}, replaceChildren() {}, setAttribute() {}, append() {}, getContext: () => ctx, clientWidth: 900 });
+const els = {};
+const sb = { console, Math, JSON, Promise, Map, Set, Array, Object, Number, String, setTimeout: () => 0, clearTimeout() {}, decodeURIComponent, document: { getElementById: id => els[id] || (els[id] = el()), createElement: () => el() }, localStorage: { getItem: () => null, setItem() {} }, location: { hash: '' }, fetch: async () => ({ json: async () => ({ rects: {}, maps: {} }) }), Image: function () { this.decode = async () => {}; } };
+sb.window = sb; sb.addEventListener = () => {};
+vm.createContext(sb); vm.runInContext(code, sb);
+const pz = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
+const u = pz.snapshot.units.find(u => u.type === process.argv[3] && u.x === +process.argv[4] && u.y === +process.argv[5]);
+const r = sb.civReach(pz, u.id);
+console.log(r.filter(([x, y]) => Math.abs(x - +process.argv[6]) <= 2 && Math.abs(y - +process.argv[7]) <= 3).map(a => a.join(':')).join(' '));
