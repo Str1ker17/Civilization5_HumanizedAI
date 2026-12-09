@@ -1308,24 +1308,18 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
       ctx.fillStyle = rgb(borderColor(player(p.owner)), normal ? .1 : .13);
       ctx.fill();
     }
+    if (T3.on) borders3d(r, seenPlot);
     for (const [cx, cy, p] of st.centers) {
       if (!seenPlot(p)) continue;
-      if (p.owner >= 0) {
+      if (p.owner >= 0 && !T3.on) {
         const col = borderColor(player(p.owner));
         for (let dir = 0; dir < 6; dir++) {
           const n = neighbor(p.x, p.y, dir);
           if (n && n.owner === p.owner) continue;
           const a = corner(cx, cy, dir, r * .9), b = corner(cx, cy, (dir + 1) % 6, r * .9);
-          if (T3.on) {
-            const a2 = corner(cx, cy, dir, r * .55), b2 = corner(cx, cy, (dir + 1) % 6, r * .55);
-            const gr = ctx.createLinearGradient((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a2[0] + b2[0]) / 2, (a2[1] + b2[1]) / 2);
-            const gc = borderColor(player(p.owner), true).map((v, k) => Math.round(v * [.6, .6, .42][k]));
-            gr.addColorStop(0, rgb(gc, .6)); gr.addColorStop(.45, rgb(gc, .3)); gr.addColorStop(1, rgb(gc, 0));
-            ctx.fillStyle = gr; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.lineTo(b2[0], b2[1]); ctx.lineTo(a2[0], a2[1]); ctx.closePath(); ctx.fill();
-          }
-          ctx.strokeStyle = T3.on ? 'rgba(0,0,0,.3)' : 'rgba(0,0,0,.6)'; ctx.lineWidth = T3.on ? r * .075 : Math.max(5, r * .19);
+          ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = Math.max(5, r * .19);
           ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
-          ctx.strokeStyle = rgb(T3.on ? col.map(v => Math.round(v * Math.max(1, 110 / Math.max(col[0], col[1], col[2], 1)))) : col, 1); ctx.lineWidth = T3.on ? r * .05 : Math.max(3, r * .11);
+          ctx.strokeStyle = rgb(col, 1); ctx.lineWidth = Math.max(3, r * .11);
           ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
         }
       }
@@ -1632,6 +1626,72 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
     const left = best.get(tgt.i), [ex, ey] = pts[pts.length - 1];
     label(ex, ey - st.r * .62, left > 0 ? 'осталось ' + (left / 60).toFixed(1).replace('.0', '') : 'ход кончится', left > 0 ? '#cfe9ff' : '#ffd2c4');
   }
+  function borders3d(r, seenPlot) {
+    const by = new Map(), K = q => Math.round(q[0] * 4) + ',' + Math.round(q[1] * 4);
+    for (const [cx, cy, p] of st.centers) {
+      if (!seenPlot(p) || p.owner < 0) continue;
+      for (let dir = 0; dir < 6; dir++) {
+        const n = neighbor(p.x, p.y, dir);
+        if (n && n.owner === p.owner) continue;
+        if (!by.has(p.owner)) by.set(p.owner, []);
+        by.get(p.owner).push([corner(cx, cy, dir, r), corner(cx, cy, (dir + 1) % 6, r)]);
+      }
+    }
+    const cut = (pts, closed) => {
+      const out = [], n = pts.length;
+      for (let i = 0; i < (closed ? n : n - 1); i++) {
+        const a = pts[i], b = pts[(i + 1) % n];
+        out.push([a[0] * .75 + b[0] * .25, a[1] * .75 + b[1] * .25], [a[0] * .25 + b[0] * .75, a[1] * .25 + b[1] * .75]);
+      }
+      return out;
+    };
+    const k = 2 * Math.PI / r;
+    for (const [owner, edges] of by) {
+      const from = new Map(), used = new Uint8Array(edges.length), closed = new Path2D(), open = new Path2D(), opens = [];
+      edges.forEach((e, i) => { const q = K(e[0]); if (!from.has(q)) from.set(q, []); from.get(q).push(i); });
+      for (let i = 0; i < edges.length; i++) {
+        if (used[i]) continue;
+        let pts = [], j = i, shut = false;
+        while (j >= 0 && !used[j]) {
+          used[j] = 1; pts.push(edges[j][0]);
+          const end = K(edges[j][1]), nx = (from.get(end) || []).find(t => !used[t]);
+          if (nx == null) { shut = end === K(edges[i][0]); if (!shut) pts.push(edges[j][1]); }
+          j = nx == null ? -1 : nx;
+        }
+        for (let it = 0; it < 3; it++) pts = cut(pts, shut);
+        pts = pts.map((q, m) => {
+          const a = pts[(m + pts.length - 1) % pts.length], b = pts[(m + 1) % pts.length], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1;
+          const w = r * (.035 * Math.sin(q[0] * k * .77 + q[1] * k * .31) + .025 * Math.sin(q[1] * k * 1.37 - q[0] * k * .53 + 1.7));
+          return [q[0] - dy / l * w, q[1] + dx / l * w];
+        });
+        if (!shut) opens.push(pts);
+        const path = shut ? closed : open;
+        pts.forEach((q, m) => m ? path.lineTo(q[0], q[1]) : path.moveTo(q[0], q[1]));
+        if (shut) path.closePath();
+      }
+      const pl = player(owner);
+      ctx.save();
+      ctx.clip(closed, 'evenodd');
+      for (let m = 0; m < 10; m++) { ctx.strokeStyle = rgb(pl.c2, .042); ctx.lineWidth = 2 * r * .54 * (1 - m / 10); ctx.stroke(closed); }
+      ctx.restore();
+      for (const pts of opens) {
+        const band = new Path2D(), line = new Path2D(), D = r * .56;
+        pts.forEach((q, m) => { m ? line.lineTo(q[0], q[1]) : line.moveTo(q[0], q[1]); m ? band.lineTo(q[0], q[1]) : band.moveTo(q[0], q[1]); });
+        for (let m = pts.length - 1; m >= 0; m--) {
+          const a = pts[Math.max(0, m - 1)], b = pts[Math.min(pts.length - 1, m + 1)], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1;
+          band.lineTo(pts[m][0] - dy / l * D, pts[m][1] + dx / l * D);
+        }
+        band.closePath();
+        ctx.save();
+        ctx.clip(band);
+        for (let m = 0; m < 10; m++) { ctx.strokeStyle = rgb(pl.c2, .042); ctx.lineWidth = 2 * r * .54 * (1 - m / 10); ctx.stroke(line); }
+        ctx.restore();
+      }
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = rgb(pl.c1, .78); ctx.lineWidth = r * .052;
+      ctx.stroke(closed); ctx.stroke(open);
+    }
+  }
   function borderColor(pl, glow) {
     const minor = pl.civ === 'CIVILIZATION_MINOR';
     const c = minor ? pl.c2 : glow ? pl.c2 : pl.c1;
@@ -1749,7 +1809,7 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
 
   /* ---------- 3D ---------- */
   const T3 = { on: false, ready: null, dom: null, scene: null, zoom: 1, texTotal: 0, texDone: 0, tm: {} };
-  const R3 = 74, R2D3 = 64, FOV = 26, UNIT_K = 2.7, TREE_K = 1.4, ROCK_K3 = 1.12, HILL_ROCK3 = .6, GROUND_K3 = { grass: [0, 1, 1, 1], plains: [1, .85, .45, .93], desert: [1, .7, .55, 1], tundra: [1.5, 1, 1, 1], snow: [0, 1, 1, 1], marsh: [0, 1, 1, 1] }, TREES3 = 360, JUNGLE3 = 360, TREE_SC3 = { forest: .79, jungle: 1.25 }, FLOOR3 = 1, TREE_GAP3 = 2, TREE_SLOPE3 = .7, TREE_ALPHA3 = .1, TREE_BIAS3 = 0, TREE_LIGHT3 = { forest: 1.07, jungle: 1.3 }, CUT_LIGHT3 = 1.2, TREE_CONT3 = {}, TREE_CLUMP3 = 60, CITY_K = .1, IMP_K = 2, WATER = -3, ZOOM3 = 2.2, MTN_H = 80, MTN_W = 1, BUMP3 = .7;
+  const R3 = 74, R2D3 = 64, FOV = 31.07, UNIT_K = 2.7, TREE_K = 1.4, ROCK_K3 = 1.12, HILL_ROCK3 = .6, GROUND_K3 = { grass: [0, 1, 1, 1], plains: [1, .85, .45, .93], desert: [1, .7, .55, 1], tundra: [1.5, 1, 1, 1], snow: [0, 1, 1, 1], marsh: [0, 1, 1, 1] }, TREES3 = 360, JUNGLE3 = 360, TREE_SC3 = { forest: .79, jungle: 1.25 }, FLOOR3 = 1, TREE_GAP3 = 2, TREE_SLOPE3 = .7, TREE_ALPHA3 = .1, TREE_BIAS3 = 0, TREE_LIGHT3 = { forest: 1.07, jungle: 1.3 }, CUT_LIGHT3 = 1.2, TREE_CONT3 = {}, TREE_CLUMP3 = 60, CITY_K = .1, IMP_K = 2, WATER = -4.3, WET3 = { s: 36, w: .25 }, WATER3 = { s: [.00781468, .00809378, .00837287, .00865197], c: .00225063, w: .05, sun: [.398894, .56685, .720809], sky: [-.102513, .901409, .420658], sunC: [.941177, .819608, .4, 3444.31], skyC: [.482353, .678431, .984314, 53.8174], vA: [-.327505, -.66811, .66811, .705882], vB: [.00917059, -.81617, .577739, 0], ramp: 'RI6FAESOhABEjYQARI2EAESNhABEjYMARIyDAESMgwBEjIIARIuCAESLggBEi4IARIuBAESKgQBEioEARIqBAESJgABEiYAARImAAESJgABEiH8ARIh/AESIfwBEiH8ARId+AESHfgBEh34ARIZ9AESGfQBEhn0ARIV8AESFfABEhXwBRIR7A0SEewVEhHsGRIN6CESDeghEg3oKRIJ5DESCeQ1EgnkORIF4EEOBeBNDgXgVQ4B3GkOAdxtDf3cfQ392JEN/diVDfnYoQ351K0J9dS5CfXUxQn10NUJ8dDdCfHQ7QntzPkJ7c0BCenNEQXpyR0F6ckpBeXJOQXlxUUF4cVRBeHFXQXdwW0B3cF5AdnBhQHZvZEB1b2dAdW9sP3Rubj90bnE/c211P3NteD5ybXw+cmx/PnFsgT5xa4Q9cGuJPXBrjT1vao88b2qSPG5plDxuaZk7bWidO21ooDtsaKI6a2elOmtnqDpqZqw5amavOWllsTloZbQ4aGS4OGdkuzhnY703ZmPAN2ViwzdlYsY2ZGLJNmNhyzZjYc01YmDSNWJg1DRhX9c0YF/bNGBe3DNfXt4zXl3hMl5d4jJdXOUxXFzoMVxb6jFbWuwwWlrtMFpZ8C9ZWfEvWFjxLldY9C5XV/YtVlb2LVVW9yxUVfksVFX5K1NU+ytSVPsqUVP8KlFS/ClQUvwpT1H9KU5R/ShOUP0oTU/+J0xP/idLTv4mS07+JkpN/yVJTf8lSUz/JEhL/yRHS/8kR0r/I0ZK/yNGSf8jRUn/IkRI/yJESP8hQ0j/IUNH/yFCR/8gQUb/IEFG/yBARf8fP0X/Hz9E/x8+RP8ePUP/Hj1D/x48Q/8dPEL/HTtC/x07Qf8cOkH/HDlA/xw5QP8bOD//Gzg//xs3P/8aNz7/GjY+/xo2Pf8aNT3/GTU9/xk0PP8ZNDz/GDQ8/xgzO/8YMzv/GDI7/xcyOv8XMTr/FzE6/xcxOf8WMDn/FjA4/xYwOP8WLzj/FS83/xUuN/8VLjf/FS42/xQtNv8ULTb/FCw2/xQsNv8ULDX/FCs1/xMrNf8TKzX/Eys0/xMqNP8TKjP/Eyoz/xMqM/8SKTP/Eiky/xIoMv8SKDH/Eigx/xIoMf8SJzH/EScw/xEmMP8RJjD/ESYw/xAmL/8QJS7/ECUu/xAlLv8QJC3/ECQt/xAjLf8QIyz/DyMs/w8jLP8PIiv/DiIr/w4iK/8OISr/DiEq/w4gKf8OICn/DiAo/w4fKP8NHyj/DR8n/w0eJ/8NHib/DR4m/w0eJv8NHSb/DB0l/wwdJf8MHCX/DBwk/wsbJP8LGyT/Cxsj/wsaI/8LGiP/Cxoi/wsaIv8LGiL/Chkh/w==' }, ZOOM3 = 2.2, MTN_H = 80, MTN_W = 1, BUMP3 = .7;
   const LAYER3 = { TERRAIN_GRASS: 0, TERRAIN_PLAINS: 1, TERRAIN_DESERT: 2, TERRAIN_TUNDRA: 3, TERRAIN_SNOW: 4, TERRAIN_COAST: 6, TERRAIN_OCEAN: 7 };
   const HS3 = { dir: [.866, .5], reach: 280, slope: .1146, bias: .85, k: 1.96, lo: 4, rng: 96 };
   const SKY3 = [[.0946, .0821, .0518], [.0464, .174, .4147], [.0863, .0981, .0986], [.0696, .1289, .2195], [.0861, .0988, .1004], [.0731, .1199, .1927]];
@@ -2244,6 +2304,7 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
       return q;
     });
     T3.buckets = buckets; T3.bucket = B; T3.nearC = new Map();
+    wetGrid3d();
     const PB = PW3 / 2, pb = new Map();
     for (const q of T3.relief) if (q.pc) { const k = Math.floor(q.X / PB) * 4096 + Math.floor(q.Z / PB); if (!pb.has(k)) pb.set(k, []); pb.get(k).push(q); }
     T3.pbuckets = pb; T3.pbucket = PB; T3.pnearC = new Map();
@@ -2319,25 +2380,44 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
     for (let i = 0; i < l.length; i++) fn(l[i]);
   }
   function height3d(X, Z) {
-    let ws = 0, ww = 0, h = 0, os = 0, ow = 0;
-    const RR = R3 * R3 * 1.44, RO = R3 * R3 * 3.6;
-    near3d(X, Z, q => {
-      const dx = X - q.X, dz = Z - q.Z, d2 = dx * dx + dz * dz, t = d2 / RR;
-      if (d2 < RO) { const ko = (1 - d2 / RO) * (1 - d2 / RO); os += ko; ow += ko * (q.water > 1 ? 1 : 0); }
-      if (t >= 1) return;
-      const k = (1 - t) * (1 - t);
-      ws += k; ww += k * Math.min(1, q.water);
-    });
+    let h = 0;
     nearPiece3d(X, Z, q => {
       const [u, v] = pieceUV(q, X, Z), hb = sampleP(q.pc, q.pc.hb, u, v);
       if (hb > 0) h += sampleP(q.pc, q.pc.h, u, v) * q.pc.top * PIECE_K * hb;
     });
-    const wet = ws ? ww / ws : 0;
-    return h - 14 * wet - (os ? 16 * wet * ow / os : 0);
+    const [px, pz] = warp3d(X, Z), G = T3.wg;
+    if (!G) return h;
+    const fx = Math.min(Math.max((px - G.x0) / G.S, 0), G.w - 1.001), fz = Math.min(Math.max((pz - G.z0) / G.S, 0), G.h - 1.001);
+    const i = fx | 0, j = fz | 0, tx = fx - i, tz = fz - j, o = j * G.w + i;
+    const bl = f => (f[o] * (1 - tx) + f[o + 1] * tx) * (1 - tz) + (f[o + G.w] * (1 - tx) + f[o + G.w + 1] * tx) * tz;
+    const sm = v => { const t = Math.min(Math.max((v - .5) / WET3.w * .5 + .5, 0), 1); return t * t * (3 - 2 * t); };
+    return h + (38 * sm(bl(G.a)) + 21 * sm(bl(G.b)) - 59) / 1.96;
+  }
+  function warp3d(X, Z) {
+    return [X + R3 * (.1 * Math.sin(X * .029 + Z * .019) + .07 * Math.sin(X * .061 - Z * .047 + 1.7) + .06 * Math.sin(X * .13 + Z * .11 + 4.1) + .05 * Math.sin(X * .23 - Z * .19 + 2.9) + .03 * Math.sin(X * .41 + Z * .37)),
+      Z + R3 * (.1 * Math.sin(Z * .027 - X * .021 + 2.3) + .07 * Math.sin(Z * .058 + X * .044) + .06 * Math.sin(Z * .14 - X * .12 + .7) + .05 * Math.sin(Z * .25 + X * .17 + 5.1) + .03 * Math.sin(Z * .43 - X * .39 + 1.3))];
+  }
+  function wetGrid3d() {
+    const g = st.g, S = 8, x0 = -R3 * 4, z0 = -R3 * 3, x1 = (g.maxX - g.minX + 3) * SQ3 * R3 + R3 * 4, z1 = ((g.maxY - g.minY) * 1.5 + 4) * R3 + R3 * 2;
+    const w = Math.ceil((x1 - x0) / S) + 1, h = Math.ceil((z1 - z0) / S) + 1, a = new Float32Array(w * h), b = new Float32Array(w * h);
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+      const X = x0 + i * S, Z = z0 + j * S;
+      let d = 1e18, wv = 0;
+      near3d(X, Z, q => { const e = (X - q.X) * (X - q.X) + (Z - q.Z) * (Z - q.Z); if (e < d) { d = e; wv = q.water; } });
+      a[j * w + i] = wv > 1 ? 0 : 1; b[j * w + i] = wv ? 0 : 1;
+    }
+    const sg = WET3.s / S, r = Math.ceil(sg * 3), k = new Float32Array(2 * r + 1);
+    for (let t = -r; t <= r; t++) k[t + r] = Math.exp(-t * t / (2 * sg * sg));
+    const ks = k.reduce((s, v) => s + v, 0), tmp = new Float32Array(w * h);
+    const blur = f => {
+      for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { let s = 0; for (let m = -r; m <= r; m++) s += f[j * w + Math.min(Math.max(i + m, 0), w - 1)] * k[m + r]; tmp[j * w + i] = s / ks; }
+      for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { let s = 0; for (let m = -r; m <= r; m++) s += tmp[Math.min(Math.max(j + m, 0), h - 1) * w + i] * k[m + r]; f[j * w + i] = s / ks; }
+    };
+    blur(a); blur(b);
+    T3.wg = { x0, z0, S, w, h, a, b };
   }
   function weights3d(X, Z, out, o) {
-    const px = X + R3 * (.1 * Math.sin(X * .029 + Z * .019) + .07 * Math.sin(X * .061 - Z * .047 + 1.7) + .06 * Math.sin(X * .13 + Z * .11 + 4.1) + .05 * Math.sin(X * .23 - Z * .19 + 2.9) + .03 * Math.sin(X * .41 + Z * .37));
-    const pz = Z + R3 * (.1 * Math.sin(Z * .027 - X * .021 + 2.3) + .07 * Math.sin(Z * .058 + X * .044) + .06 * Math.sin(Z * .14 - X * .12 + .7) + .05 * Math.sin(Z * .25 + X * .17 + 5.1) + .03 * Math.sin(Z * .43 - X * .39 + 1.3));
+    const [px, pz] = warp3d(X, Z);
     let dmin = 1e9, sum = 0;
     near3d(px, pz, q => { const d = Math.hypot(px - q.X, pz - q.Z); if (d < dmin) dmin = d; });
     for (let i = 0; i < 12; i++) out[o + i] = 0;
@@ -2461,23 +2541,65 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
     return m;
   }
   function waterMat3d() {
-    const THREE = window.THREE, info = T3.man.terrain && T3.man.terrain.waternrm;
-    const nm = info ? tex3d(info.file) : null;
-    if (nm) { nm.wrapS = nm.wrapT = THREE.RepeatWrapping; nm.anisotropy = 4; }
-    const m = new THREE.MeshPhongMaterial({ color: 0xffffff, specular: 0xe6efe8, shininess: 55, transparent: true, depthWrite: false, normalMap: nm, normalScale: new THREE.Vector2(1.6, 1.6) });
+    const THREE = window.THREE, T = T3.man.terrain || {}, W = WATER3;
+    gameU3d();
+    const lt = k => { const t = T[k] ? tex3d(T[k].file) : T3.blank; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
+    const ramp = new THREE.DataTexture(Uint8Array.from(atob(W.ramp), c => c.charCodeAt(0)), 256, 1);
+    ramp.magFilter = ramp.minFilter = THREE.LinearFilter; ramp.needsUpdate = true;
+    const m = new THREE.MeshPhongMaterial({ color: 0xffffff, transparent: true, depthWrite: false });
     m.onBeforeCompile = sh => {
-      sh.uniforms.tGround = { value: T3.groundTex };
-      sh.uniforms.gRep = { value: T3.groundTex.repeat };
-      sh.uniforms.gOff = { value: T3.groundTex.offset };
+      const v = a => new THREE.Vector4(...a), u3 = a => new THREE.Vector3(...a);
+      Object.assign(sh.uniforms, { tGround: { value: T3.groundTex }, gRep: { value: T3.groundTex.repeat }, gOff: { value: T3.groundTex.offset }, tLb: { value: lt('water_lb') }, tLm: { value: lt('water_lm') }, tRamp: { value: ramp },
+        wS: { value: v(W.s) }, wK: { value: new THREE.Vector2(W.c, W.w) }, wSun: { value: u3(W.sun) }, wSky: { value: u3(W.sky) }, wSunC: { value: v(W.sunC) }, wSkyC: { value: v(W.skyC) }, wVA: { value: v(W.vA) }, wVB: { value: v(W.vB) }, wLev: { value: WATER } });
       sh.vertexShader = 'attribute float depth;\nvarying float vDepth;\nvarying vec2 vWw;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvDepth = depth;\nvWw = (modelMatrix * vec4(position, 1.0)).xz;');
-      sh.fragmentShader = 'varying float vDepth;\nvarying vec2 vWw;\nuniform sampler2D tGround;\nuniform vec2 gRep;\nuniform vec2 gOff;\n' + sh.fragmentShader.replace('#include <color_fragment>', `
-        float dk = smoothstep(0.0, 24.0, vDepth);
-        diffuseColor.rgb = mix(mix(vec3(.43, .6, .42), vec3(.2, .27, .42), dk), mix(vec3(.46, .52, .52), vec3(.4, .45, .49), dk), texture2D(tFog, vFogW * fogS).r);
-        diffuseColor.a = mix(.55, .94, smoothstep(0.0, 10.0, vDepth)) * smoothstep(-1.5, .5, vDepth);
+      sh.fragmentShader = `varying float vDepth;
+varying vec2 vWw;
+uniform sampler2D tGround;
+uniform vec2 gRep;
+uniform vec2 gOff;
+uniform sampler2D tLb;
+uniform sampler2D tLm;
+uniform sampler2D tRamp;
+uniform vec4 wS;
+uniform vec2 wK;
+uniform vec3 wSun;
+uniform vec3 wSky;
+uniform vec4 wSunC;
+uniform vec4 wSkyC;
+uniform vec4 wVA;
+uniform vec4 wVB;
+uniform float wLev;
+float wLobe(vec2 e, vec3 sg, float ip, out float q) {
+  float sx = sg.x + ip, sy = sg.y + ip, det = sx * sy - sg.z * sg.z;
+  q = .5 * (sx * e.y * e.y - 2.0 * sg.z * e.x * e.y + sy * e.x * e.x) / det;
+  return det <= 0.0 || q >= 16.0 ? 0.0 : exp(-q) / sqrt(det);
+}
+vec3 wX(vec2 a, vec2 b) { return vec3(2.0 * a.x * b.x, 2.0 * a.y * b.y, a.x * b.y + a.y * b.x); }
+` + sh.fragmentShader.replace('#include <color_fragment>', `
+        vec2 pw = vec2(vWw.x, -vWw.y) * .5;
+        vec4 A0 = texture2D(tLb, pw * wS.x + wK.x), C0 = texture2D(tLm, pw * wS.x + wK.x);
+        vec4 A1 = texture2D(tLb, vec2(-pw.x, pw.y) * wS.y + wK.x), C1 = texture2D(tLm, vec2(-pw.x, pw.y) * wS.y + wK.x);
+        vec4 A2 = texture2D(tLb, -pw * wS.z + wK.x), C2 = texture2D(tLm, -pw * wS.z + wK.x);
+        vec4 A3 = texture2D(tLb, vec2(pw.x, -pw.y) * wS.w + wK.x), C3 = texture2D(tLm, vec2(pw.x, -pw.y) * wS.w + wK.x);
+        vec2 b0 = A0.xy * 2.0 - 1.0, b1 = (A1.xy * 2.0 - 1.0) * vec2(-1.0, 1.0), b2 = 1.0 - A2.xy * 2.0, b3 = (A3.xy * 2.0 - 1.0) * vec2(1.0, -1.0);
+        float ww = wK.y;
+        vec2 wB = ww * (b0 + b1 + b2 + b3);
+        vec3 wM = ww * ww * (vec3(C0.xy, A0.z * 2.0 - 1.0) + vec3(C1.xy, 1.0 - A1.z * 2.0) + vec3(C2.xy, A2.z * 2.0 - 1.0) + vec3(C3.xy, 1.0 - A3.z * 2.0) + wX(b0, b1) + wX(b0, b2) + wX(b0, b3) + wX(b1, b2) + wX(b1, b3) + wX(b2, b3));
+        vec3 sg = vec3(wM.x - wB.x * wB.x, wM.y - wB.y * wB.y, wM.z - wB.x * wB.y), wN = vec3(wB, 1.0);
+        vec3 vP = normalize(cameraPosition - vec3(vWw.x, wLev, vWw.y)), vp = vec3(vP.x, -vP.z, vP.y);
+        float nl = clamp(dot(wSun, wN), 0.0, 1.0), qA, qG, qB;
+        vec3 va = normalize(mix(wVA.xyz, vp, wVA.w)) + wSun, vb = normalize(mix(wVB.xyz, vp, wVB.w)) + wSky;
+        float dA = wLobe(va.xy / va.z - wB, sg, 1.0 / wSunC.w, qA), dG = wLobe(va.xy / va.z - wB, sg, 16.0 / wSunC.w, qG) * .005, dB = wLobe(vb.xy / vb.z - wB, sg, 1.0 / wSkyC.w, qB);
+        float fr = 1.0 - dot(wN, vp);
+        fr = fr * fr * fr * fr * fr;
+        float wu = 1.0 - clamp(4.0 * (59.0 + 1.96 * (wLev - vDepth)) / 255.0, 0.0, 1.0);
+        vec4 rp = texture2D(tRamp, vec2(wu, .5));
+        vec3 rc = mix(rp.rgb / 12.92, pow((rp.rgb + .055) / 1.055, vec3(2.4)), step(.04045, rp.rgb));
+        vec3 wc = (dB * wSkyC.rgb + dA * wSunC.rgb) * fr + rc;
+        wc = wc * nl + rc * wSunC.rgb * dG + rc * qB * qB * qB * (1.0 - wu);
+        diffuseColor.a = rp.a;
       `).replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );', `
-        vec3 glintL = normalize((viewMatrix * vec4(-.25, .5, -1.0, 0.0)).xyz);
-        float glint = pow(max(dot(reflect(-glintL, normal), normalize(vViewPosition)), 0.0), 40.0);
-        outgoingLight += vec3(1.0, .97, .9) * glint * .55 * (1.0 - texture2D(tFog, vFogW * fogS).r);
+        outgoingLight = pow(max(wc, 0.0), vec3(1.0 / 2.2));
         vec4 gov = texture2D(tGround, vWw * gRep + gOff);
         outgoingLight = outgoingLight * (1.0 - gov.a) + gov.rgb;
         gl_FragColor = vec4( outgoingLight, diffuseColor.a );
@@ -2934,7 +3056,7 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
     T3.target[1] = Math.min(maxZ, Math.max(0, T3.target[1]));
     const [tx, tz] = T3.target, ty = Math.max(0, height3d(tx, tz));
     const D = R3 * bh / (2 * Math.tan(FOV * Math.PI / 360) * rs);
-    const tilt = Math.min(75, Math.max(30, 40 + 5 * Math.min(1, Math.max(0, (D - 800) / 550)) + (T3.tiltAdd || 0))) * Math.PI / 180;
+    const tilt = Math.min(75, Math.max(30, 41.24 + 5 * Math.min(1, Math.max(0, (D - 800) / 550)) + (T3.tiltAdd || 0))) * Math.PI / 180;
     T3.cam.position.set(tx, ty + D * Math.sin(tilt), tz + D * Math.cos(tilt));
     T3.cam.lookAt(tx, ty, tz);
     T3.cam.far = D * 6;
