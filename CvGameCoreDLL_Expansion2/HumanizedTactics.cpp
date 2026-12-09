@@ -168,6 +168,7 @@ struct Battlefield
 	bool bTwoTurnCity;
 	bool bAllCityStrikes;
 	bool bExitBudget;
+	bool bPlaceExit;
 	bool bWoundedHold;
 	bool bWoundedHeal;
 	bool bAssaultTiming;
@@ -654,6 +655,7 @@ void Collect(CvPlayerAI& kPlayer, Battlefield& kField)
 	kField.bTwoTurnCity = HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_TWO_TURN_CITY", kPlayer.GetID());
 	kField.bAllCityStrikes = HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_ALL_CITY_STRIKES", kPlayer.GetID());
 	kField.bExitBudget = HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_EXIT_BUDGET", kPlayer.GetID());
+	kField.bPlaceExit = HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_PLACE_EXIT", kPlayer.GetID());
 	kField.bWoundedHold = HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_WOUNDED_HOLD", kPlayer.GetID());
 	kField.bWoundedHeal = HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_WOUNDED_HEAL", kPlayer.GetID());
 	kField.bAssaultTiming = HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_ASSAULT_TIMING", kPlayer.GetID());
@@ -755,7 +757,7 @@ void Collect(CvPlayerAI& kPlayer, Battlefield& kField)
 		}
 	}
 	kField.aEnemyFalling.clear();
-	for(size_t i = 0; i < kField.aEnemyCities.size() && (kField.bTwoTurnCity || kField.bExitBudget); i++)
+	for(size_t i = 0; i < kField.aEnemyCities.size() && (kField.bTwoTurnCity || kField.bExitBudget || kField.bPlaceExit); i++)
 	{
 		const CvCity* pCity = kField.aEnemyCities[i];
 		if(HumanizedWar::FallTurns(kPlayer, pCity, HumanizedWar::CityZone(pCity, eTeam) + 2) <= 1)
@@ -2547,7 +2549,7 @@ bool CanLeaveCityFire(const Battlefield& kField, const CvUnit* pUnit, const CvPl
 			const CvPlot* pTo = plotDirection(pAt->getX(), pAt->getY(), (DirectionTypes)iDir);
 			if(pTo == NULL || pTo->isWater() != bSea || pTo->isImpassable() || !pUnit->canEnterTerrain(*pTo) || pTo->isVisibleEnemyUnit(pUnit->getOwner()) || (pTo->isCity() && !pTo->isFriendlyCity(*pUnit, false)))
 				continue;
-			if(!InCityFire(kField, pUnit, pTo) && !(bField && InEnemyReach(kField, pTo)))
+			if(!InCityFire(kField, pUnit, pTo) && !(bField && InEnemyReach(kField, pTo)) && !(kField.bPlaceExit && pUnit->IsCombatUnit() && HasOwnCombatUnit(pTo, pUnit->getOwner(), pUnit)))
 				return true;
 			const bool bStop = CvUnitMovement::ConsumesAllMoves(pUnit, pAt, pTo) || CvUnitMovement::IsSlowedByZOC(pUnit, pAt, pTo);
 			const int iNext = bStop ? 0 : std::max(0, iLeft - CvUnitMovement::MovementCost(pUnit, pAt, pTo, iBase, iFull, iLeft));
@@ -2592,6 +2594,28 @@ bool Survives(const Battlefield& kField, const CvUnit* pUnit, const CvPlot* pPlo
 	if(kField.bFieldExit && iIncoming > 0 && iIncoming < pUnit->GetCurrHitPoints() && iIncoming * 2 >= pUnit->GetCurrHitPoints() && !pPlot->isFriendlyCity(*pUnit, false) && !CanLeaveCityFire(kField, pUnit, pPlot, true))
 		return false;
 	return iIncoming < pUnit->GetCurrHitPoints();
+}
+
+int TrapCost(const Battlefield& kField, const CvUnit* pUnit, const CvPlot* pPlot)
+{
+	if(!kField.bPlaceExit || pPlot->isFriendlyCity(*pUnit, false))
+		return 0;
+	const int iHP = pUnit->GetCurrHitPoints();
+	const int iIncoming = Threat(kField, pUnit, pPlot, iHP, NULL);
+	if(iIncoming >= iHP)
+		return 0;
+	const int iFortify = pPlot == pUnit->plot() ? 0 : -pUnit->fortifyModifier();
+	int iNext = 0;
+	for(size_t i = 0; i < kField.aEnemyCities.size(); i++)
+	{
+		const CvCity* pCity = kField.aEnemyCities[i];
+		if(CityShootsAt(pCity, pPlot) && std::find(kField.aEnemyFalling.begin(), kField.aEnemyFalling.end(), pCity->plot()) == kField.aEnemyFalling.end())
+			iNext = std::max(iNext, CityHit(pCity, pUnit, pPlot, iFortify, 0));
+	}
+	if(iNext == 0 || iIncoming + iNext < iHP || CanLeaveCityFire(kField, pUnit, pPlot))
+		return 0;
+	const int iValue = UnitValue(pUnit);
+	return (iValue * (iHP - iIncoming) / pUnit->GetMaxHitPoints() + iValue * KILL_BONUS_PERCENT / 100) * kField.iRisk / 100;
 }
 
 bool RingRisk(const CvPlayer& kPlayer, const Battlefield& kField, const CvUnit* pUnit)
@@ -2946,7 +2970,7 @@ void PlaceMelee(CvPlayerAI& kPlayer, ReachCache& kCache, CvUnit* pUnit, const st
 			continue;
 		if(bOutside && Distance(kSpot.pPlot, pReserveGoal) <= iReserve)
 			continue;
-		const int iScore = MeleeSpotScore(kPlayer, pUnit, kSpot.pPlot, kField, pStep) - (kField.bCsLand && HumanizedExplore::Trespass(kPlayer, kSpot.pPlot) ? CS_LAND_COST : 0);
+		const int iScore = MeleeSpotScore(kPlayer, pUnit, kSpot.pPlot, kField, pStep) - (kField.bCsLand && HumanizedExplore::Trespass(kPlayer, kSpot.pPlot) ? CS_LAND_COST : 0) - TrapCost(kField, pUnit, kSpot.pPlot);
 		if(iScore > iBestScore)
 		{
 			iBestScore = iScore;
@@ -3023,7 +3047,7 @@ void PlaceRanged(CvPlayerAI& kPlayer, ReachCache& kCache, CvUnit* pUnit, const s
 			continue;
 		if(bAway && IsFalling(kField, kSpot.pPlot))
 			continue;
-		int iScore = -Exposure(kField, pUnit, kSpot.pPlot, pUnit->GetCurrHitPoints(), NULL) + TerrainValue(pUnit, kSpot.pPlot);
+		int iScore = -Exposure(kField, pUnit, kSpot.pPlot, pUnit->GetCurrHitPoints(), NULL) - TrapCost(kField, pUnit, kSpot.pPlot) + TerrainValue(pUnit, kSpot.pPlot);
 		const bool bFloor = kField.bHoldWall && bAssault && kSpot.pPlot == pUnit->plot() && Distance(kSpot.pPlot, pGoal) == 1 && pGoal->getPlotCity() && pGoal->getPlotCity()->GetMaxHitPoints() - pGoal->getPlotCity()->getDamage() <= 1;
 		const bool bHold = bFloor || (bHoldWall && Distance(kSpot.pPlot, pGoal) == 1 && MeleeBehind(kPlayer, kSpot.pPlot, pUnit));
 		if(bHold)
