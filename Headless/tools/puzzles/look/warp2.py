@@ -7,6 +7,8 @@ SQ3 = 3 ** .5
 R3 = 74
 def W(x, y):
     return np.array([(x + (.5 if y & 1 else 0)) * SQ3 * R3, -y * 1.5 * R3])
+FW, FH = P.get('W', 3840), P.get('H', 2160)
+FOC, CX, CY = P.get('foc', FH / 2 / np.tan(np.radians(P['fov']) / 2)), P.get('cx', FW / 2), P.get('cy', FH / 2)
 def proj(pw):
     e, f, D, tx, tz = np.radians(P['elev']), np.radians(P['fov']), P['D'], P['tx'], P['tz']
     cam = np.array([tx, D * np.sin(e), tz + D * np.cos(e)])
@@ -14,13 +16,14 @@ def proj(pw):
     out = []
     for X, Z in pw:
         d = np.array([X, 0, Z]) - cam; z = d @ fwd
-        out.append(((d @ right) / z / np.tan(f / 2) * 1080 + 1920, 1080 - (d @ up) / z / np.tan(f / 2) * 1080))
+        out.append(((d @ right) / z * FOC + CX, CY - (d @ up) / z * FOC))
     return np.array(out)
 Pl = json.load(open(plots_json))
+o = Image.open(ours_png).convert('RGB')
 src, dst = [], []
 for row in Pl:
     sx, sy = row[-1]
-    if -500 < sx < 4300 and -500 < sy < 2700:
+    if -500 < sx < o.width + 460 and -500 < sy < o.height + 540:
         src.append((sx, sy)); dst.append(proj([W(row[0], row[1])])[0])
 src, dst = np.array(src, float), np.array(dst, float)
 def homog(a, b):
@@ -30,10 +33,10 @@ def homog(a, b):
     H = np.linalg.svd(np.array(A))[2][-1].reshape(3, 3)
     return H / H[2, 2]
 Hinv = homog(dst, src)
-o = Image.open(ours_png).convert('RGB')
-w = o.transform((3840, 2160), Image.PERSPECTIVE, tuple(Hinv.ravel()[:8]), Image.BICUBIC)
+w = o.transform((FW, FH), Image.PERSPECTIVE, tuple(Hinv.ravel()[:8]), Image.BICUBIC)
 w.save(out)
 g = Image.open(game_png).convert('RGB')
-a, c = g.resize((1920, 1080)), w.resize((1920, 1080))
-r = Image.new('RGB', (1920, 2170), (255, 255, 255)); r.paste(a, (0, 0)); r.paste(c, (0, 1090))
+sw, sh = (FW // 2, FH // 2) if FW > 1920 else (FW, FH)
+a, c = g.resize((sw, sh)), w.resize((sw, sh))
+r = Image.new('RGB', (sw, sh * 2 + 10), (255, 255, 255)); r.paste(a, (0, 0)); r.paste(c, (0, sh + 10))
 r.save(out.replace('.png', '-full.jpg'), quality=88)
