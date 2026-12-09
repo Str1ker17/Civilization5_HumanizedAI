@@ -63,6 +63,7 @@ const int CAPTURER_TARGET_PERCENT = 200;
 const int PILLAGE_TIE = 4;
 const int FORMATION_TIE = 2;
 const int CLEAR_RANGE = 6;
+const int CS_LAND_COST = 10;
 
 enum ActionType
 {
@@ -172,6 +173,7 @@ struct Battlefield
 	bool bGeneralFirst;
 	bool bFieldExit;
 	bool bReply;
+	bool bCsLand;
 	std::vector< std::vector< std::pair<int, int> > > aStrikes;
 	std::vector<CvCity*> aGarrison;
 	int iGarrisonStrength;
@@ -620,6 +622,7 @@ void Collect(CvPlayerAI& kPlayer, Battlefield& kField)
 	kField.bGeneralFirst = HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_GENERAL_FIRST", kPlayer.GetID());
 	kField.bFieldExit = HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_FIELD_EXIT", kPlayer.GetID());
 	kField.bReply = HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_REPLY_MODEL", kPlayer.GetID());
+	kField.bCsLand = HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_CS_SIEGE_LAND", kPlayer.GetID());
 	const TeamTypes eTeam = kPlayer.getTeam();
 	for(int iPlayer = 0; iPlayer < MAX_PLAYERS; iPlayer++)
 	{
@@ -2809,7 +2812,7 @@ void PlaceMelee(CvPlayerAI& kPlayer, ReachCache& kCache, CvUnit* pUnit, const st
 			continue;
 		if(bOutside && Distance(kSpot.pPlot, pReserveGoal) <= iReserve)
 			continue;
-		const int iScore = MeleeSpotScore(kPlayer, pUnit, kSpot.pPlot, kField, pStep);
+		const int iScore = MeleeSpotScore(kPlayer, pUnit, kSpot.pPlot, kField, pStep) - (kField.bCsLand && HumanizedExplore::Trespass(kPlayer, kSpot.pPlot) ? CS_LAND_COST : 0);
 		if(iScore > iBestScore)
 		{
 			iBestScore = iScore;
@@ -2895,6 +2898,8 @@ void PlaceRanged(CvPlayerAI& kPlayer, ReachCache& kCache, CvUnit* pUnit, const s
 			iScore += (bAssault ? ASSAULT_VALUE : 0) + ((bSiege && kSpot.iMoves >= iDenominator) ? SIEGE_READY_VALUE : IN_RANGE_VALUE);
 		else
 			iScore -= ApproachCost(kPlayer, pUnit, kSpot.pPlot, kField, pStep);
+		if(kField.bCsLand && HumanizedExplore::Trespass(kPlayer, kSpot.pPlot))
+			iScore -= CS_LAND_COST;
 		if(iScore > iBestScore)
 		{
 			iBestScore = iScore;
