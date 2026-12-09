@@ -2099,6 +2099,9 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
         outgoingLight = mix(outgoingLight, lut3(tGame`);
       };
       m.customProgramCacheKey = () => 'cut-game';
+    } else if (kind === 'plane') {
+      m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb *= diffuseColor.rgb;'); fogify3d(sh); };
+      m.customProgramCacheKey = () => 'plane-sq';
     } else m.onBeforeCompile = sh => fogify3d(sh);
     if (kind === 'plane') { m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -2; }
     if (kind === 'field') { m.polygonOffset = true; m.polygonOffsetFactor = -1; m.polygonOffsetUnits = -1; }
