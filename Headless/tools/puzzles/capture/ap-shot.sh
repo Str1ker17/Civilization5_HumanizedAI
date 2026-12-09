@@ -25,20 +25,25 @@ gfx() {
 gfx FullScreen 0
 gfx WindowResX "$SW"
 gfx WindowResY "$SH"
+case ${PRESET:-high} in
+low) set -- 0 0 0 0 0 0 0 0 0 1 ;;
+medium) set -- 1 2 2 1 2 2 1 2 1 4 ;;
+*) set -- 2 3 3 1 3 3 2 3 2 "${MSAA:-4}" ;;
+esac
 gfx AllowSM41 1
 gfx AllowSM50 1
 gfx EnableShadows 1
 gfx EnableSoftShadows 1
-gfx OverlayLevel 2
-gfx ShadowLevel 3
-gfx ReflectionLevel 3
-gfx TextureQuality 1
-gfx FOWLevel 3
-gfx TerrainDetailLevel 3
-gfx TerrainTessLevel 2
-gfx TerrainShadowQuality 3
-gfx TerrainWaterQuality 2
-gfx MSAASamples ${MSAA:-4}
+gfx OverlayLevel "$1"
+gfx ShadowLevel "$2"
+gfx ReflectionLevel "$3"
+gfx TextureQuality "$4"
+gfx FOWLevel "$5"
+gfx TerrainDetailLevel "$6"
+gfx TerrainTessLevel "$7"
+gfx TerrainShadowQuality "$8"
+gfx TerrainWaterQuality "$9"
+gfx MSAASamples "${10}"
 touch "$RD/cap/.start"
 sh "$WT/tools/game/slotgame.sh" p99 "${DLL:-/home/striker/tmp/claude/civ5/dlls/dll-gen61.dll}"
 if [ -z "${NOTRACE:-}" ]; then
@@ -57,7 +62,7 @@ cd "$WT" || exit 1
 if [ -z "${NOTRACE:-}" ]; then
 	XENV="PROTON_USE_WINED3D=1 WINEDLLOVERRIDES=d3d11,dxgi=n,b;winepulse.drv=d;winealsa.drv=d TRACE_FILE=Z:\\home\\striker\\snap\\steam\\common\\civ5-rd\\cap\\civ5.trace"
 else
-	XENV="WINEDLLOVERRIDES=winepulse.drv=d;winealsa.drv=d"
+	XENV="MESA_VK_WSI_DEBUG=sw DXVK_CONFIG=dxgi.syncInterval=0 WINEDLLOVERRIDES=winepulse.drv=d;winealsa.drv=d"
 fi
 START_TIMEOUT=${START_TIMEOUT:-2400} WINDOW_TIMEOUT=${WINDOW_TIMEOUT:-600} SLOT=p99 XVFB_DISPLAY=$DISP XVFB_ENV=$XENV WINDOW_X=$SW WINDOW_Y=$SH SLOT_LOWGFX=0 GAMEVIEW_SET=1 GAMEVIEW='' \
 	LOAD="C:\\users\\steamuser\\Documents\\My Games\\Sid Meier's Civilization 5\\Saves\\single\\$NAME" \
