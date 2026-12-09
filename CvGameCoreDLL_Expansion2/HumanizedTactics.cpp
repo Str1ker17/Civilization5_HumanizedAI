@@ -65,6 +65,7 @@ const int FORMATION_TIE = 2;
 const int CLEAR_RANGE = 6;
 const int CS_LAND_COST = 10;
 const int MEMORY_TURNS = 2;
+const int TACTICS_STATE_VERSION = 1;
 
 enum ActionType
 {
@@ -176,7 +177,7 @@ struct Battlefield
 	bool bReply;
 	bool bCsLand;
 	bool bMemory;
-	std::vector< std::pair<const CvUnit*, int> > aRemembered;
+	std::vector<HumanizedMemo> aRemembered;
 	std::vector< std::vector< std::pair<int, int> > > aStrikes;
 	std::vector<CvCity*> aGarrison;
 	int iGarrisonStrength;
@@ -575,45 +576,39 @@ bool MinorUnitMatters(const CvPlayer& kPlayer, const CvUnit* pUnit)
 	return pTarget && Distance(pTarget, pUnit->plot()) <= 3;
 }
 
-struct Memo
-{
-	int iPlot;
-	int iTurn;
-};
-
-std::map<std::pair<int, int>, Memo>& Memory(PlayerTypes ePlayer)
-{
-	static std::map<std::pair<int, int>, Memo> s_aMemory[MAX_PLAYERS];
-	return s_aMemory[ePlayer];
-}
-
 bool s_bForecastOnly = false;
 
-void Remember(const CvPlayer& kPlayer, Battlefield& kField)
+void Remember(CvPlayerAI& kPlayer, Battlefield& kField)
 {
 	kField.aRemembered.clear();
 	if(!kField.bMemory || s_bForecastOnly)
 		return;
-	std::map<std::pair<int, int>, Memo>& aMemory = Memory(kPlayer.GetID());
+	std::vector<HumanizedMemo>& aMemory = kPlayer.GetHumanizedTactics().m_aMemory;
 	const int iTurn = GC.getGame().getGameTurn();
+	const TeamTypes eTeam = kPlayer.getTeam();
+	std::vector<HumanizedMemo> aKeep;
+	std::set< std::pair<int, int> > aiSeen;
 	for(size_t i = 0; i < kField.aEnemies.size(); i++)
 	{
 		const CvUnit* pEnemy = kField.aEnemies[i];
-		const Memo kMemo = {pEnemy->plot()->GetPlotIndex(), iTurn};
-		aMemory[std::make_pair((int)pEnemy->getOwner(), pEnemy->GetID())] = kMemo;
-	}
-	for(std::map<std::pair<int, int>, Memo>::iterator it = aMemory.begin(); it != aMemory.end();)
-	{
-		const CvUnit* pEnemy = GET_PLAYER((PlayerTypes)it->first.first).getUnit(it->first.second);
-		if(pEnemy == NULL || pEnemy->isDelayedDeath() || !IsEnemy(kPlayer, pEnemy->getOwner()) || iTurn - it->second.iTurn > MEMORY_TURNS)
-		{
-			aMemory.erase(it++);
+		if(pEnemy->getDomainType() == DOMAIN_AIR)
 			continue;
-		}
-		if(!Sees(kPlayer, pEnemy) && pEnemy->IsCanAttack() && pEnemy->getDomainType() != DOMAIN_AIR)
-			kField.aRemembered.push_back(std::make_pair(pEnemy, it->second.iPlot));
-		++it;
+		const HumanizedMemo kMemo = {(int)pEnemy->getOwner(), pEnemy->GetID(), (int)pEnemy->getUnitType(), pEnemy->plot()->GetPlotIndex(), pEnemy->getDamage(), iTurn};
+		aKeep.push_back(kMemo);
+		aiSeen.insert(std::make_pair(kMemo.iOwner, kMemo.iUnit));
 	}
+	for(size_t i = 0; i < aMemory.size(); i++)
+	{
+		const HumanizedMemo& kMemo = aMemory[i];
+		if(aiSeen.count(std::make_pair(kMemo.iOwner, kMemo.iUnit)) > 0 || iTurn - kMemo.iTurn > MEMORY_TURNS || !IsEnemy(kPlayer, (PlayerTypes)kMemo.iOwner))
+			continue;
+		const CvPlot* pPlot = GC.getMap().plotByIndex(kMemo.iPlot);
+		if(pPlot == NULL || pPlot->isVisible(eTeam) || GC.getUnitInfo((UnitTypes)kMemo.iType) == NULL)
+			continue;
+		aKeep.push_back(kMemo);
+		kField.aRemembered.push_back(kMemo);
+	}
+	aMemory.swap(aKeep);
 }
 
 void Collect(CvPlayerAI& kPlayer, Battlefield& kField)
@@ -954,6 +949,33 @@ bool Strikes(const CvUnit* pEnemy, const CvPlot* pPlot)
 	return EnemyReaches(pEnemy, pPlot);
 }
 
+int MeleeStrike(int iAttack, int iDefense, int iRatio)
+{
+	int iDamage = GC.getATTACK_SAME_STRENGTH_MIN_DAMAGE() * iRatio / GC.getMAX_HIT_POINTS();
+	iDamage += (GC.getATTACK_SAME_STRENGTH_POSSIBLE_EXTRA_DAMAGE() - 1) * iRatio / GC.getMAX_HIT_POINTS() / 2;
+	double fRatio = iDefense > 0 ? double(iAttack) / iDefense : double(iAttack);
+	if(iDefense > iAttack)
+		fRatio = double(iDefense) / iAttack;
+	fRatio = (fRatio + 3) / 4;
+	fRatio = pow(fRatio, 4.0);
+	fRatio = (fRatio + 1) / 2;
+	if(iDefense > iAttack)
+		fRatio = 1 / fRatio;
+	return int(iDamage * fRatio) / 100;
+}
+
+int MemoHit(const HumanizedMemo& kMemo, const CvUnitEntry& kInfo, const CvUnit* pUnit, const CvPlot* pPlot, int iFortify)
+{
+	const int iRatio = std::max(0, GC.getMAX_HIT_POINTS() - kMemo.iDamage * GC.getWOUNDED_DAMAGE_MULTIPLIER() / 100);
+	if(kInfo.GetRangedCombat() > 0)
+	{
+		if(!pUnit->IsCanDefend())
+			return GC.getNONCOMBAT_UNIT_RANGED_DAMAGE();
+		return std::max(1, StrikeDamage(kInfo.GetRangedCombat() * 100, RangedDefense(pUnit, pPlot, NULL, (PlayerTypes)kMemo.iOwner, iFortify, 0), iRatio));
+	}
+	return std::max(1, MeleeStrike(kInfo.GetCombat() * 100, pUnit->GetMaxDefenseStrength(pPlot, NULL) + pUnit->GetBaseCombatStrength() * iFortify, iRatio));
+}
+
 void ReplyRow(const Battlefield& kField, const CvUnit* pUnit, const CvPlot* pPlot, std::vector< std::pair<int, int> >& aRow)
 {
 	aRow.clear();
@@ -981,12 +1003,14 @@ void ReplyRow(const Battlefield& kField, const CvUnit* pUnit, const CvPlot* pPlo
 	}
 	for(int i = 0; i < (int)kField.aRemembered.size(); i++)
 	{
-		const CvUnit* pEnemy = kField.aRemembered[i].first;
-		const CvPlot* pFrom = GC.getMap().plotByIndexUnchecked(kField.aRemembered[i].second);
+		const HumanizedMemo& kMemo = kField.aRemembered[i];
+		const CvUnitEntry* pInfo = GC.getUnitInfo((UnitTypes)kMemo.iType);
+		const CvPlot* pFrom = GC.getMap().plotByIndexUnchecked(kMemo.iPlot);
 		const int iDistance = Distance(pFrom, pPlot);
-		const bool bReach = pEnemy->IsCanAttackRanged() ? iDistance <= pEnemy->GetRange() + std::max(0, pEnemy->baseMoves() - 1) : (pEnemy->getDomainType() == DOMAIN_SEA ? pPlot->isWater() : !pPlot->isWater() && pFrom->getArea() == pPlot->getArea()) && iDistance <= pEnemy->baseMoves() + 1;
+		const int iMoves = pInfo->GetMoves();
+		const bool bReach = pInfo->GetRangedCombat() > 0 ? iDistance <= pInfo->GetRange() + std::max(0, iMoves - 1) : (pInfo->GetDomainType() == DOMAIN_SEA ? pPlot->isWater() : !pPlot->isWater() && pFrom->getArea() == pPlot->getArea()) && iDistance <= iMoves + 1;
 		if(bReach)
-			aRow.push_back(std::make_pair(iUnits + iCities + iGarrisons + i, EnemyHit(pEnemy, pUnit, pPlot, iFortify, 0)));
+			aRow.push_back(std::make_pair(iUnits + iCities + iGarrisons + i, MemoHit(kMemo, *pInfo, pUnit, pPlot, iFortify)));
 	}
 }
 
@@ -1005,7 +1029,7 @@ bool CertainShot(const Battlefield& kField, int iShot)
 	const int iUnits = (int)kField.aEnemies.size();
 	const int iFixed = iUnits + (int)kField.aEnemyCities.size() + (int)kField.aGarrison.size();
 	if(iShot >= iFixed)
-		return kField.aRemembered[iShot - iFixed].first->IsCanAttackRanged();
+		return GC.getUnitInfo((UnitTypes)kField.aRemembered[iShot - iFixed].iType)->GetRangedCombat() > 0;
 	return iShot >= iUnits || kField.aEnemies[iShot]->IsCanAttackRanged();
 }
 
@@ -4668,7 +4692,7 @@ void HumanizedTactics::LogForecast(CvPlayerAI& kPlayer)
 	for(size_t i = 0; i < kField.aEnemies.size(); i++)
 		strSeen += CvString::format(" %d:%d:%d", (int)kField.aEnemies[i]->getOwner(), kField.aEnemies[i]->GetID(), kField.aEnemies[i]->plot()->GetPlotIndex());
 	CvString strSeenLog;
-	strSeenLog.Format("%03d, %d, seen,%s", GC.getGame().getGameTurn(), (int)kPlayer.GetID(), strSeen.c_str());
+	strSeenLog.Format("%03d, %d, seen,%s, memory %d", GC.getGame().getGameTurn(), (int)kPlayer.GetID(), strSeen.c_str(), (int)kPlayer.GetHumanizedTactics().m_aMemory.size());
 	pLog->Msg(strSeenLog);
 	for(size_t iU = 0; iU < kField.aOurs.size(); iU++)
 	{
@@ -4896,4 +4920,45 @@ bool HumanizedTactics::Update(CvPlayerAI& kPlayer)
 	const FieldDanger kDanger(kField);
 	HumanizedExplore::Update(kPlayer, kDanger);
 	return kPlayer.hasBusyUnitOrCity();
+}
+
+void CvHumanizedTacticsState::Reset()
+{
+	m_aMemory.clear();
+}
+
+void CvHumanizedTacticsState::Read(FDataStream& kStream)
+{
+	Reset();
+	int iVersion = 0;
+	kStream >> iVersion;
+	int iCount = 0;
+	kStream >> iCount;
+	for(int i = 0; i < iCount; i++)
+	{
+		HumanizedMemo kMemo = {0, 0, 0, 0, 0, 0};
+		kStream >> kMemo.iOwner;
+		kStream >> kMemo.iUnit;
+		kStream >> kMemo.iType;
+		kStream >> kMemo.iPlot;
+		kStream >> kMemo.iDamage;
+		kStream >> kMemo.iTurn;
+		m_aMemory.push_back(kMemo);
+	}
+}
+
+void CvHumanizedTacticsState::Write(FDataStream& kStream) const
+{
+	kStream << TACTICS_STATE_VERSION;
+	kStream << (int)m_aMemory.size();
+	for(size_t i = 0; i < m_aMemory.size(); i++)
+	{
+		const HumanizedMemo& kMemo = m_aMemory[i];
+		kStream << kMemo.iOwner;
+		kStream << kMemo.iUnit;
+		kStream << kMemo.iType;
+		kStream << kMemo.iPlot;
+		kStream << kMemo.iDamage;
+		kStream << kMemo.iTurn;
+	}
 }

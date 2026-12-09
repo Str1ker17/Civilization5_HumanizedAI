@@ -26,6 +26,7 @@
 #include "CvUnitCycler.h"
 #include "HumanizedWar.h"
 #include "HumanizedPlan.h"
+#include "HumanizedTactics.h"
 
 class CvPlayerPolicies;
 class CvEconomicAI;
@@ -2035,6 +2036,7 @@ public:
 	CvPlayerAchievements& GetPlayerAchievements(){return m_kPlayerAchievements;}
 	CvHumanizedWarState& GetHumanizedWar(){return m_kHumanizedWar;}
 	CvHumanizedPlanState& GetHumanizedPlan(){return m_kHumanizedPlan;}
+	CvHumanizedTacticsState& GetHumanizedTactics(){return m_kHumanizedTactics;}
 
 	bool hasTurnTimerExpired();
 
@@ -2844,6 +2846,7 @@ protected:
 	CvPlayerAchievements m_kPlayerAchievements;
 	CvHumanizedWarState m_kHumanizedWar;
 	CvHumanizedPlanState m_kHumanizedPlan;
+	CvHumanizedTacticsState m_kHumanizedTactics;
 
 #ifdef CS_ALLYING_WAR_RESCTRICTION
 	FAutoVariable <std::vector< Firaxis::Array< int, MAX_MINOR_CIVS > >, CvPlayer> m_ppaaiTurnCSWarAllowing;

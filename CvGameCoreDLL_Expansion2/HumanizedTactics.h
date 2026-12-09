@@ -7,6 +7,27 @@ class CvCity;
 class CvPlayerAI;
 class CvPlot;
 class CvUnit;
+class FDataStream;
+
+struct HumanizedMemo
+{
+	int iOwner;
+	int iUnit;
+	int iType;
+	int iPlot;
+	int iDamage;
+	int iTurn;
+};
+
+class CvHumanizedTacticsState
+{
+public:
+	void Reset();
+	void Read(FDataStream& kStream);
+	void Write(FDataStream& kStream) const;
+
+	std::vector<HumanizedMemo> m_aMemory;
+};
 
 namespace HumanizedTactics
 {
