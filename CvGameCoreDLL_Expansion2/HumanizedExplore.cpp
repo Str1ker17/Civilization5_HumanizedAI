@@ -108,14 +108,14 @@ bool NearDanger(const Danger& kDanger, const CvPlot* pPlot)
 int Gain(const CvPlayer& kPlayer, const CvUnit* pUnit, const CvPlot* pPlot)
 {
 	const TeamTypes eTeam = kPlayer.getTeam();
-	const int iRange = pUnit->visibilityRange() + (pPlot->isHills() ? 1 : 0);
+	const int iRange = pUnit->visibilityRange();
 	int iGain = 0;
 	for(int iDX = -iRange; iDX <= iRange; iDX++)
 	{
 		for(int iDY = -iRange; iDY <= iRange; iDY++)
 		{
 			const CvPlot* pLoop = plotXYWithRangeCheck(pPlot->getX(), pPlot->getY(), iDX, iDY, iRange);
-			if(pLoop && !pLoop->isRevealed(eTeam))
+			if(pLoop && !pLoop->isRevealed(eTeam) && pPlot->canSeePlot(pLoop, eTeam, iRange, NO_DIRECTION))
 				iGain++;
 		}
 	}
@@ -285,9 +285,11 @@ bool ExploreUnit(const CvPlayer& kPlayer, CvUnit* pUnit)
 {
 	Danger kDanger;
 	std::map<int, Node> aNodes;
+	std::set<int> aiVisited;
 	bool bActed = false;
 	for(int iStep = 0; iStep < MAX_STEPS && !pUnit->isDelayedDeath() && pUnit->canMove(); iStep++)
 	{
+		aiVisited.insert(pUnit->plot()->GetPlotIndex());
 		CollectDanger(kPlayer, kDanger);
 		Reachable(pUnit, aNodes);
 		const CvPlot* pBest = NULL;
@@ -296,7 +298,9 @@ bool ExploreUnit(const CvPlayer& kPlayer, CvUnit* pUnit)
 		for(std::map<int, Node>::const_iterator it = aNodes.begin(); it != aNodes.end(); ++it)
 		{
 			const CvPlot* pPlot = GC.getMap().plotByIndexUnchecked(it->first);
-			const int iGain = Gain(kPlayer, pUnit, pPlot);
+			if(pPlot != pUnit->plot() && aiVisited.count(it->first) > 0)
+				continue;
+			const int iGain = pPlot == pUnit->plot() ? 0 : Gain(kPlayer, pUnit, pPlot);
 			const int iScore = EndScore(kPlayer, pUnit, kDanger, pPlot, iGain);
 			if(iScore > iBest || (iScore == iBest && pPlot == pUnit->plot()))
 			{
@@ -312,12 +316,10 @@ bool ExploreUnit(const CvPlayer& kPlayer, CvUnit* pUnit)
 		}
 		if(iBestGain == 0)
 		{
-			if(bActed)
-				return true;
 			const CvPlot* pGoal = Frontier(kPlayer, pUnit, kDanger);
 			if(pGoal == NULL)
-				return false;
-			return TravelTo(kPlayer, pUnit, kDanger, pGoal, "frontier");
+				return bActed;
+			return TravelTo(kPlayer, pUnit, kDanger, pGoal, "frontier") || bActed;
 		}
 		if(pBest == pUnit->plot())
 			return true;
