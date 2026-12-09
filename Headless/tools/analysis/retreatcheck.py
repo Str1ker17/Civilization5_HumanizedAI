@@ -3,6 +3,7 @@ import json, sys, collections
 from multiprocessing import Pool
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..'))
 OUT = os.environ.get('OUT', os.path.join(ROOT, 'runs', 'analysis'))
+os.makedirs(OUT, exist_ok=True)
 sys.path.insert(0, os.path.join(ROOT, 'Headless', 'tools', 'puzzles'))
 from extract import puzzles
 
