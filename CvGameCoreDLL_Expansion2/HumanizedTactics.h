@@ -25,6 +25,7 @@ int SafeFirePositions(CvPlayerAI& kPlayer, const CvCity* pCity, const CvUnit* pS
 bool AvoidsFog(const CvUnit* pUnit, int iDestX, int iDestY, int iPathFlags);
 int FogPathCost(const CvPlot* pToPlot, TeamTypes eTeam, bool bEndTurn);
 void LogForecast(CvPlayerAI& kPlayer);
+void Sweep(CvPlayerAI& kPlayer);
 }
 
 #endif

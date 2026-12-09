@@ -295,6 +295,8 @@ void CvPlayerAI::AI_unitUpdate()
 				GetHomelandAI()->Update();
 			}
 		}
+		if(HumanizedWar::IsActive(*this))
+			HumanizedTactics::Sweep(*this);
 	}
 
 	GC.getPathFinder().SetMPCacheSafe(bCommonPathFinderMPCaching);

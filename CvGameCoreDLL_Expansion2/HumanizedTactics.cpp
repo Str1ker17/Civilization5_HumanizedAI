@@ -171,6 +171,8 @@ struct Battlefield
 	bool bDoomedFlee;
 	bool bGeneralFirst;
 	bool bFieldExit;
+	bool bReply;
+	std::vector< std::vector< std::pair<int, int> > > aStrikes;
 	std::vector<CvCity*> aGarrison;
 	int iGarrisonStrength;
 	int iGarrisonRange;
@@ -531,8 +533,11 @@ bool Engaged(const CvUnit* pUnit, const Battlefield& kField)
 	return false;
 }
 
+void ReplyRows(Battlefield& kField);
+
 void Count(Battlefield& kField)
 {
+	ReplyRows(kField);
 	kField.aEnemyCount.assign(kField.aEnemies.size(), 0);
 	kField.aCityCount.assign(kField.aEnemyCities.size(), 0);
 	for(size_t iU = 0; iU < kField.aOurs.size(); iU++)
@@ -614,6 +619,7 @@ void Collect(CvPlayerAI& kPlayer, Battlefield& kField)
 	kField.bDoomedFlee = HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_DOOMED_FLEE", kPlayer.GetID());
 	kField.bGeneralFirst = HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_GENERAL_FIRST", kPlayer.GetID());
 	kField.bFieldExit = HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_FIELD_EXIT", kPlayer.GetID());
+	kField.bReply = HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_REPLY_MODEL", kPlayer.GetID());
 	const TeamTypes eTeam = kPlayer.getTeam();
 	for(int iPlayer = 0; iPlayer < MAX_PLAYERS; iPlayer++)
 	{
@@ -844,10 +850,18 @@ int GarrisonDamage(const Battlefield& kField, const CvUnit* pUnit, const CvPlot*
 	return iDamage;
 }
 
+int ReplyDamage(const Battlefield& kField, const CvUnit* pUnit, const CvPlot* pPlot, int iHP, const CvUnit* pIgnore, bool& bKilled);
+
 int Threat(const Battlefield& kField, const CvUnit* pUnit, const CvPlot* pPlot, int iHP, const CvUnit* pIgnore)
 {
 	if(pPlot->isFriendlyCity(*pUnit, false))
 		return 0;
+	if(kField.bReply)
+	{
+		bool bKilled = false;
+		const int iReply = ReplyDamage(kField, pUnit, pPlot, iHP, pIgnore, bKilled);
+		return bKilled ? std::max(iReply, iHP) : std::min(iReply, iHP - 1);
+	}
 	if(kField.bFocus)
 	{
 		bool bKilled = false;
@@ -889,6 +903,190 @@ bool Strikes(const CvUnit* pEnemy, const CvPlot* pPlot)
 	if(pEnemy->plot()->isCity() && (s_pEnemyReach == NULL || !s_pEnemyReach->SortieOn()))
 		return Distance(pEnemy->plot(), pPlot) <= (pEnemy->IsCanAttackRanged() ? pEnemy->GetRange() : 1);
 	return EnemyReaches(pEnemy, pPlot);
+}
+
+void ReplyRow(const Battlefield& kField, const CvUnit* pUnit, const CvPlot* pPlot, std::vector< std::pair<int, int> >& aRow)
+{
+	aRow.clear();
+	if(pUnit->isDelayedDeath() || pPlot->isFriendlyCity(*pUnit, false))
+		return;
+	const int iFortify = pPlot == pUnit->plot() ? 0 : -pUnit->fortifyModifier();
+	const int iUnits = (int)kField.aEnemies.size();
+	const int iCities = (int)kField.aEnemyCities.size();
+	for(int i = 0; i < iUnits; i++)
+	{
+		const CvUnit* pEnemy = kField.aEnemies[i];
+		if(!pEnemy->isDelayedDeath() && Strikes(pEnemy, pPlot))
+			aRow.push_back(std::make_pair(i, EnemyHit(pEnemy, pUnit, pPlot, iFortify, 0)));
+	}
+	for(int i = 0; i < iCities; i++)
+	{
+		if(CityShootsAt(kField.aEnemyCities[i], pPlot))
+			aRow.push_back(std::make_pair(iUnits + i, CityHit(kField.aEnemyCities[i], pUnit, pPlot, iFortify, 0)));
+	}
+	for(int i = 0; i < (int)kField.aGarrison.size(); i++)
+	{
+		if(GarrisonReaches(kField, kField.aGarrison[i], pPlot))
+			aRow.push_back(std::make_pair(iUnits + iCities + i, GarrisonHit(kField, kField.aGarrison[i], pUnit, pPlot, iFortify)));
+	}
+}
+
+void ReplyRows(Battlefield& kField)
+{
+	kField.aStrikes.clear();
+	if(!kField.bReply)
+		return;
+	kField.aStrikes.resize(kField.aOurs.size());
+	for(size_t iU = 0; iU < kField.aOurs.size(); iU++)
+		ReplyRow(kField, kField.aOurs[iU], kField.aOurs[iU]->plot(), kField.aStrikes[iU]);
+}
+
+bool CertainShot(const Battlefield& kField, int iShot)
+{
+	return iShot >= (int)kField.aEnemies.size() || kField.aEnemies[iShot]->IsCanAttackRanged();
+}
+
+int ReplyDamage(const Battlefield& kField, const CvUnit* pUnit, const CvPlot* pPlot, int iHP, const CvUnit* pIgnore, bool& bKilled)
+{
+	bKilled = false;
+	std::vector< std::pair<int, int> > aMine;
+	ReplyRow(kField, pUnit, pPlot, aMine);
+	if(aMine.empty())
+		return 0;
+	std::vector<const std::vector< std::pair<int, int> >*> apRows;
+	std::vector<int> aiLeft;
+	int iSelf = -1;
+	for(size_t iU = 0; iU < kField.aOurs.size() && iU < kField.aStrikes.size(); iU++)
+	{
+		const CvUnit* pOther = kField.aOurs[iU];
+		if(pOther == pUnit)
+		{
+			iSelf = (int)apRows.size();
+			apRows.push_back(&aMine);
+			aiLeft.push_back(iHP);
+		}
+		else if(!pOther->isDelayedDeath() && !kField.aStrikes[iU].empty())
+		{
+			apRows.push_back(&kField.aStrikes[iU]);
+			aiLeft.push_back(pOther->GetCurrHitPoints());
+		}
+	}
+	if(iSelf < 0)
+	{
+		iSelf = (int)apRows.size();
+		apRows.push_back(&aMine);
+		aiLeft.push_back(iHP);
+	}
+	const int iShots = (int)(kField.aEnemies.size() + kField.aEnemyCities.size() + kField.aGarrison.size());
+	std::vector<bool> abUsed(iShots, false);
+	for(int i = 0; i < (int)kField.aEnemies.size(); i++)
+	{
+		if(kField.aEnemies[i] == pIgnore)
+			abUsed[i] = true;
+	}
+	const int iCount = (int)apRows.size();
+	std::vector<bool> abDead(iCount, false);
+	std::vector<int> aiDamage(iCount, 0);
+	for(;;)
+	{
+		int iBest = -1;
+		std::vector<int> aiBestNeed;
+		for(int iU = 0; iU < iCount; iU++)
+		{
+			if(abDead[iU])
+				continue;
+			std::vector< std::pair<int, int> > aAvail;
+			for(size_t k = 0; k < apRows[iU]->size(); k++)
+			{
+				const std::pair<int, int>& kShot = (*apRows[iU])[k];
+				if(!abUsed[kShot.first])
+					aAvail.push_back(std::make_pair(-kShot.second, kShot.first));
+			}
+			std::sort(aAvail.begin(), aAvail.end());
+			std::vector<int> aiNeed;
+			int iTotal = 0;
+			for(size_t k = 0; k < aAvail.size() && iTotal < aiLeft[iU]; k++)
+			{
+				aiNeed.push_back(aAvail[k].second);
+				iTotal -= aAvail[k].first;
+			}
+			if(iTotal < aiLeft[iU])
+				continue;
+			if(iBest < 0 || aiNeed.size() < aiBestNeed.size() || (aiNeed.size() == aiBestNeed.size() && aiLeft[iU] < aiLeft[iBest]))
+			{
+				iBest = iU;
+				aiBestNeed = aiNeed;
+			}
+		}
+		if(iBest < 0)
+			break;
+		for(size_t k = 0; k < aiBestNeed.size(); k++)
+		{
+			abUsed[aiBestNeed[k]] = true;
+			for(size_t j = 0; j < apRows[iBest]->size(); j++)
+			{
+				if((*apRows[iBest])[j].first == aiBestNeed[k])
+					aiDamage[iBest] += (*apRows[iBest])[j].second;
+			}
+		}
+		abDead[iBest] = true;
+		if(iBest == iSelf)
+		{
+			bKilled = true;
+			return aiDamage[iSelf];
+		}
+	}
+	std::vector< std::pair<int, int> > aOrder;
+	for(int iShot = 0; iShot < iShots; iShot++)
+	{
+		if(abUsed[iShot] || !CertainShot(kField, iShot))
+			continue;
+		int iMax = 0;
+		for(int iU = 0; iU < iCount; iU++)
+		{
+			for(size_t k = 0; k < apRows[iU]->size(); k++)
+			{
+				if((*apRows[iU])[k].first == iShot)
+					iMax = std::max(iMax, (*apRows[iU])[k].second);
+			}
+		}
+		if(iMax > 0)
+			aOrder.push_back(std::make_pair(-iMax, iShot));
+	}
+	std::sort(aOrder.begin(), aOrder.end());
+	for(size_t o = 0; o < aOrder.size(); o++)
+	{
+		const int iShot = aOrder[o].second;
+		int iTarget = -1;
+		int iTargetHit = 0;
+		for(int iU = 0; iU < iCount; iU++)
+		{
+			if(abDead[iU])
+				continue;
+			for(size_t k = 0; k < apRows[iU]->size(); k++)
+			{
+				const std::pair<int, int>& kShot = (*apRows[iU])[k];
+				if(kShot.first != iShot)
+					continue;
+				if(iTarget < 0 || aiLeft[iU] < aiLeft[iTarget] || (aiLeft[iU] == aiLeft[iTarget] && kShot.second > iTargetHit))
+				{
+					iTarget = iU;
+					iTargetHit = kShot.second;
+				}
+			}
+		}
+		if(iTarget < 0)
+			continue;
+		aiDamage[iTarget] += iTargetHit;
+		aiLeft[iTarget] -= iTargetHit;
+		if(aiLeft[iTarget] <= 0)
+		{
+			abDead[iTarget] = true;
+			if(iTarget == iSelf)
+				bKilled = true;
+		}
+	}
+	return aiDamage[iSelf];
 }
 
 struct FocusShot
@@ -4425,6 +4623,57 @@ private:
 	FieldDanger& operator=(const FieldDanger&);
 	const Battlefield& m_kField;
 };
+
+void HumanizedTactics::Sweep(CvPlayerAI& kPlayer)
+{
+	static int s_aiTurn[MAX_PLAYERS] = {0};
+	static std::set<int> s_aiMoved[MAX_PLAYERS];
+	if(!HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_REPLY_SWEEP", kPlayer.GetID()) || kPlayer.hasBusyUnitOrCity())
+		return;
+	const int iTurn = GC.getGame().getGameTurn() + 1;
+	if(s_aiTurn[kPlayer.GetID()] != iTurn)
+	{
+		s_aiTurn[kPlayer.GetID()] = iTurn;
+		s_aiMoved[kPlayer.GetID()].clear();
+	}
+	Battlefield kField;
+	ReachCache kCache;
+	EnemyReach kEnemyReach(kPlayer.GetID());
+	EnemyReachScope kEnemyScope(&kEnemyReach);
+	Collect(kPlayer, kField);
+	for(size_t iU = 0; iU < kField.aOurs.size(); iU++)
+	{
+		CvUnit* pUnit = kField.aOurs[iU];
+		const UnitAITypes eAI = pUnit->AI_getUnitAIType();
+		if(pUnit->isDelayedDeath() || !pUnit->canMove() || pUnit->IsBusy() || pUnit->getArmyID() != FFreeList::INVALID_INDEX || eAI == UNITAI_EXPLORE || eAI == UNITAI_EXPLORE_SEA || pUnit->plot()->isFriendlyCity(*pUnit, false) || s_aiMoved[kPlayer.GetID()].count(pUnit->GetID()) > 0)
+			continue;
+		const int iHP = pUnit->GetCurrHitPoints();
+		if(DeathPercent(kField, pUnit, pUnit->plot(), iHP, 0) < 100)
+			continue;
+		const std::vector<Spot>& aSpots = kCache.Get(pUnit);
+		const Spot* pBest = NULL;
+		int iBest = MAX_INT;
+		for(size_t i = 0; i < aSpots.size(); i++)
+		{
+			const CvPlot* pPlot = aSpots[i].pPlot;
+			if(pPlot == pUnit->plot() || IsFalling(kField, pPlot) || DeathPercent(kField, pUnit, pPlot, iHP, -pUnit->fortifyModifier()) > 0)
+				continue;
+			const int iThreat = Threat(kField, pUnit, pPlot, iHP, NULL);
+			if(iThreat < iBest)
+			{
+				iBest = iThreat;
+				pBest = &aSpots[i];
+			}
+		}
+		if(pBest == NULL)
+			continue;
+		s_aiMoved[kPlayer.GetID()].insert(pUnit->GetID());
+		MoveTo(kPlayer, kCache, pUnit, pBest->pPlot, "sweep", iBest);
+		if(!pUnit->isDelayedDeath())
+			Finish(pUnit);
+		Count(kField);
+	}
+}
 
 void ScoutSafety(CvPlayerAI& kPlayer, ReachCache& kCache, const Battlefield& kField)
 {
