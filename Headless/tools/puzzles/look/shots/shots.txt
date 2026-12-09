@@ -1,0 +1,7 @@
+asia hunW18-duelr-tpan-s64-p1-t076 shots/asia-s64-t076.png
+snow hunW18-dueln-tfc-s43-p1-t146 shots/snow-s43-t146.png
+desert hunW18-dueln-tpan-s50-p1-t175 shots/desert-s50-t175.png
+jungle hunW18-duelr-tring-s58-p1-t113 shots/jungle-s58-t113.png
+mixed56 hunW18-duelr-tpan-s56-p1-t192 shots/mixed-s56-t192.png
+mixed64 hunW18-duelr-tpan-s64-p1-t126 shots/mixed-s64-t126.png
+forest45 hunW18-dueln-tring-s45-p1-t025 shots/forest-s45-t025.png

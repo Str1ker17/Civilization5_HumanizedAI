@@ -1,0 +1,1 @@
+(() => { window.__glerr = []; const oe = console.error; console.error = function (...a) { window.__glerr.push(a.map(String).join(' ').slice(0, 300)); return oe.apply(this, a); }; const ow = console.warn; console.warn = function (...a) { window.__glerr.push('W ' + a.map(String).join(' ').slice(0, 300)); return ow.apply(this, a); }; return 'hooked'; })()
