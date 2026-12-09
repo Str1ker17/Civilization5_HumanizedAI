@@ -83,6 +83,8 @@ button { cursor: pointer; }
 .relief-toggle { top: 62px; font-size: 16px; }
 .alt-toggle { top: 112px; }
 .three-toggle { left: auto; right: 12px; top: 12px; font-size: 15px; }
+.gfx-toggle { left: auto; right: 12px; top: 62px; font-size: 15px; }
+.board:not(.three) .gfx-toggle { display: none; }
 .board .gl3d, .board .ov3d { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: none; }
 .board.three .gl3d, .board.three .ov3d { display: block; }
 .board .gl3d { z-index: 1; touch-action: none; }
@@ -191,6 +193,7 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
   .relief-toggle { top: 48px; font-size: 13px; }
   .alt-toggle { top: 88px; }
   .three-toggle { left: auto; right: 8px; top: 8px; }
+  .gfx-toggle { left: auto; right: 8px; top: 48px; font-size: 13px; }
   .unitbar { left: 52px; bottom: 8px; flex-direction: column-reverse; align-items: flex-start; gap: 6px; }
   .unitbar .ub-acts { flex-direction: row; gap: 4px; }
   .unitbar .ub-icon { width: 34px; height: 34px; }
@@ -224,6 +227,7 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
       <canvas id="cv" aria-label="Карта позиции"></canvas>
       <button class="ai-toggle relief-toggle" id="reliefToggle" type="button" aria-pressed="true" title="Пометки рельефа: холмы, лес, джунгли, болото и бонус защиты">▲</button>
       <button class="ai-toggle three-toggle" id="threeToggle" type="button" aria-pressed="false" title="Объёмный вид, как в игре. Колесо: масштаб, Shift и колесо: наклон камеры">3D</button>
+      <button class="ai-toggle gfx-toggle" id="gfxToggle" type="button" aria-pressed="false" title="Качество графики 3D">С</button>
       <button class="ai-toggle alt-toggle" id="altToggle" type="button" aria-pressed="false" title="Второй вариант решения: начать с исходной позиции, первое решение сохранится" hidden>2</button>
       <div class="summary" id="summary" hidden></div>
       <button class="ai-toggle" id="aiToggle" type="button" aria-pressed="false" title="Показать ход нашего ИИ (только просмотр, твой ход сохранится)">?</button>
@@ -1747,6 +1751,34 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
   const T3 = { on: false, ready: null, dom: null, scene: null, zoom: 1, texTotal: 0, texDone: 0, tm: {} };
   const R3 = 74, R2D3 = 64, FOV = 26, UNIT_K = 2.7, TREE_K = 1.4, ROCK_K3 = 1.12, HILL_ROCK3 = .6, GROUND_K3 = { grass: [0, 1, 1, 1], plains: [1, .85, .45, .93], desert: [1, .7, .55, 1], tundra: [1.5, 1, 1, 1], snow: [0, 1, 1, 1], marsh: [0, 1, 1, 1] }, TREES3 = 360, JUNGLE3 = 360, TREE_SC3 = { forest: .79, jungle: 1.25 }, FLOOR3 = 1, TREE_GAP3 = 2, TREE_SLOPE3 = .7, TREE_ALPHA3 = .1, TREE_BIAS3 = 0, TREE_LIGHT3 = { forest: 1.07, jungle: 1.3 }, CUT_LIGHT3 = 1.2, TREE_CONT3 = {}, TREE_CLUMP3 = 60, CITY_K = .1, IMP_K = 2, WATER = -3, ZOOM3 = 2.2, MTN_H = 80, MTN_W = 1, BUMP3 = .7;
   const LAYER3 = { TERRAIN_GRASS: 0, TERRAIN_PLAINS: 1, TERRAIN_DESERT: 2, TERRAIN_TUNDRA: 3, TERRAIN_SNOW: 4, TERRAIN_COAST: 6, TERRAIN_OCEAN: 7 };
+  const HS3 = { dir: [.866, .5], reach: 280, slope: .1146, bias: .85, k: 1.96, lo: 4, rng: 96 };
+  const SKY3 = [[.0946, .0821, .0518], [.0464, .174, .4147], [.0863, .0981, .0986], [.0696, .1289, .2195], [.0861, .0988, .1004], [.0731, .1199, .1927]];
+  const GFX3 = [{ pr: 1, shadow: false, smap: 1024, hs: 0, clouds: false }, { pr: 1.5, shadow: true, smap: 1024, hs: 20, clouds: true }, { pr: 2, shadow: true, smap: 2048, hs: 40, clouds: true }];
+  let gfxQ3 = 1;
+  try { const v = localStorage.getItem('gfx3'); if (v !== null && GFX3[+v]) gfxQ3 = +v; } catch (e) { }
+  function gfx3d() { return GFX3[gfxQ3]; }
+  function gfxBtn3d() {
+    const b = el('gfxToggle');
+    if (!b) return;
+    b.textContent = ['Н', 'С', 'В'][gfxQ3];
+    b.title = 'Качество графики 3D: ' + ['низкое', 'среднее', 'высокое'][gfxQ3] + '. Нажмите, чтобы сменить';
+  }
+  async function setGfx3d(q) {
+    if (T3.job) await T3.job;
+    gfxQ3 = q;
+    try { localStorage.setItem('gfx3', String(q)); } catch (e) { }
+    gfxBtn3d();
+    if (!T3.rd) return;
+    const g = gfx3d();
+    T3.rd.setPixelRatio(Math.min(window.devicePixelRatio || 1, g.pr));
+    T3.rd.shadowMap.enabled = g.shadow;
+    T3.shl.shadow.mapSize.set(g.smap, g.smap);
+    if (T3.shl.shadow.map) { T3.shl.shadow.map.dispose(); T3.shl.shadow.map = null; }
+    if (T3.cloudLow) T3.cloudLow.value = g.clouds ? 0 : 1;
+    T3.scene.traverse(o => { if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; });
+    T3.pid = null;
+    if (T3.on) { T3.job = puzzle3d().finally(() => { T3.job = null; }); await T3.job; }
+  }
   const boardHandlers = [];
   function boardOn(type, fn, opts) {
     boardHandlers.push([type, fn, opts]);
@@ -1894,8 +1926,8 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
   function init3d() {
     const THREE = window.THREE;
     const rd = new THREE.WebGLRenderer({ antialias: true });
-    rd.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    rd.shadowMap.enabled = true;
+    rd.setPixelRatio(Math.min(window.devicePixelRatio || 1, gfx3d().pr));
+    rd.shadowMap.enabled = gfx3d().shadow;
     rd.shadowMap.type = THREE.PCFSoftShadowMap;
     rd.setClearColor(0x070c11);
     if (!console.__gl3d) {
@@ -1935,7 +1967,7 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
     T3.scene.add(new THREE.HemisphereLight(0xe4edff, 0x52442f, .665));
     const sun = new THREE.DirectionalLight(0xfff0d6, .63), shl = new THREE.DirectionalLight(0xffffff, 0);
     shl.castShadow = true;
-    shl.shadow.mapSize.set(2048, 2048);
+    shl.shadow.mapSize.set(gfx3d().smap, gfx3d().smap);
     shl.shadow.bias = -.0004;
     shl.shadow.normalBias = 1.5;
     T3.scene.add(sun, sun.target, shl, shl.target);
@@ -2050,7 +2082,7 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
       if (T3.gameU.tGame.value === T3.blank) T3.gameU.tGame.value = lutTex3d('game');
       return T3.gameU;
     }
-    T3.gameU = { tGame: { value: lutTex3d('game') }, gameC: { value: 0 }, gameL: { value: new THREE.Vector4(1, .55, 1, 0) }, gameF: { value: new THREE.Vector3(.02, .02, .02) }, haze: { value: new THREE.Vector4(1080, .37, .12, .36) }, hazeK: { value: .022 }, hazeTree: { value: 1 }, tFov: { value: T3.blank }, sunG: { value: new THREE.Vector3(.775, .602, .193).normalize() }, treeY: { value: new THREE.Vector4(1, 1, 1, 0) }, gameT: { value: new THREE.Vector4(1, 0, 1.6, 0) } };
+    T3.gameU = { tGame: { value: lutTex3d('game') }, gameC: { value: 0 }, gameL: { value: new THREE.Vector4(1, .55, 1, 0) }, gameF: { value: new THREE.Vector3(.02, .02, .02) }, haze: { value: new THREE.Vector4(1080, .37, .12, .36) }, hazeK: { value: .022 }, hazeG: { value: new THREE.Vector4(-.02155, -2.6408e-13, .8457, .63) }, hazeP: { value: new THREE.Vector3() }, hazeTree: { value: 1 }, tFov: { value: T3.blank }, sunG: { value: new THREE.Vector3(.775, .602, .193).normalize() }, treeY: { value: new THREE.Vector4(1, 1, 1, 0) }, gameT: { value: new THREE.Vector4(1, 0, 1.6, 0) } };
     return T3.gameU;
   }
   function fogify3d(sh) {
@@ -2059,6 +2091,8 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
     sh.uniforms.tGame = gameU3d().tGame;
     sh.uniforms.haze = gameU3d().haze;
     sh.uniforms.hazeK = gameU3d().hazeK;
+    sh.uniforms.hazeG = gameU3d().hazeG;
+    sh.uniforms.hazeP = gameU3d().hazeP;
     sh.uniforms.hazeM = sh.uniforms.hazeM || { value: 1 };
     sh.vertexShader = 'varying vec2 vFogW;\nvarying float vFogY;\n' + sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
       {
@@ -2071,7 +2105,7 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
         vFogY = fw.y;
       }`);
     const pre = sh.fragmentShader.includes('vec3 lut3(') ? '' : GAME3;
-    sh.fragmentShader = 'uniform sampler2D tFog;\nuniform sampler2D tGame;\nuniform vec4 haze;\nuniform float hazeK;\nuniform float hazeM;\nuniform vec2 fogS;\nvarying vec2 vFogW;\nvarying float vFogY;\n' + pre + sh.fragmentShader.replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );', 'outgoingLight = mix(outgoingLight, lut3(tGame, clamp(outgoingLight, 0.0, 1.0), 0.0), texture2D(tFog, vFogW * fogS).r);\noutgoingLight = mix(outgoingLight, vec3(.5725, .7137, .9529), haze.y * (1.0 - smoothstep(haze.z, haze.w, 1.0 - gl_FragCoord.y / haze.x)) * exp(-hazeK * max(vFogY, 0.0)) * hazeM);\ngl_FragColor = vec4( outgoingLight, diffuseColor.a );');
+    sh.fragmentShader = 'uniform sampler2D tFog;\nuniform sampler2D tGame;\nuniform vec4 haze;\nuniform vec4 hazeG;\nuniform vec3 hazeP;\nuniform float hazeK;\nuniform float hazeM;\nuniform vec2 fogS;\nvarying vec2 vFogW;\nvarying float vFogY;\n' + pre + sh.fragmentShader.replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );', 'outgoingLight = mix(outgoingLight, lut3(tGame, clamp(outgoingLight, 0.0, 1.0), 0.0), texture2D(tFog, vFogW * fogS).r);\n{\nvec3 hd = (vec3(vFogW.x, vFogY, vFogW.y) - hazeP) * haze.y;\nfloat hdz = min(hd.y, -1.0);\nfloat hf = 1.0 - min(1.0, exp((1.0 - exp(hdz * hazeG.x)) * dot(hd, hd) * hazeG.y / hdz));\nhf *= hazeG.z * pow(clamp((gl_FragCoord.y / haze.x - hazeG.w) / (1.0 - hazeG.w), 0.0, 1.0), 1.2);\noutgoingLight = mix(outgoingLight, vec3(.5725, .7137, .9529), hf * hazeM);\n}\ngl_FragColor = vec4( outgoingLight, diffuseColor.a );');
   }
   function cloudMat3d() {
     const THREE = window.THREE, cl = (T3.man.terrain || {}).clouds || [];
@@ -2080,13 +2114,15 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
     mask.flipY = false; mask.generateMipmaps = false; mask.minFilter = THREE.LinearFilter;
     T3.cloudU = { value: mask };
     T3.cloudT = { value: new THREE.Vector4(0, 0, 1, 1) };
+    T3.cloudLow = { value: gfx3d().clouds ? 0 : 1 };
     return new THREE.ShaderMaterial({
-      uniforms: { t1: { value: tx(0) }, t2: { value: tx(1) }, t3: { value: tx(2) }, tMask: T3.cloudU, mT: T3.cloudT },
+      uniforms: { t1: { value: tx(0) }, t2: { value: tx(1) }, t3: { value: tx(2) }, tMask: T3.cloudU, mT: T3.cloudT, cLow: T3.cloudLow },
       vertexShader: 'varying vec2 vW;\nvoid main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xz; gl_Position = projectionMatrix * viewMatrix * w; }',
-      fragmentShader: `uniform sampler2D t1; uniform sampler2D t2; uniform sampler2D t3; uniform sampler2D tMask; uniform vec4 mT; varying vec2 vW;
+      fragmentShader: `uniform sampler2D t1; uniform sampler2D t2; uniform sampler2D t3; uniform sampler2D tMask; uniform vec4 mT; uniform float cLow; varying vec2 vW;
         void main() {
           float m = texture2D(tMask, (vW - mT.xy) * mT.zw).g;
           if (m < .004) discard;
+          if (cLow > .5) { if (m < .5) discard; gl_FragColor = vec4(vec3(.1255), 1.0); return; }
           vec4 b = texture2D(t2, vW / 520.0), c1 = texture2D(t1, vW / 430.0 + vec2(.13, .31)), c3 = texture2D(t3, vW / 610.0 + vec2(.57, .09));
           vec3 col = mix(b.rgb, c1.rgb, c1.a);
           col = mix(col, c3.rgb, c3.a * .8);
@@ -2355,9 +2391,10 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
       sh.uniforms.peakK = T3.peakK;
       sh.uniforms.tDet = T3.detU;
       sh.uniforms.detT = T3.detT;
+      sh.uniforms.skyC = { value: SKY3.map(c => new THREE.Vector3(c[0], c[1], c[2])) };
       Object.assign(sh.uniforms, gameU3d());
-      sh.vertexShader = 'attribute vec4 tw0;\nattribute vec4 tw1;\nattribute vec4 tw2;\nattribute float mtop;\nvarying vec4 vT0;\nvarying vec4 vT1;\nvarying vec4 vT2;\nvarying float vMt;\nvarying vec3 vWp;\nvarying vec3 vNw;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvT0 = tw0; vT1 = tw1; vT2 = tw2; vMt = mtop; vWp = position; vNw = normal;');
-      sh.fragmentShader = SPLAT3.map(k => 'uniform sampler2D t_' + k + ';').join('\n') + '\nvec4 txK(sampler2D t, vec2 uv, vec4 k) {\n  vec4 c = texture2D(t, uv, k.x);\n  vec3 m = texture2D(t, uv, k.x + 4.0).rgb, g = textureLod(t, vec2(.5), 12.0).rgb;\n  c.rgb = (g + (m - g) * k.z + (c.rgb - m) * k.y) * k.w;\n  return c;\n}\nuniform float wLevel;\nuniform float bumpK;\nuniform float rockS;\nuniform float peakK;\nuniform sampler2D tDet;\nuniform vec4 detT;\nuniform float gameC;\nuniform sampler2D tFov;\nuniform vec3 sunG;\nuniform vec4 gameL;\nuniform vec3 gameF;\nvec4 gDet;\nvec4 gOv;\n' + GAME3 + 'varying float vMt;\nvarying vec4 vT0;\nvarying vec4 vT1;\nvarying vec4 vT2;\nvarying vec3 vWp;\nvarying vec3 vNw;\n' + sh.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      sh.vertexShader = 'attribute float hsh;\nvarying float vHs;\nattribute vec4 tw0;\nattribute vec4 tw1;\nattribute vec4 tw2;\nattribute float mtop;\nvarying vec4 vT0;\nvarying vec4 vT1;\nvarying vec4 vT2;\nvarying float vMt;\nvarying vec3 vWp;\nvarying vec3 vNw;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvT0 = tw0; vT1 = tw1; vT2 = tw2; vMt = mtop; vHs = hsh; vWp = position; vNw = normal;');
+      sh.fragmentShader = 'varying float vHs;\nuniform vec3 skyC[6];\n' + SPLAT3.map(k => 'uniform sampler2D t_' + k + ';').join('\n') + '\nvec4 txK(sampler2D t, vec2 uv, vec4 k) {\n  vec4 c = texture2D(t, uv, k.x);\n  vec3 m = texture2D(t, uv, k.x + 4.0).rgb, g = textureLod(t, vec2(.5), 12.0).rgb;\n  c.rgb = (g + (m - g) * k.z + (c.rgb - m) * k.y) * k.w;\n  return c;\n}\nuniform float wLevel;\nuniform float bumpK;\nuniform float rockS;\nuniform float peakK;\nuniform sampler2D tDet;\nuniform vec4 detT;\nuniform float gameC;\nuniform sampler2D tFov;\nuniform vec3 sunG;\nuniform vec4 gameL;\nuniform vec3 gameF;\nvec4 gDet;\nvec4 gOv;\n' + GAME3 + 'varying float vMt;\nvarying vec4 vT0;\nvarying vec4 vT1;\nvarying vec4 vT2;\nvarying vec3 vWp;\nvarying vec3 vNw;\n' + sh.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         {
           vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition);
           vec3 r1 = cross(sy, normal), r2 = cross(normal, sx);
@@ -2403,11 +2440,12 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
         diffuseColor.rgb *= col;
       `).replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );', `{
           vec3 nW = normalize((vec4(normal, 0.0) * viewMatrix).xyz);
-          vec3 alb = srgbDec(clamp(diffuseColor.rgb, 0.0, 1.0));
-          vec3 cb = cubeLight(tGame, vec3(nW.x, -nW.z, nW.y), gameC);
-          vec3 amb = gameL.x > .5 ? srgbDec(cb) : cb;
-          float nl = clamp(dot(nW, sunG), 0.0, 1.0) * gameL.y;
-          vec3 lit = (alb + (1.0 - dot(alb, vec3(.3, .59, .11))) * gameF) * (amb + nl);
+          vec3 alb = clamp(diffuseColor.rgb, 0.0, 1.0);
+          alb *= alb;
+          vec3 nG = vec3(nW.x, -nW.z, nW.y), n2 = nG * nG;
+          vec3 sky = n2.x * (nG.x > 0.0 ? skyC[0] : skyC[1]) + n2.y * (nG.y > 0.0 ? skyC[2] : skyC[3]) + n2.z * (nG.z > 0.0 ? skyC[4] : skyC[5]);
+          vec3 amb = mix(srgbDec(cubeLight(tGame, nG, gameC)), sky, clamp(vHs, 0.0, 1.0));
+          vec3 lit = alb * amb * 1.7;
           if (gameL.w > .5) { gl_FragColor = vec4(gameL.w > 1.5 ? vec3(nW.x, -nW.z, nW.y) * .5 + .5 : clamp(diffuseColor.rgb, 0.0, 1.0), 1.0); return; }
           vec3 g = pow(max(lit, 0.0), vec3(1.0 / 2.2));
           float shd = 1.0;
@@ -2518,6 +2556,24 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
       for (let k = 0; k < 12; k++) tw[k >> 2][v * 4 + (k & 3)] = w12[k];
       if (i === nx - 1 && j % 6 === 5) yield .75 * j / nz;
     }
+    const hsh = new Float32Array(n), hq = gfx3d().hs;
+    if (hq) {
+      const H = (X, Z) => {
+        const fi = Math.min(nx - 1.001, Math.max(0, (X - x0) / step)), fj = Math.min(nz - 1.001, Math.max(0, (Z - z0) / step));
+        const i = Math.floor(fi), j = Math.floor(fj), u = fi - i, w = fj - j, a = j * nx + i;
+        return (pos[a * 3 + 1] * (1 - u) + pos[a * 3 + 4] * u) * (1 - w) + (pos[(a + nx) * 3 + 1] * (1 - u) + pos[(a + nx) * 3 + 4] * u) * w;
+      };
+      const L = HS3.reach / hq, sx = HS3.dir[0] * L, sz = HS3.dir[1] * L, rise = HS3.slope * L;
+      for (let v = 0; v < n; v++) {
+        let X = pos[v * 3], Z = pos[v * 3 + 2], rh = pos[v * 3 + 1] + HS3.bias, light = 1;
+        for (let k = 0; k < hq; k++) {
+          X += sx; Z += sz; rh += rise;
+          const h = H(X, Z);
+          if (rh < h) light = Math.min(light, 1 - Math.min(1, Math.max(0, (HS3.k * h - HS3.lo) / HS3.rng)));
+        }
+        hsh[v] = 1 - light;
+      }
+    }
     let t = 0;
     for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) {
       const a = j * nx + i, b = a + 1, c = a + nx, d = c + 1;
@@ -2528,6 +2584,7 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
     geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     tw.forEach((a, k) => geo.setAttribute('tw' + k, new THREE.BufferAttribute(a, 4)));
     geo.setAttribute('mtop', new THREE.BufferAttribute(mtop, 1));
+    geo.setAttribute('hsh', new THREE.BufferAttribute(hsh, 1));
     geo.setIndex(new THREE.BufferAttribute(idx, 1));
     geo.computeVertexNormals();
     const wp = [], wd = [], wuv = [], wi = [], wmap = new Int32Array(n).fill(-1);
@@ -2552,7 +2609,7 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
     T3.cont = cont3d();
     if (T3.splatU) setCont3d();
     relief3d(seen);
-    const g = st.g, gk = st.pz.id + '|' + g.list.map(p => seen(p) ? 1 : 0).join('');
+    const g = st.g, gk = st.pz.id + '|' + gfxQ3 + '|' + g.list.map(p => seen(p) ? 1 : 0).join('');
     T3.geoC = T3.geoC || new Map();
     let gw = T3.geoC.get(gk);
     if (gw) T3.geoC.delete(gk);
@@ -2885,7 +2942,8 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
     T3.scene.fog.near = D * 1.6; T3.scene.fog.far = D * 4.5;
     const hz = gameU3d().haze.value;
     hz.x = T3.rd.getDrawingBufferSize(new THREE.Vector2()).y || 1080;
-    hz.y = Math.min(.6, .37 * (D / 1357) * (D / 1357));
+    gameU3d().hazeP.value.copy(T3.cam.position);
+    hz.y = 959.5 / Math.max(1, T3.cam.position.y - ty);
     const sun = T3.sun, shl = T3.shl, S3 = D * .85;
     const sv = T3.sunV || [-700, 1500, 500], sl = 1720 / Math.hypot(sv[0], sv[1], sv[2]);
     sun.position.set(tx + sv[0] * sl, ty + sv[1] * sl, tz + sv[2] * sl);
@@ -4089,6 +4147,8 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
     el('reliefToggle').setAttribute('aria-pressed', String(st.relief));
     el('threeToggle').addEventListener('click', () => set3d(!T3.on));
     try { if (localStorage.getItem('three') === '1') set3d(true); } catch (e) { }
+    gfxBtn3d();
+    el('gfxToggle').addEventListener('click', () => setGfx3d((gfxQ3 + 2) % 3));
     el('reliefToggle').addEventListener('click', () => { st.relief = !st.relief; try { localStorage.setItem('relief', st.relief ? '1' : '0'); } catch (e) { } el('reliefToggle').setAttribute('aria-pressed', String(st.relief)); draw(); });
     el('altToggle').addEventListener('click', () => setVariant(st.variant === 2 ? 1 : 2));
     el('undo').addEventListener('click', () => { st.plan.pop(); saveDraft(); renderSide(); draw(); });
