@@ -64,6 +64,7 @@ const int PILLAGE_TIE = 4;
 const int FORMATION_TIE = 2;
 const int CLEAR_RANGE = 6;
 const int CS_LAND_COST = 10;
+const int MEMORY_TURNS = 2;
 
 enum ActionType
 {
@@ -174,6 +175,8 @@ struct Battlefield
 	bool bFieldExit;
 	bool bReply;
 	bool bCsLand;
+	bool bMemory;
+	std::vector< std::pair<const CvUnit*, int> > aRemembered;
 	std::vector< std::vector< std::pair<int, int> > > aStrikes;
 	std::vector<CvCity*> aGarrison;
 	int iGarrisonStrength;
@@ -572,6 +575,47 @@ bool MinorUnitMatters(const CvPlayer& kPlayer, const CvUnit* pUnit)
 	return pTarget && Distance(pTarget, pUnit->plot()) <= 3;
 }
 
+struct Memo
+{
+	int iPlot;
+	int iTurn;
+};
+
+std::map<std::pair<int, int>, Memo>& Memory(PlayerTypes ePlayer)
+{
+	static std::map<std::pair<int, int>, Memo> s_aMemory[MAX_PLAYERS];
+	return s_aMemory[ePlayer];
+}
+
+bool s_bForecastOnly = false;
+
+void Remember(const CvPlayer& kPlayer, Battlefield& kField)
+{
+	kField.aRemembered.clear();
+	if(!kField.bMemory || s_bForecastOnly)
+		return;
+	std::map<std::pair<int, int>, Memo>& aMemory = Memory(kPlayer.GetID());
+	const int iTurn = GC.getGame().getGameTurn();
+	for(size_t i = 0; i < kField.aEnemies.size(); i++)
+	{
+		const CvUnit* pEnemy = kField.aEnemies[i];
+		const Memo kMemo = {pEnemy->plot()->GetPlotIndex(), iTurn};
+		aMemory[std::make_pair((int)pEnemy->getOwner(), pEnemy->GetID())] = kMemo;
+	}
+	for(std::map<std::pair<int, int>, Memo>::iterator it = aMemory.begin(); it != aMemory.end();)
+	{
+		const CvUnit* pEnemy = GET_PLAYER((PlayerTypes)it->first.first).getUnit(it->first.second);
+		if(pEnemy == NULL || pEnemy->isDelayedDeath() || !IsEnemy(kPlayer, pEnemy->getOwner()) || iTurn - it->second.iTurn > MEMORY_TURNS)
+		{
+			aMemory.erase(it++);
+			continue;
+		}
+		if(!Sees(kPlayer, pEnemy) && pEnemy->IsCanAttack() && pEnemy->getDomainType() != DOMAIN_AIR)
+			kField.aRemembered.push_back(std::make_pair(pEnemy, it->second.iPlot));
+		++it;
+	}
+}
+
 void Collect(CvPlayerAI& kPlayer, Battlefield& kField)
 {
 	kField.aTargets.clear();
@@ -623,6 +667,7 @@ void Collect(CvPlayerAI& kPlayer, Battlefield& kField)
 	kField.bFieldExit = HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_FIELD_EXIT", kPlayer.GetID());
 	kField.bReply = HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_REPLY_MODEL", kPlayer.GetID());
 	kField.bCsLand = HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_CS_SIEGE_LAND", kPlayer.GetID());
+	kField.bMemory = kField.bReply && HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_ENEMY_MEMORY", kPlayer.GetID());
 	const TeamTypes eTeam = kPlayer.getTeam();
 	for(int iPlayer = 0; iPlayer < MAX_PLAYERS; iPlayer++)
 	{
@@ -728,6 +773,7 @@ void Collect(CvPlayerAI& kPlayer, Battlefield& kField)
 		if(HumanizedWar::AccessFallTurns(kPlayer, pCity, HumanizedWar::CityZone(pCity, eTeam) + 2) <= SOON_FALL_TURNS)
 			kField.aEnemyFallSoon.push_back(pCity->plot());
 	}
+	Remember(kPlayer, kField);
 	Count(kField);
 }
 
@@ -927,10 +973,20 @@ void ReplyRow(const Battlefield& kField, const CvUnit* pUnit, const CvPlot* pPlo
 		if(CityShootsAt(kField.aEnemyCities[i], pPlot))
 			aRow.push_back(std::make_pair(iUnits + i, CityHit(kField.aEnemyCities[i], pUnit, pPlot, iFortify, 0)));
 	}
-	for(int i = 0; i < (int)kField.aGarrison.size(); i++)
+	const int iGarrisons = (int)kField.aGarrison.size();
+	for(int i = 0; i < iGarrisons; i++)
 	{
 		if(GarrisonReaches(kField, kField.aGarrison[i], pPlot))
 			aRow.push_back(std::make_pair(iUnits + iCities + i, GarrisonHit(kField, kField.aGarrison[i], pUnit, pPlot, iFortify)));
+	}
+	for(int i = 0; i < (int)kField.aRemembered.size(); i++)
+	{
+		const CvUnit* pEnemy = kField.aRemembered[i].first;
+		const CvPlot* pFrom = GC.getMap().plotByIndexUnchecked(kField.aRemembered[i].second);
+		const int iDistance = Distance(pFrom, pPlot);
+		const bool bReach = pEnemy->IsCanAttackRanged() ? iDistance <= pEnemy->GetRange() + std::max(0, pEnemy->baseMoves() - 1) : (pEnemy->getDomainType() == DOMAIN_SEA ? pPlot->isWater() : !pPlot->isWater() && pFrom->getArea() == pPlot->getArea()) && iDistance <= pEnemy->baseMoves() + 1;
+		if(bReach)
+			aRow.push_back(std::make_pair(iUnits + iCities + iGarrisons + i, EnemyHit(pEnemy, pUnit, pPlot, iFortify, 0)));
 	}
 }
 
@@ -946,7 +1002,11 @@ void ReplyRows(Battlefield& kField)
 
 bool CertainShot(const Battlefield& kField, int iShot)
 {
-	return iShot >= (int)kField.aEnemies.size() || kField.aEnemies[iShot]->IsCanAttackRanged();
+	const int iUnits = (int)kField.aEnemies.size();
+	const int iFixed = iUnits + (int)kField.aEnemyCities.size() + (int)kField.aGarrison.size();
+	if(iShot >= iFixed)
+		return kField.aRemembered[iShot - iFixed].first->IsCanAttackRanged();
+	return iShot >= iUnits || kField.aEnemies[iShot]->IsCanAttackRanged();
 }
 
 int ReplyDamage(const Battlefield& kField, const CvUnit* pUnit, const CvPlot* pPlot, int iHP, const CvUnit* pIgnore, bool& bKilled)
@@ -980,7 +1040,7 @@ int ReplyDamage(const Battlefield& kField, const CvUnit* pUnit, const CvPlot* pP
 		apRows.push_back(&aMine);
 		aiLeft.push_back(iHP);
 	}
-	const int iShots = (int)(kField.aEnemies.size() + kField.aEnemyCities.size() + kField.aGarrison.size());
+	const int iShots = (int)(kField.aEnemies.size() + kField.aEnemyCities.size() + kField.aGarrison.size() + kField.aRemembered.size());
 	std::vector<bool> abUsed(iShots, false);
 	for(int i = 0; i < (int)kField.aEnemies.size(); i++)
 	{
@@ -4601,7 +4661,15 @@ void HumanizedTactics::LogForecast(CvPlayerAI& kPlayer)
 	Battlefield kField;
 	EnemyReach kEnemyReach(kPlayer.GetID());
 	EnemyReachScope kEnemyScope(&kEnemyReach);
+	s_bForecastOnly = true;
 	Collect(kPlayer, kField);
+	s_bForecastOnly = false;
+	CvString strSeen;
+	for(size_t i = 0; i < kField.aEnemies.size(); i++)
+		strSeen += CvString::format(" %d:%d:%d", (int)kField.aEnemies[i]->getOwner(), kField.aEnemies[i]->GetID(), kField.aEnemies[i]->plot()->GetPlotIndex());
+	CvString strSeenLog;
+	strSeenLog.Format("%03d, %d, seen,%s", GC.getGame().getGameTurn(), (int)kPlayer.GetID(), strSeen.c_str());
+	pLog->Msg(strSeenLog);
 	for(size_t iU = 0; iU < kField.aOurs.size(); iU++)
 	{
 		const CvUnit* pUnit = kField.aOurs[iU];
