@@ -2840,7 +2840,7 @@ int FortifyGain(const CvUnit* pUnit)
 	return std::max(0, GC.getFORTIFY_MODIFIER_PER_TURN() * (100 + iMod) / 100);
 }
 
-CvString DangerJson(const Battlefield& kField, const CvUnit* pUnit, const CvPlot* pPlot, int iFortify, int* piOk, int* piAll)
+CvString DangerJson(const Battlefield& kField, const CvUnit* pUnit, const CvPlot* pPlot, int iFortify, int* piOk, int* piAll, const std::vector<const CvUnit*>& aHidden, EnemyReach* pHiddenReach)
 {
 	CvString strOut;
 	if(pPlot->isFriendlyCity(*pUnit, false))
@@ -2874,6 +2874,15 @@ CvString DangerJson(const Battlefield& kField, const CvUnit* pUnit, const CvPlot
 		}
 		strOut += CvString::format("%s[1,%d,%d,%d,%d]", strOut.empty() ? "" : ",", (int)pEnemy->getOwner(), pEnemy->GetID(), EnemyHit(pEnemy, pUnit, pPlot, iFortify, -iNow), EnemyHit(pEnemy, pUnit, pPlot, iFortify, iOn));
 	}
+	EnemyReach* pShared = s_pEnemyReach;
+	s_pEnemyReach = pHiddenReach;
+	for(size_t i = 0; i < aHidden.size(); i++)
+	{
+		const CvUnit* pEnemy = aHidden[i];
+		if(Strikes(pEnemy, pPlot))
+			strOut += CvString::format("%s[2,%d,%d,%d,%d]", strOut.empty() ? "" : ",", (int)pEnemy->getOwner(), pEnemy->GetID(), EnemyHit(pEnemy, pUnit, pPlot, iFortify, -iNow), EnemyHit(pEnemy, pUnit, pPlot, iFortify, iOn));
+	}
+	s_pEnemyReach = pShared;
 	return strOut;
 }
 
@@ -3233,6 +3242,8 @@ void Snapshot(CvPlayerAI& kPlayer, const Battlefield& kField, const std::vector<
 	}
 	CvString strUnits;
 	CvString strCities;
+	std::vector<const CvUnit*> aHidden;
+	EnemyReach kHiddenReach(kPlayer.GetID());
 	for(int iPlayer = 0; iPlayer < MAX_PLAYERS; iPlayer++)
 	{
 		CvPlayer& kOther = GET_PLAYER((PlayerTypes)iPlayer);
@@ -3246,6 +3257,8 @@ void Snapshot(CvPlayerAI& kPlayer, const Battlefield& kField, const std::vector<
 			if(std::find(aiPlayers.begin(), aiPlayers.end(), iPlayer) == aiPlayers.end())
 				aiPlayers.push_back(iPlayer);
 			strUnits += CvString::format("%s{\"id\":%d,\"owner\":%d,\"type\":\"%s\",\"x\":%d,\"y\":%d,\"hp\":%d,\"maxhp\":%d,\"moves\":%d,\"maxmoves\":%d,\"str\":%d,\"rstr\":%d,\"range\":%d,\"fort\":%d,\"setup\":%d,\"embarked\":%d,\"civilian\":%d,\"dmg\":%d,\"wm\":%d,\"flank\":%d,\"aw\":%d,\"mal\":%d,\"izoc\":%d,\"flat\":%d,\"ranged\":%d,\"cao\":%d,\"nocap\":%d,\"canatk\":%d,\"defonly\":%d,\"sea\":%d,\"mustsetup\":%d,\"seen\":%d,\"pil\":%d,\"fpm\":%d,\"hop\":%d,\"heal\":%d,\"ah\":%d}", strUnits.empty() ? "" : ",", pUnit->GetID(), iPlayer, pUnit->getUnitInfo().GetType(), pUnit->getX(), pUnit->getY(), pUnit->GetCurrHitPoints(), pUnit->GetMaxHitPoints(), pUnit->getMoves(), pUnit->maxMoves(), pUnit->GetBaseCombatStrength(), pUnit->GetBaseRangedCombatStrength(), pUnit->GetRange(), pUnit->getFortifyTurns() > 0 ? 1 : 0, pUnit->isSetUpForRangedAttack() ? 1 : 0, pUnit->isEmbarked() ? 1 : 0, pUnit->IsCombatUnit() || pUnit->IsCanAttackRanged() ? 0 : 1, pUnit->getDamage(), WoundedMultiplier(pUnit), pUnit->GetFlankAttackModifier(), pUnit->attackWoundedModifier(), pUnit->canMoveAfterAttacking() ? 1 : 0, pUnit->IsIgnoreZOC() ? 1 : 0, pUnit->flatMovementCost() ? 1 : 0, pUnit->IsCanAttackRanged() ? 1 : 0, pUnit->IsCityAttackOnly() ? 1 : 0, pUnit->isNoCapture() ? 1 : 0, pUnit->IsCanAttack() ? 1 : 0, pUnit->isOnlyDefensive() ? 1 : 0, pUnit->getDomainType() == DOMAIN_SEA ? 1 : 0, pUnit->isMustSetUpToRangedAttack() ? 1 : 0, iPlayer == kPlayer.GetID() || Sees(kPlayer, pUnit) ? 1 : 0, pUnit->getUnitInfo().IsPillage() && !pUnit->isEmbarked() ? 1 : 0, pUnit->hasFreePillageMove() ? 1 : 0, pUnit->hasHealOnPillage() ? 1 : 0, iPlayer == kPlayer.GetID() ? TurnEndHeal(pUnit) : 0, pUnit->isAlwaysHeal() ? 1 : 0);
+			if(pUnit->IsCanAttack() && IsEnemy(kPlayer, (PlayerTypes)iPlayer) && !Sees(kPlayer, pUnit))
+				aHidden.push_back(pUnit);
 		}
 		for(const CvCity* pCity = kOther.firstCity(&iLoop); pCity != NULL; pCity = kOther.nextCity(&iLoop))
 		{
@@ -3384,12 +3397,12 @@ void Snapshot(CvPlayerAI& kPlayer, const Battlefield& kField, const std::vector<
 			const CvPlot* pAt = apRegion[iP];
 			if(bGeneral || Distance(pUnit->plot(), pAt) > iReachRadius || pAt->isImpassable() || pAt->isWater() != (pUnit->getDomainType() == DOMAIN_SEA))
 				continue;
-			const CvString strOne = DangerJson(kField, pUnit, pAt, pAt == pUnit->plot() ? 0 : -pUnit->fortifyModifier(), &iDangerOk, &iDangerAll);
+			const CvString strOne = DangerJson(kField, pUnit, pAt, pAt == pUnit->plot() ? 0 : -pUnit->fortifyModifier(), &iDangerOk, &iDangerAll, aHidden, &kHiddenReach);
 			if(!strOne.empty())
 				strDanger += CvString::format("%s[%d,%d,[", strDanger.empty() ? "" : ",", pAt->getX(), pAt->getY()) + strOne + "]]";
 		}
 		const int iGain = bGeneral ? 0 : FortifyGain(pUnit);
-		const CvString strFort = iGain > 0 ? DangerJson(kField, pUnit, pUnit->plot(), iGain, NULL, NULL) : CvString();
+		const CvString strFort = iGain > 0 ? DangerJson(kField, pUnit, pUnit->plot(), iGain, NULL, NULL, aHidden, &kHiddenReach) : CvString();
 		strOptions += CvString::format("%s{\"id\":%d,\"fortgain\":%d,\"gg\":%d,\"ggnow\":%d,\"general\":%d,\"spots\":[", strOptions.empty() ? "" : ",", pUnit->GetID(), iGain, GeneralBonus(pUnit), GeneralNow(pUnit), bGeneral ? 1 : 0);
 		strOptions += strSpots + "],\"strikes\":[" + strStrikes + "],\"move\":[" + strMove + "],\"terr\":\"" + strTerritory + "\",\"sight\":[" + strSight + "],\"fight\":[" + strFight + "],\"danger\":[" + strDanger + "],\"dangerfort\":[" + strFort + "]}";
 	}
