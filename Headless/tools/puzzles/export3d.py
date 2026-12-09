@@ -229,15 +229,15 @@ def member_parts(packs, bundle, fx, scale, cutout=False, skip=None):
     r = g.root()
     rv = list(r.values())
     g2, r2, ms = model3d.meshes(data)
-    if fx['idle'] and rv[model3d.FILE_SKELETONS]:
-        adata = packs.get(fx['idle'])
-        if adata:
-            ga = gr2.load(adata)
-            try:
-                ms, err = model3d.pose_meshes(g2, r2, ms, ga, model3d.vals(ga.root()))
+    if rv[model3d.FILE_SKELETONS]:
+        adata = packs.get(fx['idle']) if fx['idle'] else None
+        ga = gr2.load(adata) if adata else None
+        try:
+            ms, err = model3d.pose_meshes(g2, r2, ms, ga, model3d.vals(ga.root()) if ga else None)
+            if ga:
                 ms = [dict(m, tris=m['tris'][m['pos'][m['tris']][:, :, 2].max(1) > -30]) for m in ms]
-            except ValueError as e:
-                print('pose skipped', fx['mesh'], e)
+        except ValueError as e:
+            print('pose skipped', fx['mesh'], e)
     parts = []
     for m, mraw in zip(ms, r['Meshes']):
         if re.search(r'lod[1-9]|_shadow|collision|tree ?cut', str(m['name']), re.I) or (skip and skip.search(str(m['name']))):
