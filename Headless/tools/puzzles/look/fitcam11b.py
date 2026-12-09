@@ -4,7 +4,7 @@ from PIL import Image, ImageFilter
 name, shot = sys.argv[1], sys.argv[2]
 base = json.loads(subprocess.check_output(['python3', 'cam11.py', 'mixed64']))
 P = json.loads(subprocess.check_output(['python3', 'cam11.py', name, 'shots/cams.txt']))
-for k in ('elev', 'D', 'W', 'H', 'foc', 'cx', 'cy', 'tiltAdd'):
+for k in ('elev', 'D', 'W', 'H', 'foc', 'cx', 'cy'):
     P[k] = base[k]
 src = open('fitcam11.py').read().split('best = max(')[0]
 sys.argv = ['x', json.dumps(P), shot]

@@ -220,6 +220,7 @@ def mesh_material(mraw, texs):
 
 BUILT = re.compile(r'^(pl|hb)_|pillag|construct|^char$', re.I)
 PILLAGED = re.compile(r'^hb_|construct', re.I)
+BARE = re.compile(BUILT.pattern + r'|pasture|stonewall|camp|boat|crate|pearlfarm', re.I)
 
 
 def member_parts(packs, bundle, fx, scale, cutout=False, skip=None):
@@ -612,7 +613,7 @@ def art_tags(packs, pattern, prefix):
     return tags
 
 
-def landmark_entry(packs, bundle, cand, generic, group):
+def landmark_entry(packs, bundle, cand, generic, group, bare=False):
     def rank(r):
         res = r['ResourceType'] or ''
         return (0 if not generic or res in ('ART_DEF_RESOURCE_NONE', 'ART_DEF_RESOURCE_ALL') else 1, ERA_PREF.index(r['Era']) if r['Era'] in ERA_PREF else 9)
@@ -626,11 +627,11 @@ def landmark_entry(packs, bundle, cand, generic, group):
             fx = fxs(packs, os.path.basename(r['FXSXML'].replace('\\', '/')))
             if not fx or not fx['mesh'] or packs.get(fx['mesh']) is None:
                 continue
-            name = 'i_' + os.path.splitext(os.path.basename(r['FXSXML']))[0].lower() + ('' if key == 'built' else '#p')
+            name = 'i_' + os.path.splitext(os.path.basename(r['FXSXML']))[0].lower() + ('' if key == 'built' else '#p') + ('#r' if bare else '')
             if name in entry[key]:
                 continue
             if name not in bundle.models:
-                parts = member_parts(packs, bundle, fx, float(r['fScale'] or 1), cutout=True, skip=BUILT if key == 'built' else PILLAGED)
+                parts = member_parts(packs, bundle, fx, float(r['fScale'] or 1), cutout=True, skip=BARE if bare else BUILT if key == 'built' else PILLAGED)
                 if not parts:
                     continue
                 bundle.add(name, parts, group)
@@ -660,8 +661,11 @@ def export_resources(packs, bundle, rows, wanted):
             continue
         cand = [r for r in rows if r['ResourceType'] == art and r['FXSXML']]
         entry = {}
+        shared = {r['FXSXML'].lower() for r in cand if r['ImprovementType'] != 'ART_DEF_IMPROVEMENT_NONE'}
         for ia in sorted(set(r['ImprovementType'] for r in cand)):
-            e = landmark_entry(packs, bundle, [r for r in cand if r['ImprovementType'] == ia], False, 'res-' + res)
+            sub = [r for r in cand if r['ImprovementType'] == ia]
+            bare = ia == 'ART_DEF_IMPROVEMENT_NONE' and any(r['FXSXML'].lower() in shared for r in sub)
+            e = landmark_entry(packs, bundle, sub, False, 'res-' + res, bare)
             if e:
                 entry['NONE' if ia == 'ART_DEF_IMPROVEMENT_NONE' else imp_rev.get(ia, ia.replace('ART_DEF_', ''))] = e
         if entry:
