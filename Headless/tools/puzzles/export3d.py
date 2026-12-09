@@ -416,7 +416,7 @@ def export_pieces(size=64):
                 if top < 1000:
                     continue
                 q = lambda a, k: np.asarray(Image.fromarray(a.astype(np.float32), 'F').resize((size, size), Image.BILINEAR)) / k
-                hsz = 128 if kind == 'mtn' and H.shape[0] >= 128 else size
+                hsz = 128 if H.shape[0] >= 128 else size
                 hq = np.clip(np.round(np.asarray(Image.fromarray(rel.astype(np.float32), 'F').resize((hsz, hsz), Image.BILINEAR)) / top * 255), 0, 255).astype(np.uint8)
                 bq = np.clip(np.round(q(HB, 1)), 0, 255).astype(np.uint8)
                 tq = np.clip(np.round(q(TB, 1)), 0, 255).astype(np.uint8)
