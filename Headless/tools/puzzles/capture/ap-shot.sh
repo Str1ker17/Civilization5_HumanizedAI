@@ -22,6 +22,9 @@ cp "$GFX" "$GFX.rd-backup"
 gfx() {
 	sed -i "s/^$1 = .*\r\$/$1 = $2\r/" "$GFX"
 }
+gfx FullScreen 0
+gfx WindowResX "$SW"
+gfx WindowResY "$SH"
 gfx AllowSM41 1
 gfx AllowSM50 1
 gfx EnableShadows 1
@@ -38,9 +41,11 @@ gfx TerrainWaterQuality 2
 gfx MSAASamples ${MSAA:-4}
 touch "$RD/cap/.start"
 sh "$WT/tools/game/slotgame.sh" p99 "${DLL:-/home/striker/tmp/claude/civ5/dlls/dll-gen61.dll}"
-AP=$RD/apitrace/apitrace-14.0-win32/lib/wrappers
-cp "$AP/dxgitrace.dll" "$AP/dxgi.dll" "$AP/d3d11.dll" "$SLOTDIR/game/"
-rm -f "$RD/cap/civ5.trace"
+if [ -z "${NOTRACE:-}" ]; then
+	AP=$RD/apitrace/apitrace-14.0-win32/lib/wrappers
+	cp "$AP/dxgitrace.dll" "$AP/dxgi.dll" "$AP/d3d11.dll" "$SLOTDIR/game/"
+	rm -f "$RD/cap/civ5.trace"
+fi
 systemd-run --user --scope -q -p CPUWeight=idle Xvfb "$DISP" -screen 0 "${SW}x${SH}x24" -nolisten tcp -extension RANDR > /dev/null 2>&1 &
 xvfb=$!
 i=0
@@ -49,7 +54,11 @@ while [ ! -S "/tmp/.X11-unix/X${DISP#:}" ] && [ $i -lt 40 ]; do
 	i=$((i + 1))
 done
 cd "$WT" || exit 1
-XENV="PROTON_USE_WINED3D=1 WINEDLLOVERRIDES=d3d11,dxgi=n,b;winepulse.drv=d;winealsa.drv=d TRACE_FILE=Z:\\home\\striker\\snap\\steam\\common\\civ5-rd\\cap\\civ5.trace"
+if [ -z "${NOTRACE:-}" ]; then
+	XENV="PROTON_USE_WINED3D=1 WINEDLLOVERRIDES=d3d11,dxgi=n,b;winepulse.drv=d;winealsa.drv=d TRACE_FILE=Z:\\home\\striker\\snap\\steam\\common\\civ5-rd\\cap\\civ5.trace"
+else
+	XENV="WINEDLLOVERRIDES=winepulse.drv=d;winealsa.drv=d"
+fi
 START_TIMEOUT=${START_TIMEOUT:-2400} WINDOW_TIMEOUT=${WINDOW_TIMEOUT:-600} SLOT=p99 XVFB_DISPLAY=$DISP XVFB_ENV=$XENV WINDOW_X=$SW WINDOW_Y=$SH SLOT_LOWGFX=0 GAMEVIEW_SET=1 GAMEVIEW='' \
 	LOAD="C:\\users\\steamuser\\Documents\\My Games\\Sid Meier's Civilization 5\\Saves\\single\\$NAME" \
 	TURNS=1 VIEW=1 LOOKAT=$LOOKAT ZOOM=${ZOOM:-0} TURN_TIMEOUT=${SETTLE:-90} OUT=${RUNOUT:-$HOME/tmp/claude/civ5/work/3d/rd/game-run} \

@@ -290,7 +290,8 @@ def short_desc(rec):
     b = re.search(r'ByteWidth = (\d+)', d)
     if b:
         return 'buf%s' % b.group(1)
-    return '%sx%s %s' % (w.group(1) if w else '?', h.group(1) if h else '?', f.group(1) if f else '?')
+    z = re.search(r'Depth = (\d+)', d)
+    return '%sx%s%s %s' % (w.group(1) if w else '?', h.group(1) if h else '?', 'x' + z.group(1) if z else '', f.group(1) if f else '?')
 
 
 FOURCC = {'BC1': b'DXT1', 'BC2': b'DXT3', 'BC3': b'DXT5'}
@@ -318,35 +319,59 @@ def tex_png(rec, data, path):
     return False
 
 
+def blob_file(out, call, sub):
+    return os.path.join(out, 'blob_call%d%s.bin' % (call, '_%d' % sub if sub else ''))
+
+
+def lut_png(rec, data, path):
+    from PIL import Image
+    d = rec.get('desc') or ''
+    w, h, z = (int(re.search(k + r' = (\d+)', d).group(1)) for k in ('Width', 'Height', 'Depth'))
+    if 'R8G8B8A8' not in d and 'B8G8R8A8' not in d or len(data) < w * h * z * 4:
+        return False
+    im = Image.new('RGBA', (w * z, h))
+    for k in range(z):
+        sl = Image.frombytes('RGBA', (w, h), data[k * w * h * 4:(k + 1) * w * h * 4], 'raw', 'BGRA' if 'B8G8R8A8' in d else 'RGBA')
+        im.paste(sl, (k * w, 0))
+    im.save(path)
+    return True
+
+
 def textures(t, trace, rows, out):
     os.makedirs(out, exist_ok=True)
     want = {}
     for r in rows:
         for slots in r['srv'].values():
             for v in slots.values():
-                if v:
-                    res = v.split()[0]
-                    rec = t.objs.get(res)
-                    if rec and rec['type'].startswith('Texture2D'):
-                        mips = re.search(r'MipLevels = (\d+)', rec.get('desc') or '')
-                        mips = max(1, int(mips.group(1))) if mips else 1
-                        arrs = re.search(r'ArraySize = (\d+)', rec.get('desc') or '')
-                        arrs = int(arrs.group(1)) if arrs else 1
-                        for sl in range(arrs):
-                            best = None
-                            for w in t.writes.get(res, ()):
-                                if w[0] < r['call'] and (w[2] == 'init' or w[5] == sl * mips):
-                                    best = w
-                            if best:
-                                want[(res, sl)] = best[0]
-    blobs(trace, set(want.values()), out)
+                if not v:
+                    continue
+                res = v.split()[0]
+                rec = t.objs.get(res)
+                if not rec or not rec['type'].startswith(('Texture2D', 'Texture3D')):
+                    continue
+                desc = rec.get('desc') or ''
+                mips = re.search(r'MipLevels = (\d+)', desc)
+                mips = max(1, int(mips.group(1))) if mips else 1
+                arrs = re.search(r'ArraySize = (\d+)', desc)
+                arrs = int(arrs.group(1)) if arrs and rec['type'].startswith('Texture2D') else 1
+                for sl in range(arrs):
+                    best = None
+                    for w in t.writes.get(res, ()):
+                        if w[0] < r['call'] and (w[2] == 'init' or w[5] == sl * mips):
+                            best = w
+                    if best:
+                        want[(res, sl)] = (best[0], sl * mips if best[2] == 'init' else 0)
+    blobs(trace, set(c for c, k in want.values()), out)
     meta = {}
-    for (res, sl), c in sorted(want.items()):
-        f = os.path.join(out, 'blob_call%d.bin' % c)
+    for (res, sl), (c, sub) in sorted(want.items()):
+        f = blob_file(out, c, sub)
         rec = t.objs[res]
         name = '%s-%d' % (res, sl)
-        ok = os.path.exists(f) and tex_png(rec, open(f, 'rb').read(), os.path.join(out, name + '.png'))
-        meta[name] = {'call': c, 'desc': short_desc(rec), 'png': bool(ok)}
+        ok = False
+        if os.path.exists(f):
+            data = open(f, 'rb').read()
+            ok = lut_png(rec, data, os.path.join(out, name + '.png')) if rec['type'].startswith('Texture3D') else tex_png(rec, data, os.path.join(out, name + '.png'))
+        meta[name] = {'call': c, 'sub': sub, 'type': rec['type'], 'desc': short_desc(rec), 'png': bool(ok)}
     json.dump(meta, open(os.path.join(out, 'textures.json'), 'w'), indent=1)
 
 
