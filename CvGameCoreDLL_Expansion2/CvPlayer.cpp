@@ -8,6 +8,8 @@
 
 #include "CvGameCoreDLLPCH.h"
 #include "HumanizedJournal.h"
+#include "HumanizedTactics.h"
+#include "HumanizedWar.h"
 #include "CvGlobals.h"
 #include "CvArea.h"
 #include "CvMap.h"
@@ -20773,6 +20775,8 @@ void CvPlayer::setTurnActive(bool bNewValue, bool bDoTurn)
 			if(GC.getLogging() && GC.getAILogging() && !isHuman() && !isMinorCiv() && !isBarbarian())
 			{
 				LogUnitStates("end");
+				if(HumanizedWar::IsActive(*this))
+					HumanizedTactics::LogForecast(GET_PLAYER(GetID()));
 			}
 			DoUnitReset();
 

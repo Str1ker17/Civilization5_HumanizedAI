@@ -2132,10 +2132,49 @@ int RangedNear(const CvPlayer& kPlayer, const CvPlot* pPlot)
 	return iCount;
 }
 
+CvString ForecastText(const Battlefield& kField, const CvUnit* pUnit, const CvPlot* pPlot)
+{
+	const int iFortify = pPlot == pUnit->plot() ? 0 : -pUnit->fortifyModifier();
+	CvString strStrikers;
+	for(size_t i = 0; i < kField.aEnemies.size(); i++)
+	{
+		const CvUnit* pEnemy = kField.aEnemies[i];
+		if(!pEnemy->isDelayedDeath() && Strikes(pEnemy, pPlot))
+			strStrikers += CvString::format(" u%d:%d:%d", (int)pEnemy->getOwner(), pEnemy->GetID(), EnemyHit(pEnemy, pUnit, pPlot, iFortify, 0));
+	}
+	for(size_t i = 0; i < kField.aEnemyCities.size(); i++)
+	{
+		const CvCity* pCity = kField.aEnemyCities[i];
+		if(CityShootsAt(pCity, pPlot))
+			strStrikers += CvString::format(" c%d:%d:%d", (int)pCity->getOwner(), pCity->GetID(), CityHit(pCity, pUnit, pPlot, iFortify, 0));
+	}
+	for(size_t i = 0; i < kField.aGarrison.size(); i++)
+	{
+		const CvCity* pCity = kField.aGarrison[i];
+		if(GarrisonReaches(kField, pCity, pPlot))
+			strStrikers += CvString::format(" g%d:%d:%d", (int)pCity->getOwner(), pCity->GetID(), GarrisonHit(kField, pCity, pUnit, pPlot, iFortify));
+	}
+	const int iHP = pUnit->GetCurrHitPoints();
+	bool bKilled = false;
+	const int iFocus = FocusDamage(kField, pUnit, pPlot, iHP, iFortify, NULL, bKilled);
+	return CvString::format("hp %d, worst %d, focus %d, killed %d, death %d, threat %d, strikers%s", iHP, WorstIncoming(kField, pUnit, pPlot, iFortify, NULL), iFocus, bKilled ? 1 : 0, DeathPercent(kField, pUnit, pPlot, iHP, iFortify), Threat(kField, pUnit, pPlot, iHP, NULL), strStrikers.c_str());
+}
+
+void LogDecision(const CvPlayer& kPlayer, const Battlefield& kField, const CvUnit* pUnit, const CvPlot* pPlot, const char* szKind)
+{
+	FILogFile* pLog = GC.getLogging() && GC.getAILogging() ? LOGFILEMGR.GetLog("HumanizedForecastLog.csv", FILogFile::kDontTimeStamp) : NULL;
+	if(!pLog || pUnit == NULL || pPlot == NULL || pUnit->isDelayedDeath() || pPlot->isFriendlyCity(*pUnit, false))
+		return;
+	CvString strLog;
+	strLog.Format("%03d, %d, decide, %s, %d, %s, %d, %d, %s", GC.getGame().getGameTurn(), (int)kPlayer.GetID(), szKind, pUnit->GetID(), pUnit->getUnitInfo().GetType(), pPlot->getX(), pPlot->getY(), ForecastText(kField, pUnit, pPlot).c_str());
+	pLog->Msg(strLog);
+}
+
 void LogRisk(const CvPlayer& kPlayer, const Battlefield& kField, const CvUnit* pUnit, const CvPlot* pEnd, const char* szWhy)
 {
 	if(pEnd == NULL)
 		return;
+	LogDecision(kPlayer, kField, pUnit, pEnd, szWhy);
 	const int iDeath = DeathPercent(kField, pUnit, pEnd, pUnit->GetCurrHitPoints(), pEnd == pUnit->plot() ? 0 : -pUnit->fortifyModifier());
 	if(iDeath >= RISK_LOG_PERCENT)
 		Log(kPlayer, "risk accepted", CvString::format("%s %d at %d:%d death %d after %s", pUnit->getUnitInfo().GetType(), pUnit->GetID(), pEnd->getX(), pEnd->getY(), iDeath, szWhy), iDeath);
@@ -4351,6 +4390,27 @@ int HumanizedTactics::WoundedPercent()
 	return WOUNDED_PERCENT;
 }
 
+void HumanizedTactics::LogForecast(CvPlayerAI& kPlayer)
+{
+	FILogFile* pLog = GC.getLogging() && GC.getAILogging() ? LOGFILEMGR.GetLog("HumanizedForecastLog.csv", FILogFile::kDontTimeStamp) : NULL;
+	if(!pLog)
+		return;
+	Battlefield kField;
+	EnemyReach kEnemyReach(kPlayer.GetID());
+	EnemyReachScope kEnemyScope(&kEnemyReach);
+	Collect(kPlayer, kField);
+	for(size_t iU = 0; iU < kField.aOurs.size(); iU++)
+	{
+		const CvUnit* pUnit = kField.aOurs[iU];
+		const CvPlot* pPlot = pUnit->plot();
+		if(pUnit->isDelayedDeath() || pPlot->isFriendlyCity(*pUnit, false))
+			continue;
+		CvString strLog;
+		strLog.Format("%03d, %d, %d, %s, %d, %d, %s", GC.getGame().getGameTurn(), (int)kPlayer.GetID(), pUnit->GetID(), pUnit->getUnitInfo().GetType(), pPlot->getX(), pPlot->getY(), ForecastText(kField, pUnit, pPlot).c_str());
+		pLog->Msg(strLog);
+	}
+}
+
 void ScoutSafety(CvPlayerAI& kPlayer, ReachCache& kCache, const Battlefield& kField)
 {
 	int iLoop = 0;
@@ -4474,6 +4534,12 @@ bool HumanizedTactics::Update(CvPlayerAI& kPlayer)
 		if(kBest.eType == ACT_NONE)
 			break;
 		Execute(kPlayer, kCache, kBest);
+		if(kBest.eType == ACT_RANGED || kBest.eType == ACT_MELEE || kBest.eType == ACT_LAST_STRIKE)
+		{
+			const CvUnit* pActor = kPlayer.getUnit(kBest.iUnitID);
+			if(pActor)
+				LogDecision(kPlayer, kField, pActor, pActor->plot(), kBest.eType == ACT_RANGED ? "ranged" : (kBest.eType == ACT_MELEE ? "melee" : "last strike"));
+		}
 		if(kPlayer.hasBusyUnitOrCity())
 			return true;
 	}
