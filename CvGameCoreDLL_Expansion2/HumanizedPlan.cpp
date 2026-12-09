@@ -8,7 +8,7 @@
 
 namespace
 {
-const int PLAN_STATE_VERSION = 2;
+const int PLAN_STATE_VERSION = 3;
 const int THREAT_RANGE = 6;
 
 const char* const MODE_NAMES[NUM_PLAN_MODES] = {"develop", "expand", "prepare", "campaign", "consolidate", "defend"};
@@ -193,10 +193,17 @@ void DropTarget(CvPlayer& kPlayer, CvHumanizedPlanState& kState, const char* szW
 	Log(kPlayer, "prepare dropped", CvString::format("%s at %d:%d %s gap %d", pCity ? pCity->getNameKey() : "-", pCity ? pCity->getX() : -1, pCity ? pCity->getY() : -1, szWhy, iGap), GC.getGame().getGameTurn() - kState.m_iModeTurn);
 	kState.m_iFailedPlot = iGap > 0 ? kState.m_iTargetPlot : -1;
 	kState.m_iFailedGap = iGap;
+	kState.m_iFailedFall = 0;
 	kState.m_iTargetPlot = -1;
 	kState.m_iGap = 0;
 	kState.m_iReadyTurn = 0;
 	ClearOrders(kState);
+}
+
+void NoteLaunch(const CvPlayer& kPlayer, CvHumanizedPlanState& kState, const HumanizedSiege& kSiege)
+{
+	if(HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_TARGET_MEMORY", kPlayer.GetID()))
+		kState.m_iLaunchFall = kSiege.iFallTurns == MAX_INT ? 0 : kSiege.iFallTurns;
 }
 
 bool TrackProgress(CvPlayer& kPlayer, CvHumanizedPlanState& kState, int iMissing, int iReady)
@@ -249,6 +256,7 @@ bool ContinuePrepare(CvPlayer& kPlayer, CvHumanizedPlanState& kState, bool bDefe
 			return true;
 		}
 		HumanizedWar::Launch(kPlayer, kSiege);
+		NoteLaunch(kPlayer, kState, kSiege);
 		kState.m_iGap = 0;
 		kState.m_iReadyTurn = GC.getGame().getGameTurn();
 		strWhy = "launched, " + SiegeText(kSiege);
@@ -285,9 +293,9 @@ bool StartPrepare(CvPlayer& kPlayer, CvHumanizedPlanState& kState, const Victory
 			continue;
 		}
 		const int iMissing = (int)kSiege.aeMissing.size();
-		if(apTargets[i]->plot()->GetPlotIndex() == kState.m_iFailedPlot && iMissing >= kState.m_iFailedGap)
+		if(apTargets[i]->plot()->GetPlotIndex() == kState.m_iFailedPlot && iMissing >= kState.m_iFailedGap && kSiege.iFallTurns >= kState.m_iFailedFall)
 		{
-			strWhy += CvString::format(" %s failed gap %d", apTargets[i]->getNameKey(), iMissing);
+			strWhy += CvString::format(" %s failed gap %d fall %d", apTargets[i]->getNameKey(), iMissing, kSiege.iFallTurns == MAX_INT ? -1 : kSiege.iFallTurns);
 			continue;
 		}
 		int iReady = 0;
@@ -320,6 +328,7 @@ bool StartPrepare(CvPlayer& kPlayer, CvHumanizedPlanState& kState, const Victory
 	if(kSiege.bReadyNow)
 	{
 		HumanizedWar::Launch(kPlayer, kSiege);
+		NoteLaunch(kPlayer, kState, kSiege);
 		kState.m_iGap = 0;
 		strWhy = "launched, " + SiegeText(kSiege);
 		return true;
@@ -416,6 +425,8 @@ void CvHumanizedPlanState::Reset()
 	m_iGap = 0;
 	m_iFailedPlot = -1;
 	m_iFailedGap = 0;
+	m_iFailedFall = 0;
+	m_iLaunchFall = 0;
 	m_iCapturedPlot = -1;
 	m_aiOrderCity.clear();
 	m_aiOrderUnit.clear();
@@ -449,6 +460,10 @@ void CvHumanizedPlanState::Read(FDataStream& kStream)
 		m_aiOrderCity.push_back(iCity);
 		m_aiOrderUnit.push_back(iUnit);
 	}
+	if(iVersion < 3)
+		return;
+	kStream >> m_iFailedFall;
+	kStream >> m_iLaunchFall;
 }
 
 void CvHumanizedPlanState::Write(FDataStream& kStream) const
@@ -469,6 +484,8 @@ void CvHumanizedPlanState::Write(FDataStream& kStream) const
 		kStream << m_aiOrderCity[i];
 		kStream << m_aiOrderUnit[i];
 	}
+	kStream << m_iFailedFall;
+	kStream << m_iLaunchFall;
 }
 
 bool HumanizedPlan::IsActive(const CvPlayer& kPlayer)
@@ -619,7 +636,15 @@ void HumanizedPlan::NoteCampaignEnd(CvPlayer& kPlayer, const CvPlot* pTarget, bo
 	{
 		kState.m_iFailedPlot = pTarget->GetPlotIndex();
 		kState.m_iFailedGap = kState.m_iGap;
+		kState.m_iFailedFall = 0;
 	}
+	else if(pTarget && kState.m_iLaunchFall > 0)
+	{
+		kState.m_iFailedPlot = pTarget->GetPlotIndex();
+		kState.m_iFailedGap = 0;
+		kState.m_iFailedFall = kState.m_iLaunchFall;
+	}
+	kState.m_iLaunchFall = 0;
 	Log(kPlayer, bWon ? "campaign won" : "campaign lost", CvString::format("target %d:%d gap %d", pTarget ? pTarget->getX() : -1, pTarget ? pTarget->getY() : -1, kState.m_iGap), kState.m_iCapturedPlot);
 	kState.m_iTargetPlot = -1;
 	kState.m_iGap = 0;

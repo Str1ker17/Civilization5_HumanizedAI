@@ -44,6 +44,8 @@ public:
 	int m_iGap;
 	int m_iFailedPlot;
 	int m_iFailedGap;
+	int m_iFailedFall;
+	int m_iLaunchFall;
 	int m_iCapturedPlot;
 	std::vector<int> m_aiOrderCity;
 	std::vector<int> m_aiOrderUnit;
