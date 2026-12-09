@@ -1,0 +1,89 @@
+diff --git a/CvGameCoreDLL_Expansion2/CvUnit.cpp b/CvGameCoreDLL_Expansion2/CvUnit.cpp
+index 58a02d1..e32b54c 100644
+--- a/CvGameCoreDLL_Expansion2/CvUnit.cpp
++++ b/CvGameCoreDLL_Expansion2/CvUnit.cpp
+@@ -63,6 +63,45 @@
+ // Come back to this
+ #include "LintFree.h"
+ 
++#include <intrin.h>
++struct DbgKill { const void* p; int id; int owner; int type; int turn; void* ret; };
++static DbgKill s_aDbgKill[256];
++static int s_iDbgKill = 0;
++static void DbgKilled(const CvUnit* pUnit, void* pRet)
++{
++	DbgKill& k = s_aDbgKill[s_iDbgKill++ & 255];
++	k.p = pUnit; k.id = pUnit->GetID(); k.owner = pUnit->getOwner(); k.type = pUnit->getUnitType(); k.turn = GC.getGame().getGameTurn(); k.ret = pRet;
++}
++static const CvUnit* s_pDbgMoving = NULL;
++struct DbgMoveScope
++{
++	const CvUnit* pOld;
++	DbgMoveScope(const CvUnit* p) { pOld = s_pDbgMoving; s_pDbgMoving = p; }
++	~DbgMoveScope() { s_pDbgMoving = pOld; }
++};
++static bool DbgLive(const CvUnit* pUnit)
++{
++	const PlayerTypes e = pUnit->getOwner();
++	if(e < 0 || e >= MAX_PLAYERS) return false;
++	return GET_PLAYER(e).getUnit(pUnit->GetID()) == pUnit;
++}
++static void DbgStale(const CvUnit* pUnit, int iWhere, void* pRet)
++{
++	FILE* f = fopen("stale.txt", "a");
++	if(f)
++	{
++		fprintf(f, "where %d this %p ret %p turn %d owner %d id %d\n", iWhere, pUnit, pRet, GC.getGame().getGameTurn(), (int)pUnit->getOwner(), pUnit->GetID());
++		for(int i = 0; i < 256; i++)
++		{
++			const DbgKill& k = s_aDbgKill[(s_iDbgKill - 1 - i) & 255];
++			if(k.p == pUnit)
++				fprintf(f, "killed before: back %d id %d owner %d type %d turn %d ret %p\n", i, k.id, k.owner, k.type, k.turn, k.ret);
++		}
++		fclose(f);
++	}
++	__debugbreak();
++}
++
+ namespace FSerialization
+ {
+ std::set<CvUnit*> unitsToCheck;
+@@ -1633,6 +1672,8 @@ void CvUnit::kill(bool bDelay, PlayerTypes ePlayer /*= NO_PLAYER*/)
+ #endif
+ 
+ 	//////////////////////////////////////////////////////////////////////////
++	DbgKilled(this, _ReturnAddress());
++	if(this == s_pDbgMoving) __debugbreak();
+ 	// WARNING: This next statement will delete 'this'
+ 	// ANYTHING BELOW HERE MUST NOT REFERENCE THE UNIT!
+ 	GET_PLAYER(getOwner()).deleteUnit(GetID());
+@@ -16004,6 +16045,8 @@ void CvUnit::setHotKeyNumber(int iNewValue)
+ void CvUnit::setXY(int iX, int iY, bool bGroup, bool bUpdate, bool bShow, bool bCheckPlotVisible, bool bNoMove)
+ {
+ 	VALIDATE_OBJECT
++	if(!DbgLive(this)) DbgStale(this, 1, _ReturnAddress());
++	DbgMoveScope kDbgMoveScope(this);
+ #ifdef UPDATE_MINOR_BG_ICON_ON_UNIT_MOVE_OR_SET_DAMAGE
+ 	std::vector<bool> oldCanBully(MAX_MAJOR_CIVS * (MAX_MINOR_CIVS - MAX_MAJOR_CIVS));
+ 	for (int iI = 0; iI < MAX_MAJOR_CIVS; iI++)
+@@ -16451,6 +16494,7 @@ void CvUnit::setXY(int iX, int iY, bool bGroup, bool bUpdate, bool bShow, bool b
+ 
+ 			CvTeam& kLoopTeam = GET_TEAM(eTeamLoop);
+ 
++			if(!DbgLive(this)) DbgStale(this, 2, _ReturnAddress());
+ 			if(kLoopTeam.isAlive())
+ 			{
+ 				// Human can't be met by an AI spotting him.  If both players are human then they don't need to see one another
+diff --git a/tools/build/build.sh b/tools/build/build.sh
+index de2075e..d5c7ce1 100755
+--- a/tools/build/build.sh
++++ b/tools/build/build.sh
+@@ -61,7 +61,7 @@ wine = "$WINE"
+ cflags = /c '/I$DSRC\\CvWorldBuilderMap\\include\\' '/I$DSRC\\CvGameCoreDLLUtil\\include\\' \$
+     '/I$DSRC\\CvLocalization\\include\\' '/I$DSRC\\CvGameDatabase\\include\\' '/I$DSRC\\FirePlace\\include\\' \$
+     '/I$DSRC\\FirePlace\\include\\FireWorks\\' '/I$DSRC\\ThirdPartyLibs\\Lua51\\include\\' \$
+-    /Zi /nologo /W3 /WX- /Ox /Ob2 /Oi /Oy /DFXS_IS_DLL /DWIN32 /DNDEBUG /D_WINDOWS /D_USRDLL \$
++    /Zi /nologo /W3 /WX- /Ox /Ob2 /Oi /Oy- /DFXS_IS_DLL /DWIN32 /DNDEBUG /D_WINDOWS /D_USRDLL \$
+     /DCVGAMECOREDLL_EXPORTS /DFINAL_RELEASE /D_CRT_SECURE_NO_WARNINGS /D_WINDLL /D_MBCS /Gm- /MD /GS- /Gy \$
+     /fp:strict /Zc:wchar_t /Zc:forScope
+ cflags2 = /Fd$TMP/vc90.pdb /Gd /TP /errorReport:queue /EHs /EHc '/I$SQLITE' "/I$VC\\VC\\include" \$
