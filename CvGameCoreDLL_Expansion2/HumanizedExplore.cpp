@@ -4,6 +4,7 @@
 #include "CvTypes.h"
 #include "CvUnitMovement.h"
 #include "CvMinorCivAI.h"
+#include "CvEconomicAI.h"
 #include "HumanizedEconomy.h"
 #include "HumanizedJournal.h"
 #include "HumanizedWar.h"
@@ -16,7 +17,9 @@ namespace
 const int MAX_STEPS = 8;
 const int FRONTIER_RANGE = 30;
 const int SAFE_RANGE = 6;
-const int GOODY_PATHS = 4;
+const int GLOBAL_PATHS = 8;
+const int HILL_SCORE = 50;
+const int COAST_SCORE = 200;
 
 struct Node
 {
@@ -89,23 +92,6 @@ bool NearDanger(const Danger& kDanger, const CvPlot* pPlot)
 			return true;
 	}
 	return false;
-}
-
-int Gain(const CvPlayer& kPlayer, const CvUnit* pUnit, const CvPlot* pPlot)
-{
-	const TeamTypes eTeam = kPlayer.getTeam();
-	const int iRange = pUnit->visibilityRange();
-	int iGain = 0;
-	for(int iDX = -iRange; iDX <= iRange; iDX++)
-	{
-		for(int iDY = -iRange; iDY <= iRange; iDY++)
-		{
-			const CvPlot* pLoop = plotXYWithRangeCheck(pPlot->getX(), pPlot->getY(), iDX, iDY, iRange);
-			if(pLoop && !pLoop->isRevealed(eTeam) && pPlot->canSeePlot(pLoop, eTeam, iRange, NO_DIRECTION))
-				iGain++;
-		}
-	}
-	return iGain;
 }
 
 bool Walkable(const CvUnit* pUnit, const CvPlot* pPlot)
@@ -191,121 +177,6 @@ bool Safe(const CvPlayer& kPlayer, const HumanizedTactics::Danger& kDanger, cons
 	return !WarLand(kPlayer, pPlot) && !CampSide(kPlayer, pPlot) && kDanger.Incoming(pUnit, pPlot) <= 0;
 }
 
-int EndScore(const CvPlayer& kPlayer, const CvUnit* pUnit, const HumanizedTactics::Danger& kDanger, const CvPlot* pPlot, int iGain)
-{
-	if(!CanEnd(pUnit, pPlot) || !Safe(kPlayer, kDanger, pUnit, pPlot))
-		return -1;
-	if(MinorTrespass(kPlayer, pPlot))
-		return iGain * 4;
-	const int iCover = pUnit->getDomainType() == DOMAIN_LAND ? pPlot->defenseModifier(kPlayer.getTeam(), false) / 25 : 0;
-	return 1 + iGain * 8 + iCover;
-}
-
-const CvPlot* FirstStep(const CvUnit* pUnit, const std::map<int, Node>& aNodes, const CvPlot* pGoal)
-{
-	const int iHere = pUnit->plot()->GetPlotIndex();
-	int iAt = pGoal->GetPlotIndex();
-	for(int iGuard = 0; iGuard < 64; iGuard++)
-	{
-		std::map<int, Node>::const_iterator it = aNodes.find(iAt);
-		if(it == aNodes.end())
-			return NULL;
-		if(it->second.iParent == iHere)
-			return GC.getMap().plotByIndexUnchecked(iAt);
-		if(it->second.iParent < 0)
-			return NULL;
-		iAt = it->second.iParent;
-	}
-	return NULL;
-}
-
-bool Passable(const CvUnit* pUnit, const CvPlot* pTo, TeamTypes eTeam)
-{
-	return pTo != NULL && pTo->isRevealed(eTeam) && !pTo->isImpassable() && pTo->isWater() == (pUnit->getDomainType() == DOMAIN_SEA) && !(pTo->isCity() && !pTo->isFriendlyCity(*pUnit, false));
-}
-
-const CvPlot* Frontier(const CvPlayer& kPlayer, const CvUnit* pUnit, const HumanizedTactics::Danger& kDanger)
-{
-	const TeamTypes eTeam = kPlayer.getTeam();
-	std::set<int> aiSeen;
-	std::vector<const CvPlot*> apLayer(1, pUnit->plot());
-	aiSeen.insert(pUnit->plot()->GetPlotIndex());
-	for(int iDepth = 0; iDepth < FRONTIER_RANGE && !apLayer.empty(); iDepth++)
-	{
-		const CvPlot* pBest = NULL;
-		int iBest = 0;
-		std::vector<const CvPlot*> apNext;
-		for(size_t i = 0; i < apLayer.size(); i++)
-		{
-			const CvPlot* pAt = apLayer[i];
-			if(iDepth > 0 && !WarLand(kPlayer, pAt))
-			{
-				const int iGain = Gain(kPlayer, pUnit, pAt) * (MinorTrespass(kPlayer, pAt) ? 1 : 2);
-				if(iGain > iBest && Safe(kPlayer, kDanger, pUnit, pAt))
-				{
-					iBest = iGain;
-					pBest = pAt;
-				}
-			}
-			for(int iDir = 0; iDir < NUM_DIRECTION_TYPES; iDir++)
-			{
-				const CvPlot* pTo = plotDirection(pAt->getX(), pAt->getY(), (DirectionTypes)iDir);
-				if(Passable(pUnit, pTo, eTeam) && !WarLand(kPlayer, pTo) && aiSeen.insert(pTo->GetPlotIndex()).second)
-					apNext.push_back(pTo);
-			}
-		}
-		if(pBest)
-			return pBest;
-		apLayer.swap(apNext);
-	}
-	return NULL;
-}
-
-std::map<int, int>& Claims(PlayerTypes ePlayer)
-{
-	static std::map<int, int> s_aClaims[MAX_PLAYERS];
-	return s_aClaims[ePlayer];
-}
-
-const CvPlot* BestGoody(const CvPlayer& kPlayer, CvUnit* pUnit, const HumanizedTactics::Danger& kDanger)
-{
-	if(pUnit->getDomainType() != DOMAIN_LAND)
-		return NULL;
-	const TeamTypes eTeam = kPlayer.getTeam();
-	std::map<int, int>& aClaims = Claims(kPlayer.GetID());
-	std::vector< std::pair<int, const CvPlot*> > aCandidates;
-	for(int iPlot = 0; iPlot < GC.getMap().numPlots(); iPlot++)
-	{
-		const CvPlot* pPlot = GC.getMap().plotByIndexUnchecked(iPlot);
-		if(!pPlot->isRevealedGoody(eTeam) || pPlot->getArea() != pUnit->getArea() || WarLand(kPlayer, pPlot))
-			continue;
-		std::map<int, int>::const_iterator it = aClaims.find(iPlot);
-		if(it != aClaims.end() && it->second != pUnit->GetID())
-			continue;
-		const int iDistance = Distance(pUnit->plot(), pPlot);
-		if(iDistance <= FRONTIER_RANGE)
-			aCandidates.push_back(std::make_pair(iDistance, pPlot));
-	}
-	std::sort(aCandidates.begin(), aCandidates.end());
-	const CvPlot* pBest = NULL;
-	int iBest = MAX_INT;
-	for(size_t i = 0; i < aCandidates.size() && i < GOODY_PATHS; i++)
-	{
-		const CvPlot* pPlot = aCandidates[i].second;
-		int iTurns = 0;
-		if(!Safe(kPlayer, kDanger, pUnit, pPlot) || !pUnit->GeneratePath(pPlot, 0, false, &iTurns))
-			continue;
-		if(iTurns < iBest)
-		{
-			iBest = iTurns;
-			pBest = pPlot;
-		}
-	}
-	if(pBest)
-		aClaims[pBest->GetPlotIndex()] = pUnit->GetID();
-	return pBest;
-}
-
 bool TravelTo(const CvPlayer& kPlayer, CvUnit* pUnit, const HumanizedTactics::Danger& kDanger, const CvPlot* pGoal, const char* szKind)
 {
 	int iTurns = 0;
@@ -374,63 +245,98 @@ bool Shelter(const CvPlayer& kPlayer, CvUnit* pUnit, const HumanizedTactics::Dan
 	return true;
 }
 
+int ExploreScore(const CvUnit* pUnit, CvPlot* pPlot)
+{
+	const DomainTypes eDomain = pUnit->getDomainType();
+	int iScore = CvEconomicAI::ScoreExplorePlot(pPlot, pUnit->getTeam(), pUnit->getUnitInfo().GetBaseSightRange(), eDomain);
+	if(iScore <= 0)
+		return 0;
+	if(eDomain == DOMAIN_LAND && pPlot->isHills())
+		iScore += HILL_SCORE;
+	if(eDomain == DOMAIN_SEA && pPlot->isAdjacentToLand())
+		iScore += COAST_SCORE;
+	return iScore;
+}
+
+bool GlobalTarget(const CvPlayer& kPlayer, CvUnit* pUnit, const HumanizedTactics::Danger& kDanger)
+{
+	FFastVector<int>& aiPlots = kPlayer.GetEconomicAI()->GetExplorationPlots();
+	FFastVector<int>& aiRatings = kPlayer.GetEconomicAI()->GetExplorationPlotRatings();
+	const bool bSea = pUnit->getDomainType() == DOMAIN_SEA;
+	const int iMoves = std::max(1, pUnit->baseMoves());
+	std::vector< std::pair<int, int> > aCandidates;
+	for(uint ui = 0; ui < aiPlots.size(); ui++)
+	{
+		if(aiPlots[ui] < 0)
+			continue;
+		const CvPlot* pPlot = GC.getMap().plotByIndex(aiPlots[ui]);
+		if(pPlot == NULL || pPlot == pUnit->plot() || pPlot->isWater() != bSea || (!bSea && pPlot->getArea() != pUnit->getArea()) || WarLand(kPlayer, pPlot))
+			continue;
+		const int iTurns = std::max(1, Distance(pUnit->plot(), pPlot) / iMoves);
+		aCandidates.push_back(std::make_pair(-(aiRatings[ui] * 1000 / iTurns), aiPlots[ui]));
+	}
+	std::sort(aCandidates.begin(), aCandidates.end());
+	for(size_t i = 0; i < aCandidates.size() && i < GLOBAL_PATHS; i++)
+	{
+		if(TravelTo(kPlayer, pUnit, kDanger, GC.getMap().plotByIndexUnchecked(aCandidates[i].second), "frontier"))
+			return true;
+	}
+	return false;
+}
+
 bool ExploreUnit(const CvPlayer& kPlayer, CvUnit* pUnit, const HumanizedTactics::Danger& kDanger)
 {
 	std::map<int, Node> aNodes;
-	std::set<int> aiVisited;
+	bool bActed = false;
 	for(int iStep = 0; iStep < MAX_STEPS && !pUnit->isDelayedDeath() && pUnit->canMove(); iStep++)
 	{
-		aiVisited.insert(pUnit->plot()->GetPlotIndex());
 		Reachable(pUnit, aNodes);
-		const CvPlot* pGoody = BestGoody(kPlayer, pUnit, kDanger);
-		if(pGoody && aNodes.count(pGoody->GetPlotIndex()) == 0)
-			return TravelTo(kPlayer, pUnit, kDanger, pGoody, "goody") || Shelter(kPlayer, pUnit, kDanger, aNodes);
-		if(pGoody)
+		const CvPlot* pFrom = pUnit->plot();
+		CvPlot* pGoody = pUnit->getDomainType() == DOMAIN_LAND ? kPlayer.GetEconomicAI()->GetUnitTargetGoodyPlot(pUnit) : NULL;
+		if(pGoody && (pGoody->isGoody(kPlayer.getTeam()) || (pGoody->HasBarbarianCamp() && !pGoody->isVisibleEnemyDefender(pUnit))) && !WarLand(kPlayer, pGoody))
 		{
-			const CvPlot* pStep = FirstStep(pUnit, aNodes, pGoody);
-			if(pStep == NULL)
-				return Shelter(kPlayer, pUnit, kDanger, aNodes);
-			Log(kPlayer, "goody", CvString::format("%s %d from %d:%d to %d:%d goal %d:%d", pUnit->getUnitInfo().GetType(), pUnit->GetID(), pUnit->getX(), pUnit->getY(), pStep->getX(), pStep->getY(), pGoody->getX(), pGoody->getY()), 0);
-			const CvPlot* pFrom = pUnit->plot();
-			pUnit->PushMission(CvTypes::getMISSION_MOVE_TO(), pStep->getX(), pStep->getY());
-			if(pUnit->isDelayedDeath() || pUnit->plot() == pFrom)
+			if(aNodes.count(pGoody->GetPlotIndex()) > 0 && kDanger.Incoming(pUnit, pGoody) < pUnit->GetCurrHitPoints())
+			{
+				Log(kPlayer, "goody", CvString::format("%s %d from %d:%d to %d:%d", pUnit->getUnitInfo().GetType(), pUnit->GetID(), pUnit->getX(), pUnit->getY(), pGoody->getX(), pGoody->getY()), 0);
+				pUnit->PushMission(CvTypes::getMISSION_MOVE_TO(), pGoody->getX(), pGoody->getY());
+				if(pUnit->isDelayedDeath() || pUnit->plot() == pFrom)
+					return true;
+				bActed = true;
+				continue;
+			}
+			if(TravelTo(kPlayer, pUnit, kDanger, pGoody, "goody"))
 				return true;
-			continue;
 		}
 		const CvPlot* pBest = NULL;
 		int iBest = 0;
-		int iBestGain = 0;
 		for(std::map<int, Node>::const_iterator it = aNodes.begin(); it != aNodes.end(); ++it)
 		{
-			const CvPlot* pPlot = GC.getMap().plotByIndexUnchecked(it->first);
-			if(pPlot == pUnit->plot() || aiVisited.count(it->first) > 0)
+			CvPlot* pPlot = GC.getMap().plotByIndexUnchecked(it->first);
+			if(pPlot == pFrom || !CanEnd(pUnit, pPlot) || !Safe(kPlayer, kDanger, pUnit, pPlot))
 				continue;
-			const int iGain = Gain(kPlayer, pUnit, pPlot);
-			const int iScore = iGain > 0 ? EndScore(kPlayer, pUnit, kDanger, pPlot, iGain) : -1;
+			int iScore = ExploreScore(pUnit, pPlot);
+			if(MinorTrespass(kPlayer, pPlot))
+				iScore /= 2;
 			if(iScore > iBest)
 			{
 				iBest = iScore;
 				pBest = pPlot;
-				iBestGain = iGain;
 			}
 		}
-		if(pBest == NULL)
+		if(pBest)
 		{
-			const CvPlot* pGoal = Frontier(kPlayer, pUnit, kDanger);
-			if(pGoal && TravelTo(kPlayer, pUnit, kDanger, pGoal, "frontier"))
+			Log(kPlayer, "step", CvString::format("%s %d from %d:%d to %d:%d", pUnit->getUnitInfo().GetType(), pUnit->GetID(), pUnit->getX(), pUnit->getY(), pBest->getX(), pBest->getY()), iBest);
+			pUnit->PushMission(CvTypes::getMISSION_MOVE_TO(), pBest->getX(), pBest->getY());
+			if(pUnit->isDelayedDeath() || pUnit->plot() == pFrom)
 				return true;
-			if(Safe(kPlayer, kDanger, pUnit, pUnit->plot()) && !MinorTrespass(kPlayer, pUnit->plot()))
-				return pGoal != NULL;
-			return Shelter(kPlayer, pUnit, kDanger, aNodes);
+			bActed = true;
+			continue;
 		}
-		const CvPlot* pStep = FirstStep(pUnit, aNodes, pBest);
-		if(pStep == NULL)
-			return Shelter(kPlayer, pUnit, kDanger, aNodes);
-		Log(kPlayer, "step", CvString::format("%s %d from %d:%d to %d:%d goal %d:%d gain %d", pUnit->getUnitInfo().GetType(), pUnit->GetID(), pUnit->getX(), pUnit->getY(), pStep->getX(), pStep->getY(), pBest->getX(), pBest->getY(), iBestGain), iBest);
-		const CvPlot* pBefore = pUnit->plot();
-		pUnit->PushMission(CvTypes::getMISSION_MOVE_TO(), pStep->getX(), pStep->getY());
-		if(pUnit->isDelayedDeath() || pUnit->plot() == pBefore)
+		if(GlobalTarget(kPlayer, pUnit, kDanger))
 			return true;
+		if(!Safe(kPlayer, kDanger, pUnit, pFrom) || MinorTrespass(kPlayer, pFrom))
+			return Shelter(kPlayer, pUnit, kDanger, aNodes) || bActed;
+		return bActed;
 	}
 	if(!pUnit->isDelayedDeath() && pUnit->canMove() && !Safe(kPlayer, kDanger, pUnit, pUnit->plot()))
 	{
@@ -562,7 +468,6 @@ void HumanizedExplore::TurnStart(const CvPlayerAI& kPlayer)
 	if(s_aiTurn[kPlayer.GetID()] == iTurn)
 		return;
 	s_aiTurn[kPlayer.GetID()] = iTurn;
-	Claims(kPlayer.GetID()).clear();
 	if(HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_EXPLORE", kPlayer.GetID()) || HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_NAVY_HOME", kPlayer.GetID()) || HumanizedEconomy::IsSlotOption("GAMEOPTION_HUMANIZED_CS_LEAVE", kPlayer.GetID()))
 		LogTrespass(kPlayer);
 }
