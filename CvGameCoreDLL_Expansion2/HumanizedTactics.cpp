@@ -2733,6 +2733,54 @@ int RetreatTie(const CvPlayer& kPlayer, const Battlefield& kField, const CvUnit*
 	return iTie;
 }
 
+char SpotBlock(const CvUnit* pUnit, const CvPlot* pPlot, const std::vector<Spot>& aSpots)
+{
+	for(size_t i = 1; i < aSpots.size(); i++)
+	{
+		if(aSpots[i].pPlot == pPlot)
+			return 'r';
+	}
+	const PlayerTypes eOwner = pUnit->getOwner();
+	if(pPlot->isImpassable())
+		return 'i';
+	if(pPlot->isWater())
+		return 'w';
+	if(pPlot->isCity())
+		return pPlot->getOwner() == eOwner ? 'o' : 'c';
+	if(pPlot->isVisibleEnemyUnit(eOwner))
+		return 'e';
+	if(HasOwnCombatUnit(pPlot, eOwner, pUnit))
+		return 's';
+	return 'p';
+}
+
+void LogRetreatOptions(const CvPlayer& kPlayer, const Battlefield& kField, const CvUnit* pUnit, const std::vector<Spot>& aSpots)
+{
+	FILogFile* pLog = GC.getLogging() && GC.getAILogging() ? LOGFILEMGR.GetLog("HumanizedForecastLog.csv", FILogFile::kDontTimeStamp) : NULL;
+	if(!pLog)
+		return;
+	const int iRadius = std::max(1, std::min(4, pUnit->getMoves() / GC.getMOVE_DENOMINATOR()));
+	CvString strSpots;
+	for(int iDY = -iRadius; iDY <= iRadius; iDY++)
+	{
+		for(int iDX = -iRadius; iDX <= iRadius; iDX++)
+		{
+			const CvPlot* pPlot = plotXYWithRangeCheck(pUnit->getX(), pUnit->getY(), iDX, iDY, iRadius);
+			if(pPlot == NULL || pPlot == pUnit->plot())
+				continue;
+			bool bCityRange = false;
+			for(size_t i = 0; i < kField.aEnemyCities.size() && !bCityRange; i++)
+				bCityRange = CityShootsAt(kField.aEnemyCities[i], pPlot);
+			const char cBlock = SpotBlock(pUnit, pPlot, aSpots);
+			const int iWorst = cBlock == 'r' ? WorstIncoming(kField, pUnit, pPlot, -pUnit->fortifyModifier()) : -1;
+			strSpots += CvString::format(" %d:%d:%c:%d:%d", pPlot->getX(), pPlot->getY(), cBlock, iWorst, bCityRange ? 1 : 0);
+		}
+	}
+	CvString strLog;
+	strLog.Format("%03d, %d, options, %d, %s, %d, %d, hp %d, moves %d, here %d,%s", GC.getGame().getGameTurn(), (int)kPlayer.GetID(), pUnit->GetID(), pUnit->getUnitInfo().GetType(), pUnit->getX(), pUnit->getY(), pUnit->GetCurrHitPoints(), pUnit->getMoves(), WorstIncoming(kField, pUnit, pUnit->plot(), 0), strSpots.c_str());
+	pLog->Msg(strLog);
+}
+
 void Retreat(CvPlayerAI& kPlayer, ReachCache& kCache, CvUnit* pUnit, const std::vector<Spot>& aSpots, const Battlefield& kField)
 {
 	const int iHP = pUnit->GetCurrHitPoints();
@@ -2761,6 +2809,8 @@ void Retreat(CvPlayerAI& kPlayer, ReachCache& kCache, CvUnit* pUnit, const std::
 		}
 	}
 	LogRisk(kPlayer, kField, pUnit, pBest ? pBest->pPlot : pUnit->plot(), "retreat");
+	if(!bBestLives)
+		LogRetreatOptions(kPlayer, kField, pUnit, aSpots);
 	if(pBest)
 	{
 		MoveTo(kPlayer, kCache, pUnit, pBest->pPlot, "retreat", iHere - iBestThreat);
