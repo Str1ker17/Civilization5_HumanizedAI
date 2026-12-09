@@ -73,7 +73,17 @@ def start(w, h):
             return p, WS(page['webSocketDebuggerUrl'])
         except Exception:
             time.sleep(.2)
+    stop(p)
     raise RuntimeError('chromium did not start')
+
+
+def stop(p):
+    p.terminate()
+    try:
+        p.wait(20)
+    except subprocess.TimeoutExpired:
+        p.kill()
+        p.wait()
 
 
 def ev(ws, expr, wait=True):
@@ -129,5 +139,4 @@ if __name__ == '__main__':
             if m.get('method') == 'Runtime.consoleAPICalled' and m['params']['type'] in ('error', 'warning'):
                 print('CONSOLE', m['params']['type'], json.dumps([a.get('value', a.get('description')) for a in m['params']['args']])[:400])
     finally:
-        p.terminate()
-        p.wait(10)
+        stop(p)
