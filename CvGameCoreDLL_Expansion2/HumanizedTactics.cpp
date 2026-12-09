@@ -4411,6 +4411,21 @@ void HumanizedTactics::LogForecast(CvPlayerAI& kPlayer)
 	}
 }
 
+class FieldDanger : public HumanizedTactics::Danger
+{
+public:
+	explicit FieldDanger(const Battlefield& kField) : m_kField(kField)
+	{
+	}
+	virtual int Incoming(const CvUnit* pUnit, const CvPlot* pPlot) const
+	{
+		return WorstIncoming(m_kField, pUnit, pPlot, pPlot == pUnit->plot() ? 0 : -pUnit->fortifyModifier(), NULL);
+	}
+private:
+	FieldDanger& operator=(const FieldDanger&);
+	const Battlefield& m_kField;
+};
+
 void ScoutSafety(CvPlayerAI& kPlayer, ReachCache& kCache, const Battlefield& kField)
 {
 	int iLoop = 0;
@@ -4556,6 +4571,7 @@ bool HumanizedTactics::Update(CvPlayerAI& kPlayer)
 	CampHunt(kPlayer, kCache);
 	if(kField.bScoutSafe)
 		ScoutSafety(kPlayer, kCache, kField);
-	HumanizedExplore::Update(kPlayer);
+	const FieldDanger kDanger(kField);
+	HumanizedExplore::Update(kPlayer, kDanger);
 	return kPlayer.hasBusyUnitOrCity();
 }
