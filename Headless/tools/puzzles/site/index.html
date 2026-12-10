@@ -2340,7 +2340,7 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
   }
   function detail3d() {
     const g = st.g, x0 = -R3 * 2, z0 = -R3, x1 = (g.maxX - g.minX + 2) * SQ3 * R3 + R3 * 2, z1 = ((g.maxY - g.minY) * 1.5 + 3) * R3;
-    const S = 2, w = Math.ceil((x1 - x0) / S), h = Math.ceil((z1 - z0) / S), px = new Uint8Array(w * h * 4);
+    const S = gfxQ3 ? 2 : 4, w = Math.ceil((x1 - x0) / S), h = Math.ceil((z1 - z0) / S), px = new Uint8Array(w * h * 4);
     for (const q of T3.relief) {
       if (!q.pc) continue;
       const half = PW3 * (q.mtn ? MTN_W : 1) / 2;
@@ -2555,7 +2555,7 @@ textarea { width: 100%; min-height: 70px; resize: vertical; background: var(--bg
       Object.assign(sh.uniforms, { tGround: { value: T3.groundTex }, gRep: { value: T3.groundTex.repeat }, gOff: { value: T3.groundTex.offset }, tLb: { value: lt('water_lb') }, tLm: { value: lt('water_lm') }, tRamp: { value: ramp },
         wS: { value: v(W.s) }, wK: { value: new THREE.Vector2(W.c, W.w) }, wSun: { value: u3(W.sun) }, wSky: { value: u3(W.sky) }, wSunC: { value: v(W.sunC) }, wSkyC: { value: v(W.skyC) }, wVA: { value: v(W.vA) }, wVB: { value: v(W.vB) }, wLev: { value: WATER } });
       sh.vertexShader = 'attribute float depth;\nvarying float vDepth;\nvarying vec2 vWw;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvDepth = depth;\nvWw = (modelMatrix * vec4(position, 1.0)).xz;');
-      sh.fragmentShader = `varying float vDepth;
+      sh.fragmentShader = (gfx3d().clouds ? '' : '#define WLOW\n') + `varying float vDepth;
 varying vec2 vWw;
 uniform sampler2D tGround;
 uniform vec2 gRep;
@@ -2579,6 +2579,14 @@ float wLobe(vec2 e, vec3 sg, float ip, out float q) {
 }
 vec3 wX(vec2 a, vec2 b) { return vec3(2.0 * a.x * b.x, 2.0 * a.y * b.y, a.x * b.y + a.y * b.x); }
 ` + sh.fragmentShader.replace('#include <color_fragment>', `
+        #ifdef WLOW
+        vec2 pw = vec2(vWw.x, -vWw.y) * .5;
+        vec2 b0 = texture2D(tLb, pw * wS.x + wK.x).xy * 2.0 - 1.0, b1 = (texture2D(tLb, vec2(-pw.x, pw.y) * wS.y + wK.x).xy * 2.0 - 1.0) * vec2(-1.0, 1.0);
+        float wu = 1.0 - clamp(4.0 * (59.0 + 1.96 * (wLev - vDepth)) / 255.0, 0.0, 1.0);
+        vec4 rp = texture2D(tRamp, vec2(wu, .5));
+        vec3 rc = mix(rp.rgb / 12.92, pow((rp.rgb + .055) / 1.055, vec3(2.4)), step(.04045, rp.rgb));
+        vec3 wc = rc * clamp(dot(wSun, vec3(b0 * .0666667 + b1 * .133333, 1.0)), 0.0, 1.0);
+        #else
         vec2 pw = vec2(vWw.x, -vWw.y) * .5;
         vec4 A0 = texture2D(tLb, pw * wS.x + wK.x), C0 = texture2D(tLm, pw * wS.x + wK.x);
         vec4 A1 = texture2D(tLb, vec2(-pw.x, pw.y) * wS.y + wK.x), C1 = texture2D(tLm, vec2(-pw.x, pw.y) * wS.y + wK.x);
@@ -2600,6 +2608,7 @@ vec3 wX(vec2 a, vec2 b) { return vec3(2.0 * a.x * b.x, 2.0 * a.y * b.y, a.x * b.
         vec3 rc = mix(rp.rgb / 12.92, pow((rp.rgb + .055) / 1.055, vec3(2.4)), step(.04045, rp.rgb));
         vec3 wc = (dB * wSkyC.rgb + dA * wSunC.rgb) * fr + rc;
         wc = wc * nl + rc * wSunC.rgb * dG + rc * qB * qB * qB * (1.0 - wu);
+        #endif
         diffuseColor.a = rp.a;
       `).replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );', `
         outgoingLight = pow(max(wc, 0.0), vec3(1.0 / 2.2));
@@ -2609,6 +2618,7 @@ vec3 wX(vec2 a, vec2 b) { return vec3(2.0 * a.x * b.x, 2.0 * a.y * b.y, a.x * b.
       `);
       fogify3d(sh);
     };
+    m.customProgramCacheKey = () => 'water' + (gfx3d().clouds ? 1 : 0);
     return m;
   }
   function foamGeo3d(pos, nx, nz) {
