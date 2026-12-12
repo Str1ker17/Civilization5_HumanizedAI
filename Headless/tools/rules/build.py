@@ -8,7 +8,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = '/projects/personal/civ5_humanized_ai'
 SRC = REPO + '/CvGameCoreDLL_Expansion2'
 OLDREV = 'a7a9331'
-BAD = ('—', '–', '−')
+BAD = ('\u2014', '\u2013', '\u2212')
 
 d = json.load(open(os.path.join(HERE, 'old.json'), encoding='utf-8'))
 head = subprocess.check_output(['git', '-C', REPO, 'rev-parse', '--short', 'HEAD'], text=True).strip()
