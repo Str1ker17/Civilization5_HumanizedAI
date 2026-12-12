@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Правила Humanized AI: что включено</title>
+<meta name="claude:search" content="Справочник правил ИИ мода Humanized AI для Civilization V: план, экономика, война, тактика и разведка. В каждой группе сверху активные правила, ниже выключенные и отклонённые с причиной. У каждого правила короткий вывод о его влиянии по бенчам и подробные цифры. Есть фильтры по состоянию и итогу, поиск и поле комментария к каждому правилу.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=Unbounded:wght@500;700&display=swap">
+<style>
+/* VOICE: a working rulebook, calm and exact, like an engineering reference.
+   IDEA: a printed rules register: each group lists what is in force first, struck rules below a rule line.
+   PICTURE: the register itself, with a verdict stamp on every rule.
+   COLOUR and TYPE: teal ink on white paper, green and red stamps; Unbounded titles, Plex body and mono.
+   LAYOUT: sticky chapter bar, chapters with groups, three-column rows that stack on phones. */
+:root{color-scheme:light dark;
+--bg:light-dark(#f4f6f8,#11161c);--panel:light-dark(#fff,#171e26);--fg:light-dark(#18212b,#e3e8ee);--muted:light-dark(#5a6573,#98a3b1);--line:light-dark(#dde2e8,#2a333e);
+--accent:light-dark(#0e6a73,#5cc3cc);--soft:light-dark(#dcefef,#163338);--off:light-dark(#f7f4f1,#1b1a1e);
+--plus:light-dark(#1f7a3a,#6ad38a);--plus-bg:light-dark(#e3f4e8,#14301d);--minus:light-dark(#b3261e,#ff8a80);--minus-bg:light-dark(#fbe4e2,#3a1714);
+--mixed:light-dark(#8a5a00,#f0c46a);--mixed-bg:light-dark(#fff1cc,#3a2e10);--zero:light-dark(#4b5563,#b4bcc8);--zero-bg:light-dark(#eceff3,#252d37);
+--test:light-dark(#6b3fa0,#c7a6ff);--test-bg:light-dark(#efe6fb,#2a1d3d);
+--font-display:"Unbounded","IBM Plex Sans",system-ui,sans-serif;--font-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;--font-mono:"IBM Plex Mono",ui-monospace,Consolas,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 var(--font-body);overflow-x:clip;padding-top:env(safe-area-inset-top,0px)}
+html{scroll-padding-top:72px}
+.wrap{max-width:1240px;margin:0 auto;padding-inline:max(16px,env(safe-area-inset-left,0px)) max(16px,env(safe-area-inset-right,0px))}
+header.top{padding-block:28px 14px;display:grid;gap:12px}
+h1{font:700 clamp(24px,3.2vw,34px)/1.1 var(--font-display);margin:0;text-wrap:balance}
+.lead{color:var(--muted);max-width:78ch;margin:0}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;display:grid;gap:6px;text-decoration:none;color:inherit}
+.card:hover,.card:focus-visible{border-color:var(--accent);outline:none}
+.card .nm{font:500 13px var(--font-mono);color:var(--accent)}
+.card .ttl{font-weight:600}
+.meter{display:flex;height:8px;border-radius:4px;overflow:hidden;background:var(--zero-bg)}
+.meter i{display:block;height:100%}
+.meter .a{background:var(--plus)}.meter .t{background:var(--test)}.meter .o{background:var(--minus)}.meter .p{background:var(--zero)}
+.card .nums{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.bar{background:var(--panel);border-bottom:1px solid var(--line)}
+@media (min-width:900px){.bar{position:sticky;top:0;z-index:5}}
+.bar .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding-block:8px}
+.chaps{display:flex;flex-wrap:wrap;gap:6px}
+.chaps a{text-decoration:none;color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:6px 10px;font-size:13px;min-height:36px;display:inline-flex;align-items:center;gap:6px}
+.chaps a b{font:500 13px var(--font-mono);color:var(--accent)}
+.chaps a:hover,.chaps a:focus-visible{border-color:var(--accent);outline:none}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto;align-items:center}
+select,input[type=search]{font:inherit;font-size:16px;padding:6px 9px;min-height:40px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg)}
+input[type=search]{width:220px;max-width:100%}
+select:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+#count{font-size:13px;color:var(--muted)}
+section.chapter{padding-block:28px 6px;display:grid;gap:10px}
+section.chapter>h2{font:700 21px/1.25 var(--font-display);margin:0;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+section.chapter>h2 code{font:500 14px var(--font-mono);color:var(--accent)}
+.about{color:var(--muted);max-width:84ch;margin:0}
+h3{font:600 15px/1.3 var(--font-body);margin:16px 0 0;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+h3 small{font-weight:400;color:var(--muted);font-size:13px}
+.rules{border:1px solid var(--line);border-radius:8px;background:var(--panel);overflow:hidden}
+.row{display:grid;grid-template-columns:56px minmax(0,1.35fr) minmax(0,1fr);gap:4px 16px;padding:12px;border-top:1px solid var(--line);align-items:start}
+.row:first-child{border-top:0}
+.row.inactive{background:var(--off)}
+.row.inactive .ttl{color:var(--muted)}
+.row.target{outline:2px solid var(--accent);outline-offset:-2px}
+.divider{padding:7px 12px;border-top:2px solid var(--line);background:var(--bg);font-size:13px;color:var(--muted);font-weight:600}
+.id{font:500 14px var(--font-mono);color:var(--accent)}
+.id a{color:inherit;text-decoration:none}
+.ttl{font-weight:600}
+.txt{margin-top:3px;font-size:15px}
+.txt a,.det a{color:var(--accent);font-family:var(--font-mono);font-size:13px}
+.meta{margin-top:6px;font-size:13px;color:var(--muted);display:grid;gap:2px}
+.meta code{font:12.5px/1.45 var(--font-mono);overflow-wrap:anywhere}
+.chip{display:inline-block;font-size:12px;line-height:1;padding:4px 7px;border-radius:4px;margin:0 4px 0 0;font-weight:500;vertical-align:2px;white-space:nowrap}
+.chip.opt{background:var(--soft);color:var(--accent);font-family:var(--font-mono);font-size:11.5px;margin-left:6px}
+.st-test{background:var(--test-bg);color:var(--test)}.st-off{background:var(--minus-bg);color:var(--minus)}.st-tool,.st-planned{background:var(--zero-bg);color:var(--zero)}
+.v-plus{background:var(--plus-bg);color:var(--plus)}.v-minus{background:var(--minus-bg);color:var(--minus)}.v-mixed{background:var(--mixed-bg);color:var(--mixed)}
+.v-zero,.v-rare,.v-na,.v-tool{background:var(--zero-bg);color:var(--zero)}.v-alt,.v-pkg{background:var(--soft);color:var(--accent)}.v-pending{background:var(--test-bg);color:var(--test)}
+.sum{margin-top:6px}
+.why{margin-top:6px;padding:6px 9px;border-left:3px solid var(--minus);background:var(--minus-bg);border-radius:0 4px 4px 0;font-size:14.5px}
+.row.st-row-test .why{border-color:var(--test);background:var(--test-bg)}
+.why b{font-weight:600}
+details.det{margin-top:6px;font-size:13.5px;color:var(--muted)}
+details.det summary{cursor:pointer;color:var(--accent);min-height:28px;display:inline-flex;align-items:center}
+details.det p{margin:4px 0 0}
+.empty{padding:14px 12px;color:var(--muted)}
+.chip.sc-broad{background:var(--zero-bg);color:var(--zero)}.chip.sc-narrow{background:var(--mixed-bg);color:var(--mixed)}
+.chk{margin-top:8px;padding:7px 10px;border:1px solid var(--line);border-radius:6px;font-size:14px;display:grid;gap:3px}
+.chk .h{font-weight:600;font-size:13px}
+.chk.c-ok{border-color:var(--plus)}.chk.c-ok .h{color:var(--plus)}
+.chk.c-global-bad .h,.chk.c-local-bad .h{color:var(--minus)}.chk.c-global-bad,.chk.c-local-bad{border-color:var(--minus)}
+.chk.c-partial .h{color:var(--mixed)}.chk.c-none .h{color:var(--muted)}.chk.c-pending .h{color:var(--test)}
+.chk b{font-weight:500;color:var(--muted)}
+.cmt{grid-column:2/-1;margin-top:8px;display:grid;gap:4px}
+.cmt label{font-size:13px;color:var(--muted);display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.cmt label span{font-size:12px}
+.cmt label span.err{color:var(--minus)}
+.cmt textarea{font:15px/1.45 var(--font-body);font-size:16px;width:100%;min-height:44px;resize:vertical;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg)}
+.cmt textarea:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.cmt textarea.has{border-color:var(--accent);background:var(--panel)}
+.cmt textarea:disabled{opacity:.6}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--muted)}
+footer{color:var(--muted);font-size:13px;padding-block:24px 48px;max-width:90ch}
+@media (max-width:760px){
+.row{grid-template-columns:44px minmax(0,1fr)}
+.row .imp{grid-column:2}
+.filters{margin-left:0;width:100%}
+.filters select,.filters input[type=search]{flex:1 1 100%;width:100%}
+}
+@media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+</style>
+</head>
+<body>
+<header class="wrap top">
+<h1>Правила Humanized AI: что включено и что оно дало</h1>
+<p class="lead">Все правила ИИ мода по главам: план, экономика, война, тактика, разведка. В каждой группе сверху правила, которые работают в обычной партии; под чертой выключенные, отклонённые и те, что ещё проверяются, с причиной. У каждого правила вывод о влиянии простыми словами, цифры спрятаны в «Подробнее», а внизу поле для твоего комментария: он сохраняется сам и виден Claude.</p>
+<p class="lead">Охват: <span class="chip sc-broad">широкое</span> правило действует почти в каждой партии и судится по общему итогу. <span class="chip sc-narrow">узкое</span> покрывает редкие, но важные ситуации; оно проверено, только если по всем партиям не хуже, а в своей ситуации лучше. Фильтр «Узкие без полной проверки» показывает, где такого замера ещё нет.</p>
+<div class="legend" id="legend"></div>
+<div class="cards" id="cards"></div>
+</header>
+<nav class="bar" aria-label="Главы и фильтры">
+<div class="wrap">
+<div class="chaps" id="chaps"></div>
+<div class="filters">
+<select id="fState" aria-label="Состояние">
+<option value="all">Все правила</option>
+<option value="active">Только активные</option>
+<option value="inactive">Выключенные и в проверке</option>
+<option value="comment">С моим комментарием</option>
+</select>
+<select id="fVerdict" aria-label="Итог"><option value="all">Любой итог</option></select>
+<select id="fScope" aria-label="Охват">
+<option value="all">Любой охват</option>
+<option value="broad">Широкие</option>
+<option value="narrow">Узкие</option>
+<option value="unchecked">Узкие без полной проверки</option>
+</select>
+<input type="search" id="fText" placeholder="Поиск: текст, опция, функция" aria-label="Поиск">
+<span id="count"></span>
+</div>
+</div>
+</nav>
+<main class="wrap" id="main"><p class="empty">Загружаю правила.</p></main>
+<footer class="wrap" id="foot"></footer>
+<script>
+{
+const VERDICT = {
+  plus: 'Помогает', minus: 'Вредит', mixed: 'Спорно', zero: 'Без заметного эффекта', rare: 'Срабатывает редко',
+  alt: 'Лучший из проверенных вариантов', pkg: 'Только в пакете', na: 'Не измерено', pending: 'Идёт проверка', tool: 'Служебное'
+};
+const CHECK = {
+  ok: 'Проверено: глобально не хуже, локально лучше', partial: 'Проверено частично', none: 'Не проверено',
+  'local-bad': 'Локально эффекта нет', 'global-bad': 'Глобально хуже', pending: 'Идёт проверка'
+};
+const SCOPE = { broad: 'широкое', narrow: 'узкое' };
+const STATE = { active: 'активно', test: 'в проверке', off: 'выключено', tool: 'служебная опция', planned: 'в планах' };
+const st = { data: null, byId: {}, comments: {}, db: null, dbState: 'wait', pending: {}, timers: {}, status: {} };
+const el = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const linkIds = s => esc(s).replace(/\b([PEWTX]\d{1,3})\b/g, (m, id) => st.byId[id] ? '<a href="#r-' + id + '" data-jump="' + id + '">' + id + '</a>' : m);
+const inactive = r => r.state !== 'active';
+
+function visible(r) {
+  const fs = el('fState').value, fv = el('fVerdict').value;
+  if (fs === 'active' && inactive(r)) return false;
+  if (fs === 'inactive' && !inactive(r)) return false;
+  if (fs === 'comment' && !(st.comments[r.key] || '').trim()) return false;
+  if (fv !== 'all' && r.verdict !== fv) return false;
+  const fc = el('fScope').value;
+  if (fc === 'broad' && r.scope !== 'broad') return false;
+  if (fc === 'narrow' && r.scope !== 'narrow') return false;
+  if (fc === 'unchecked' && !(r.scope === 'narrow' && r.check && r.check.status !== 'ok')) return false;
+  const q = el('fText').value.trim().toLowerCase();
+  if (q) {
+    const hay = [r.id, r.title, r.rule, r.code, r.option, r.source, r.impact, r.summary, r.why, r.section, st.comments[r.key]].join(' ').toLowerCase();
+    if (!hay.includes(q)) return false;
+  }
+  return true;
+}
+
+function rowHtml(r) {
+  const opt = r.option ? '<span class="chip opt">' + esc(String(r.option).replace('GAMEOPTION_HUMANIZED_', '')) + (r.optnote ? ', ' + esc(r.optnote) : '') + '</span>' : '';
+  const stChip = r.state !== 'active' ? '<span class="chip st-' + esc(r.state) + '">' + esc(STATE[r.state] || r.state) + '</span>' : '';
+  const why = r.why ? '<div class="why"><b>' + (r.state === 'test' ? 'Почему ещё не включено' : 'Почему выключено') + ':</b> ' + esc(r.why) + '</div>' : '';
+  const chk = r.scope === 'narrow' && r.check ? '<div class="chk c-' + esc(r.check.status) + '"><span class="h">Проверка узкого правила: ' + esc(CHECK[r.check.status] || r.check.status) + '</span>' +
+    '<span><b>Глобально, все партии:</b> ' + esc(r.check.glob) + '</span><span><b>Локально, в его ситуации:</b> ' + esc(r.check.local) + '</span></div>' : '';
+  const det = r.impact ? '<details class="det"><summary>Подробнее: цифры бенчей</summary><p>' + esc(r.impact) + '</p></details>' : '';
+  const code = r.code ? '<span>Код: <code>' + esc(r.code) + (r.option ? '; ' + esc(r.option) : '') + '</code></span>' : (r.option ? '<span>Код: <code>' + esc(r.option) + '</code></span>' : '');
+  const src = r.source ? '<span>Откуда: ' + esc(r.source) + '</span>' : '';
+  return '<div class="row' + (inactive(r) ? ' inactive st-row-' + esc(r.state) : '') + '" id="r-' + esc(r.id) + '">' +
+    '<div class="id"><a href="#r-' + esc(r.id) + '">' + esc(r.id) + '</a></div>' +
+    '<div><div class="ttl">' + stChip + '<span class="chip sc-' + esc(r.scope) + '" title="' + (r.scope === 'narrow' ? 'Покрывает редкие, но важные ситуации' : 'Действует почти в каждой партии') + '">' + esc(SCOPE[r.scope] || '') + '</span>' + esc(r.title) + opt + '</div><div class="txt">' + linkIds(r.rule) + '</div><div class="meta">' + code + src + '</div></div>' +
+    '<div class="imp"><span class="chip v-' + esc(r.verdict) + '">' + esc(VERDICT[r.verdict] || r.verdict) + '</span><div class="sum">' + esc(r.summary) + '</div>' + why + chk + det + '</div>' +
+    cmtHtml(r) + '</div>';
+}
+
+function cmtHtml(r) {
+  const v = st.comments[r.key] || '';
+  const id = 'c-' + r.key;
+  return '<div class="cmt"><label for="' + esc(id) + '">Мой комментарий <span id="s-' + esc(r.key) + '">' + esc(st.status[r.key] || '') + '</span></label>' +
+    '<textarea id="' + esc(id) + '" data-key="' + esc(r.key) + '" data-rid="' + esc(r.id) + '" rows="' + Math.min(8, Math.max(1, v.split('\n').length)) + '" placeholder="' + (st.db ? 'Напиши, что думаешь об этом правиле' : esc(dbNote())) + '"' +
+    (v.trim() ? ' class="has"' : '') + (st.db ? '' : ' disabled') + '>' + esc(v) + '</textarea></div>';
+}
+
+function dbNote() {
+  if (st.dbState === 'wait') return 'Комментарии загружаются';
+  if (st.dbState === 'none') return 'Комментарии сохраняются только на claude.ai, когда ты вошёл';
+  return 'Комментарии недоступны';
+}
+
+function setStatus(key, text, err) {
+  st.status[key] = text;
+  const s = el('s-' + key);
+  if (s) { s.textContent = text; s.className = err ? 'err' : ''; }
+}
+
+function countComments() {
+  return Object.values(st.comments).filter(v => (v || '').trim()).length;
+}
+
+async function save(key) {
+  const ta = el('c-' + key);
+  if (!st.db || !ta) return;
+  if (st.pending[key]) { st.pending[key].again = true; return; }
+  const job = { again: false };
+  st.pending[key] = job;
+  const text = ta.value;
+  const r = st.byId[ta.dataset.rid] || {};
+  setStatus(key, 'Сохраняю', false);
+  try {
+    const ref = st.db.doc('comments/' + key);
+    if (text.trim()) await ref.set({ text: text, id: r.id || '', title: r.title || '', at: Date.now() });
+    else await ref.delete();
+    st.comments[key] = text;
+    setStatus(key, text.trim() ? 'Сохранено' : 'Удалено', false);
+  } catch (e) {
+    setStatus(key, 'Не сохранилось: нет прав на запись или нет связи', true);
+  }
+  delete st.pending[key];
+  updateCount();
+  if (job.again) save(key);
+}
+
+function updateCount() {
+  if (st.shown == null) return;
+  const n = countComments();
+  el('count').textContent = 'Показано ' + st.shown + (n ? ', комментариев ' + n : '');
+}
+
+function renderTop() {
+  const cards = [], chaps = [];
+  for (const ch of st.data.chapters) {
+    const n = { active: 0, test: 0, off: 0, other: 0 };
+    let narrow = 0, checked = 0;
+    for (const r of ch.rules) {
+      n[r.state in n ? r.state : 'other']++;
+      if (r.scope === 'narrow' && r.state === 'active') { narrow++; if (r.check && r.check.status === 'ok') checked++; }
+    }
+    const t = ch.rules.length || 1;
+    const w = k => (100 * n[k] / t).toFixed(1) + '%';
+    cards.push('<a class="card" href="#ch-' + esc(ch.id) + '"><span class="nm">' + esc(ch.name) + '</span><span class="ttl">' + esc(ch.short || ch.title) + '</span>' +
+      '<span class="meter" aria-hidden="true"><i class="a" style="width:' + w('active') + '"></i><i class="t" style="width:' + w('test') + '"></i><i class="o" style="width:' + w('off') + '"></i><i class="p" style="width:' + w('other') + '"></i></span>' +
+      '<span class="nums">' + n.active + ' активно, ' + n.test + ' в проверке, ' + n.off + ' выключено, ' + n.other + ' служебных и в планах. Активных узких ' + narrow + ', полностью проверено ' + checked + '</span></a>');
+    chaps.push('<a href="#ch-' + esc(ch.id) + '"><b>' + esc(ch.id) + '</b>' + esc(ch.short || ch.name) + '</a>');
+  }
+  el('cards').innerHTML = cards.join('');
+  el('chaps').innerHTML = chaps.join('');
+  el('legend').innerHTML = Object.keys(VERDICT).map(k => '<span><span class="chip v-' + k + '">' + esc(VERDICT[k]) + '</span></span>').join('');
+  const used = new Set(st.data.chapters.flatMap(c => c.rules.map(r => r.verdict)));
+  el('fVerdict').innerHTML = '<option value="all">Любой итог</option>' + Object.keys(VERDICT).filter(k => used.has(k)).map(k => '<option value="' + k + '">' + esc(VERDICT[k]) + '</option>').join('');
+}
+
+function renderMain() {
+  const parts = [];
+  let shownAll = 0;
+  for (const ch of st.data.chapters) {
+    parts.push('<section class="chapter"><h2 id="ch-' + esc(ch.id) + '">' + esc(ch.title) + ' <code>' + esc(ch.name) + '</code></h2><p class="about">' + linkIds(ch.about) + '</p>');
+    const groups = [];
+    for (const r of ch.rules) {
+      let g = groups.find(x => x.name === r.section);
+      if (!g) { g = { name: r.section, rules: [] }; groups.push(g); }
+      g.rules.push(r);
+    }
+    let shown = 0;
+    for (const g of groups) {
+      const rs = g.rules.filter(visible);
+      if (!rs.length) continue;
+      shown += rs.length;
+      const on = rs.filter(r => !inactive(r)), offs = rs.filter(inactive);
+      const totOn = g.rules.filter(r => !inactive(r)).length, totOff = g.rules.length - totOn;
+      let html = on.map(rowHtml).join('');
+      if (offs.length) html += '<div class="divider">Выключено, в проверке, в планах</div>' + offs.map(rowHtml).join('');
+      parts.push('<h3>' + esc(g.name) + ' <small>' + totOn + ' активно' + (totOff ? ', ' + totOff + ' нет' : '') + '</small></h3><div class="rules">' + html + '</div>');
+    }
+    if (!shown) parts.push('<div class="rules"><p class="empty">Под фильтр ничего не попало.</p></div>');
+    shownAll += shown;
+    parts.push('</section>');
+  }
+  el('main').innerHTML = parts.join('');
+  st.shown = shownAll;
+  updateCount();
+}
+
+function jump(id) {
+  const row = el('r-' + id);
+  if (!row) return;
+  document.querySelectorAll('.row.target').forEach(x => x.classList.remove('target'));
+  row.classList.add('target');
+}
+
+document.addEventListener('click', e => {
+  const a = e.target.closest('a[data-jump]');
+  if (!a) return;
+  if (!el('r-' + a.dataset.jump)) { el('fState').value = 'all'; el('fVerdict').value = 'all'; el('fScope').value = 'all'; el('fText').value = ''; renderMain(); }
+  jump(a.dataset.jump);
+});
+document.addEventListener('input', e => {
+  const ta = e.target.closest('textarea[data-key]');
+  if (!ta) return;
+  const key = ta.dataset.key;
+  ta.classList.toggle('has', !!ta.value.trim());
+  ta.rows = Math.min(8, Math.max(1, ta.value.split('\n').length));
+  setStatus(key, 'Не сохранено', false);
+  clearTimeout(st.timers[key]);
+  st.timers[key] = setTimeout(() => save(key), 800);
+});
+document.addEventListener('focusout', e => {
+  const ta = e.target.closest && e.target.closest('textarea[data-key]');
+  if (!ta) return;
+  const key = ta.dataset.key;
+  if (ta.value !== (st.comments[key] || '')) { clearTimeout(st.timers[key]); save(key); }
+});
+['fState', 'fVerdict', 'fScope'].forEach(id => el(id).addEventListener('change', renderMain));
+el('fText').addEventListener('input', renderMain);
+
+fetch('rules.json').then(r => r.json()).then(data => {
+  st.data = data;
+  for (const ch of data.chapters) for (const r of ch.rules) st.byId[r.id] = r;
+  el('foot').textContent = data.note || '';
+  renderTop();
+  renderMain();
+  const h = location.hash.replace(/[^#\w-]/g, '');
+  if (h.length > 1) { const t = document.querySelector(h); if (t) { t.scrollIntoView(); if (h.startsWith('#r-')) jump(h.slice(3)); } }
+}).catch(() => { el('main').innerHTML = '<p class="empty">Не удалось загрузить список правил. Обнови страницу.</p>'; });
+
+function applyComments(next) {
+  st.comments = next;
+  for (const ta of document.querySelectorAll('textarea[data-key]')) {
+    const key = ta.dataset.key;
+    if (document.activeElement === ta || st.pending[key] || st.timers[key] && ta.value !== (next[key] || '')) continue;
+    ta.disabled = false;
+    ta.placeholder = 'Напиши, что думаешь об этом правиле';
+    if (ta.value !== (next[key] || '')) { ta.value = next[key] || ''; ta.classList.toggle('has', !!ta.value.trim()); }
+  }
+  updateCount();
+}
+
+async function connectDb() {
+  if (!window.claude || !window.claude.use) { st.dbState = 'none'; if (st.data) renderMain(); return; }
+  const db = await window.claude.use('db');
+  if (!db) { st.dbState = 'none'; if (st.data) renderMain(); return; }
+  st.db = db;
+  let ready = false;
+  const timer = setTimeout(() => { if (!ready) { st.dbState = 'slow'; } }, 10000);
+  db.collection('comments').onSnapshot(snap => {
+    ready = true; clearTimeout(timer);
+    const next = {};
+    for (const d of snap.docs) { const v = d.data(); if (v && typeof v.text === 'string') next[d.id] = v.text; }
+    const first = st.dbState !== 'ready';
+    st.dbState = 'ready';
+    if (first && st.data) { st.comments = next; renderMain(); } else applyComments(next);
+  }, () => { clearTimeout(timer); st.dbState = 'error'; });
+}
+connectDb();
+}
+</script>
+</body>
+</html>
